@@ -623,11 +623,11 @@
    ],
    "size": "L",
    "verification_environment": "cloud (generated fixtures) + owner review",
-   "status": "active",
+   "status": "review",
    "owner_acceptance": "pending",
    "blockers": [],
    "evidence": [
-    "Command line report done. C04.2 local interface is next."
+    "C04.1 and C04.2 done on generated files. Closing depends on I05 and the owner."
    ]
   },
   {
@@ -1415,10 +1415,12 @@
    ],
    "size": "L",
    "verification_environment": "cloud (generated fixtures)",
-   "status": "ready",
+   "status": "done",
    "owner_acceptance": "pending",
    "blockers": [],
-   "evidence": []
+   "evidence": [
+    "tests/test_review.py: session, cross-site refusal, no arbitrary files, stored decisions, rescan. Browser check on two viewports: keyboard keep and dismiss, hostile file name, no outside requests"
+   ]
   },
   {
    "id": "R02.1",
@@ -1435,7 +1437,7 @@
    ],
    "size": "M",
    "verification_environment": "cloud (generated fixtures)",
-   "status": "ready",
+   "status": "active",
    "owner_acceptance": "pending",
    "blockers": [],
    "evidence": []

@@ -155,6 +155,17 @@ MIGRATIONS: list[tuple[str, ...]] = [
             finished_at REAL,
             UNIQUE(content_id, stage, version, settings, inputs, context))""",
     ),
+    (
+        # location_id is 0 for a decision about the whole group, or the copy to keep.
+        """CREATE TABLE decisions(
+            content_id INTEGER NOT NULL REFERENCES contents,
+            location_id INTEGER NOT NULL,
+            decision TEXT NOT NULL CHECK(decision IN ('dismiss','revisit','keep')),
+            known_copies INTEGER NOT NULL,
+            decided_at REAL NOT NULL,
+            PRIMARY KEY(content_id, location_id),
+            CHECK((decision='keep') = (location_id<>0))) WITHOUT ROWID""",
+    ),
 ]
 
 

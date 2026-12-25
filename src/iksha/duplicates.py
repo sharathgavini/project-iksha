@@ -1,16 +1,18 @@
-"""Build duplicate groups and estimate excess bytes. Never writes to the catalogue or the sources."""
+"""Build duplicate groups, estimate excess bytes and store review decisions. Never touches the sources."""
 
 from __future__ import annotations
 
 import heapq
 import os
 import sqlite3
+import time
 from collections import Counter
 from collections.abc import Iterator
 
 from . import paths, report
 from .companions import MULTIPART
 from .content import components, scope_filter
+from .db import transaction
 from .enumerate import LocalFiles, signature
 
 
@@ -54,6 +56,8 @@ def _exclusion(db: sqlite3.Connection, row: sqlite3.Row, protected: list[sqlite3
 def _group(db: sqlite3.Connection, content: sqlite3.Row, folders, files: LocalFiles, protected) -> dict:
     rows = db.execute("SELECT * FROM locations WHERE content_id=? ORDER BY path", (content["content_id"],)).fetchall()
     linked = components(db, content["content_id"])
+    decided = {r["location_id"]: r for r in db.execute(
+        "SELECT * FROM decisions WHERE content_id=?", (content["content_id"],))}
     members, first_name = [], {}
     for row in rows:
         path = paths.text(row["path"])
@@ -71,7 +75,7 @@ def _group(db: sqlite3.Connection, content: sqlite3.Row, folders, files: LocalFi
             "location_id": row["location_id"], "path": paths.show(row["path"]), "kind": row["kind"],
             "availability": available, "alias_of": alias, "excluded_because": _exclusion(db, row, protected),
             "digest_read_at": report.when(row["content_read_at"]), "compared_at": report.when(compared),
-            "last_seen_at": report.when(row["last_seen_at"]), "_verified": linked[row["location_id"]],
+            "last_seen_at": report.when(row["last_seen_at"]), "kept": row["location_id"] in decided, "_verified": linked[row["location_id"]],
             "_first_seen": row["first_seen_at"], "_mtime": row["mtime_ns"],
         })
 
@@ -84,7 +88,14 @@ def _group(db: sqlite3.Connection, content: sqlite3.Row, folders, files: LocalFi
         if member["availability"] == "available" and not member["alias_of"]:
             sets.setdefault(member["_verified"], []).append(member)
     confirmed = [copies for copies in sets.values() if len(copies) > 1]
-    removable = sum(max(0, sum(not m["excluded_because"] for m in copies) - 1) for copies in confirmed)
+    decision = decided.get(0)
+    # New copies since the decision may change the owner's mind, so the group is counted again.
+    outdated = decision is not None and decision["known_copies"] != len(rows)
+    removable = 0
+    if decision is None or decision["decision"] != "dismiss" or outdated:
+        for copies in confirmed:
+            countable = [m for m in copies if not m["excluded_because"]]
+            removable += max(0, min(len(countable) - 1, sum(not m["kept"] for m in countable)))
 
     independent = sum(map(len, sets.values()))
     if confirmed:
@@ -107,6 +118,8 @@ def _group(db: sqlite3.Connection, content: sqlite3.Row, folders, files: LocalFi
         "size": content["size"], "status": status, "method": "byte comparison" if confirmed else "full digest",
         "excess_copies": removable, "excess_bytes": removable * content["size"],
         "suggested_keeper": keeper, "members": members,
+        "decision": decision and {"value": decision["decision"], "outdated": outdated,
+                                  "decided_at": report.when(decision["decided_at"])},
     }
 
 
@@ -116,6 +129,8 @@ def _keeper(copies: list[dict]) -> dict:
         return (not reason.startswith("protected"), not reason, member["_mtime"], member["_first_seen"], member["path"])
 
     best = min(copies, key=rank)
+    if kept := [m for m in copies if m["kept"]]:
+        return {"path": kept[0]["path"], "reason": "chosen by you"}
     if best["excluded_because"]:
         why = best["excluded_because"]
     elif len({m["_mtime"] for m in copies}) > 1:
@@ -157,8 +172,29 @@ def unresolved(db: sqlite3.Connection, folders: list[str] | None = None, limit: 
     }
 
 
+def decide(db: sqlite3.Connection, content_id: int, decision: str | None, location_id: int = 0, now=time.time) -> None:
+    """Store or clear a decision about a group, or about keeping one copy."""
+    with transaction(db):
+        copies = [r[0] for r in db.execute("SELECT location_id FROM locations WHERE content_id=?", (content_id,))]
+        if not copies or (location_id and location_id not in copies):
+            raise LookupError("this duplicate group has changed; reload the list")
+        if decision is None:
+            db.execute("DELETE FROM decisions WHERE content_id=? AND location_id=?", (content_id, location_id))
+        else:
+            db.execute("INSERT OR REPLACE INTO decisions VALUES(?,?,?,?,?)",
+                       (content_id, location_id, decision, len(copies), now()))
+
+
+VIEWS = {
+    "all": lambda g: True,
+    "open": lambda g: g["decision"] is None or g["decision"]["outdated"],
+    "revisit": lambda g: g["decision"] is not None and g["decision"]["value"] == "revisit",
+    "dismissed": lambda g: g["decision"] is not None and g["decision"]["value"] == "dismiss",
+}
+
+
 def summary(db: sqlite3.Connection, folders: list[str] | None = None, files: LocalFiles | None = None,
-            limit: int = 100) -> dict:
+            limit: int = 100, view: str = "all") -> dict:
     """Groups ranked by excess bytes, with totals over all groups."""
     totals, statuses = Counter(excess_bytes=0, excess_copies=0, groups_total=0), Counter()
 
@@ -168,7 +204,8 @@ def summary(db: sqlite3.Connection, folders: list[str] | None = None, files: Loc
             totals["excess_bytes"] += group["excess_bytes"]
             totals["excess_copies"] += group["excess_copies"]
             statuses[group["status"]] += 1
-            yield (group["excess_bytes"], group["size"], -number), group
+            if VIEWS[view](group):
+                yield (group["excess_bytes"], group["size"], -number), group
 
     top = [group for _, group in heapq.nlargest(limit, counted(), key=lambda item: item[0])]
     return {

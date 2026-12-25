@@ -179,7 +179,7 @@ def _folder(db: sqlite3.Connection, raw: bytes) -> dict:
     else:
         state = "complete" if tree["complete"] == tree["total"] else "partial"
     return {
-        "path": paths.show(raw), "state": state, "files": files["files"], "logical_bytes": files["bytes"],
+        "dir_id": own["dir_id"], "path": paths.show(raw), "state": state, "files": files["files"], "logical_bytes": files["bytes"],
         "missing_files": files["missing"], "folders": tree["total"], "folders_complete": tree["complete"],
         "analysis": outstanding(db, paths.text(raw), BUILT_IN),
         "last_attempt_at": when(tree["attempt"]),

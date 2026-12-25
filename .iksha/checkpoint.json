@@ -1,25 +1,20 @@
 {
  "schema_version": 1,
- "checkpoint": 3,
- "outcome": "Verified duplicates across scans, per-stage result reuse and a read-only report",
+ "checkpoint": 4,
+ "outcome": "Loopback review interface with stored decisions",
  "branch": "claude/hopeful-ramanujan-e8auqz",
- "verified_base": "7ac6df5",
+ "verified_base": "ef02bc0",
  "task_ids": [
-  "C01.1",
-  "C01.2",
-  "I09.1",
-  "I10.1",
-  "C02.1",
-  "C03.1",
-  "C04.1"
+  "C04.2"
  ],
  "commands": [
   "uv run pytest",
-  "uv run iksha demo"
+  "uv run iksha review"
  ],
  "results": [
-  "80 passed as an unprivileged Linux user on Python 3.13",
-  "79 passed, 1 skipped as root on Python 3.12 and 3.13; the skipped test needs a non-root user"
+  "100 passed as an unprivileged Linux user on Python 3.13",
+  "99 passed, 1 skipped as root on Python 3.12 and 3.13; the skipped test needs a non-root user",
+  "Manual Chromium check at 1100 and 390 pixels: no script errors, no outside requests"
  ],
  "skipped_checks": [
   "Windows paths, junctions, UNC and file locking",
@@ -34,5 +29,5 @@
   "A different volume mounted at the same path is reconciled as if its files replaced the old ones; history is kept",
   "A bind mount of a folder nested inside a source is not recognised as overlapping the state folder"
  ],
- "next_step": "C04.2 loopback review interface with stored decisions"
+ "next_step": "R02.1 metadata probe for generated media, then R02.2 previews and R02.3 clips"
 }

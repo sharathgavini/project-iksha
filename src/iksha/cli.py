@@ -10,7 +10,7 @@ import tempfile
 import time
 from pathlib import Path
 
-from . import duplicates, fixture, paths, report
+from . import duplicates, fixture, paths, report, web
 from .content import ContentReader
 from .db import CatalogueError, open_catalogue
 from .scanner import ScanBusy, Scanner, Scope
@@ -167,6 +167,20 @@ def do_protect(args) -> int:
     finally:
         db.close()
     print(f"{'No longer protected' if args.remove else 'Protected'}: {paths.show(path)}")
+    return 0
+
+
+def do_review(args) -> int:
+    open_catalogue(args.state).close()
+    server = web.serve(args.state, args.port)
+    print(f"Review interface, reachable from this computer only: {server.address}")
+    print("Press Ctrl-C to stop.")
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        print("\nStopped")
+    finally:
+        server.close()
     return 0
 
 
@@ -338,6 +352,8 @@ def parser() -> argparse.ArgumentParser:
     protect.add_argument("path")
     protect.add_argument("--reason", default="backup")
     protect.add_argument("--remove", action="store_true")
+    command("review", do_review, "open the local review interface", as_json=False).add_argument(
+        "--port", type=int, default=0, help="default: any free port")
     command("fixture", do_fixture, "generate a synthetic media tree", as_json=False).add_argument("folder")
     command("demo", do_demo, "run a scan of generated files in a temporary folder", as_json=False)
     return top
