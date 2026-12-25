@@ -57,7 +57,7 @@ def test_metadata_is_stored_once_per_content(video, db, monkeypatch):
     assert (again["ran"], again["reused"], again["failed"]) == (0, first["ran"], first["failed"])
     damaged = clips.recording(db, content(db, video / "camera/damaged.webm"))
     assert damaged["metadata"] is None and damaged["problem"]
-    assert "/" not in damaged["problem"].replace("Input/output", "")
+    assert not any(part in damaged["problem"] for part in ("camera", "damaged.webm", str(video)))  # No paths.
     assert snapshot(video) == before
 
 
