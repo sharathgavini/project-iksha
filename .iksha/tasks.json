@@ -211,7 +211,7 @@
    "owner_acceptance": "pending",
    "blockers": [],
    "evidence": [
-    "Linux evidence complete. I02.3 needs genuine Windows."
+    "Linux and Windows runner evidence complete. Mapped drives and the owner's own Windows computer are pending."
    ]
   },
   {
@@ -538,11 +538,11 @@
    ],
    "size": "M",
    "verification_environment": "cloud (generated fixtures) + owner Windows/SMB",
-   "status": "active",
+   "status": "needs-local-validation",
    "owner_acceptance": "pending",
    "blockers": [],
    "evidence": [
-    "Missing weights and blocked connections covered inside the Iksha process. A child process is told to stay offline but not prevented. Inventory and preview with the network blocked at system level, and the SMB audit, are pending."
+    "tests/test_offline.py: scan, verify, analysis with a fake local model, missing weights, preview and playback in a Linux namespace without a network; no connection except the test's own to the review page. Pending: a real model, the owner's Windows computer and the SMB audit."
    ]
   },
   {
@@ -1119,13 +1119,15 @@
     "Suite passes on real Windows with junction, UNC, drive and locked-file cases"
    ],
    "size": "M",
-   "verification_environment": "genuine Windows",
-   "status": "blocked",
+   "verification_environment": "genuine Windows (GitHub Actions runner)",
+   "status": "review",
    "owner_acceptance": "pending",
    "blockers": [
-    "No Windows machine in the cloud environment"
+    "Changing drive letters and mapped network drives have not been tested"
    ],
-   "evidence": []
+   "evidence": [
+    "tests/test_windows.py passes on GitHub's Windows runner: junctions, letter case, a locked file and a UNC path through the local administrative share"
+   ]
   },
   {
    "id": "I03.1",
