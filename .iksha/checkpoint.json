@@ -1,30 +1,32 @@
 {
  "schema_version": 1,
- "checkpoint": 1,
- "outcome": "Read-only scanner prototype with a persistent inventory",
+ "checkpoint": 2,
+ "outcome": "Durable scan history, safe rescan, overlap handling and interruption recovery",
  "branch": "claude/hopeful-ramanujan-e8auqz",
- "verified_base": "bf42615",
+ "verified_base": "5f1c313",
  "task_ids": [
-  "I01.1",
-  "I02.1",
-  "I02.2",
-  "I03.1"
+  "I03.2",
+  "I04.1",
+  "I06.1",
+  "I07.1",
+  "I08.1"
  ],
  "commands": [
-  "uv run iksha demo",
-  "uv run pytest"
+  "uv run pytest",
+  "uv run iksha demo"
  ],
  "results": [
-  "17 passed as an unprivileged Linux user on Python 3.13",
-  "16 passed, 1 skipped as root on Python 3.12 and 3.13; the skipped test needs a non-root user"
+  "44 passed as an unprivileged Linux user on Python 3.13",
+  "43 passed, 1 skipped as root on Python 3.12 and 3.13; the skipped test needs a non-root user"
  ],
  "skipped_checks": [
   "Windows paths, junctions, UNC and file locking",
-  "SMB storage"
+  "Real SMB disconnects"
  ],
  "remaining_risks": [
-  "A bind mount of a folder nested inside a source is not recognised as overlapping the state folder",
-  "Rescans do not yet mark removed files missing"
+  "A different volume mounted at the same path is reconciled as if its files replaced the old ones; history is kept",
+  "A folder that is legitimately emptied at a selected root needs --accept-empty",
+  "A bind mount of a folder nested inside a source is not recognised as overlapping the state folder"
  ],
- "next_step": "I03.2 resumable scans, then I04.1, I06.1, I07.1 and I08.1"
+ "next_step": "C01.1 stable digests for size candidates, then C01.2, I09.1, I10.1, C02.1, C03.1 and C04.1"
 }

@@ -21,6 +21,10 @@ class Unsafe(OSError):
     """The directory is no longer where its path says it is."""
 
 
+class Suspicious(OSError):
+    """The listing looks like a disconnected or replaced volume rather than a real change."""
+
+
 class LocalFiles:
     """All metadata access goes through here, so tests can simulate failing storage."""
 
@@ -65,6 +69,8 @@ def entry_type(info: os.stat_result) -> str:
 
 
 def error_code(error: OSError) -> str:
+    if isinstance(error, Suspicious):
+        return "suspected-disconnect"
     if isinstance(error, PermissionError):
         return "permission-denied"
     if isinstance(error, FileNotFoundError):

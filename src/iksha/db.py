@@ -76,6 +76,29 @@ MIGRATIONS: list[tuple[str, ...]] = [
         "CREATE TABLE counters(name TEXT PRIMARY KEY, value INTEGER NOT NULL) WITHOUT ROWID",
         "INSERT INTO counters VALUES('enumeration', 0)",
     ),
+    (
+        "ALTER TABLE scans ADD COLUMN owner TEXT",
+        "ALTER TABLE scans ADD COLUMN heartbeat REAL",
+        "ALTER TABLE scans ADD COLUMN request TEXT",
+        "ALTER TABLE scans ADD COLUMN accept_empty INTEGER NOT NULL DEFAULT 0",
+        "ALTER TABLE scan_scopes ADD COLUMN identity TEXT",
+        # NULL until the parent folder itself has been listed.
+        "ALTER TABLE directories ADD COLUMN parent_id INTEGER REFERENCES directories",
+        "CREATE INDEX directories_parent ON directories(parent_id, path)",
+        "ALTER TABLE scan_scopes ADD COLUMN finished_at REAL",
+        """CREATE TABLE scan_changes(
+            scan_id INTEGER NOT NULL REFERENCES scans,
+            path BLOB NOT NULL,
+            change TEXT NOT NULL CHECK(change IN ('added','modified','metadata','missing','reappeared')),
+            old_size INTEGER,
+            new_size INTEGER,
+            PRIMARY KEY(scan_id, path)) WITHOUT ROWID""",
+        """CREATE TABLE roots(
+            path BLOB PRIMARY KEY,
+            online INTEGER NOT NULL,
+            last_attempt_at REAL NOT NULL,
+            last_online_at REAL) WITHOUT ROWID""",
+    ),
 ]
 
 

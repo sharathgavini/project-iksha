@@ -229,10 +229,12 @@
    ],
    "size": "M",
    "verification_environment": "cloud (generated fixtures)",
-   "status": "active",
+   "status": "review",
    "owner_acceptance": "pending",
    "blockers": [],
-   "evidence": []
+   "evidence": [
+    "I03.1 and I03.2 done. Closing needs owner acceptance and earlier tickets."
+   ]
   },
   {
    "id": "I04",
@@ -249,10 +251,12 @@
    ],
    "size": "M",
    "verification_environment": "cloud (generated fixtures)",
-   "status": "proposed",
+   "status": "review",
    "owner_acceptance": "pending",
    "blockers": [],
-   "evidence": []
+   "evidence": [
+    "I04.1 done on simulated disconnects. Real network disconnects belong to I05."
+   ]
   },
   {
    "id": "I05",
@@ -291,10 +295,12 @@
    ],
    "size": "M",
    "verification_environment": "cloud (generated fixtures)",
-   "status": "proposed",
+   "status": "active",
    "owner_acceptance": "pending",
    "blockers": [],
-   "evidence": []
+   "evidence": [
+    "Folder coverage done. Outstanding analysis per folder waits for I10.1."
+   ]
   },
   {
    "id": "I07",
@@ -311,10 +317,12 @@
    ],
    "size": "S",
    "verification_environment": "cloud (generated fixtures)",
-   "status": "proposed",
+   "status": "review",
    "owner_acceptance": "pending",
    "blockers": [],
-   "evidence": []
+   "evidence": [
+    "I07.1 done."
+   ]
   },
   {
    "id": "I08",
@@ -331,10 +339,12 @@
    ],
    "size": "S",
    "verification_environment": "cloud (generated fixtures) + Windows",
-   "status": "proposed",
+   "status": "active",
    "owner_acceptance": "pending",
    "blockers": [],
-   "evidence": []
+   "evidence": [
+    "Traversal overlap done. Duplicate pairs within one folder wait for C01.2."
+   ]
   },
   {
    "id": "I09",
@@ -1128,10 +1138,12 @@
    ],
    "size": "M",
    "verification_environment": "cloud (generated fixtures)",
-   "status": "ready",
+   "status": "done",
    "owner_acceptance": "pending",
    "blockers": [],
-   "evidence": []
+   "evidence": [
+    "tests/test_rescan.py: SIGKILL at seven points equals a clean run; live ownership, lost lease, pause and cancel"
+   ]
   },
   {
    "id": "I04.1",
@@ -1148,10 +1160,12 @@
    ],
    "size": "M",
    "verification_environment": "cloud (generated fixtures)",
-   "status": "proposed",
+   "status": "done",
    "owner_acceptance": "pending",
    "blockers": [],
-   "evidence": []
+   "evidence": [
+    "tests/test_rescan.py: rename, replace, delete, disconnect, empty mount point, truncated listing, concurrent scans"
+   ]
   },
   {
    "id": "I06.1",
@@ -1168,10 +1182,12 @@
    ],
    "size": "M",
    "verification_environment": "cloud (generated fixtures)",
-   "status": "proposed",
+   "status": "done",
    "owner_acceptance": "pending",
    "blockers": [],
-   "evidence": []
+   "evidence": [
+    "tests/test_rescan.py::test_folder_map_after_restart"
+   ]
   },
   {
    "id": "I07.1",
@@ -1188,10 +1204,12 @@
    ],
    "size": "S",
    "verification_environment": "cloud (generated fixtures)",
-   "status": "proposed",
+   "status": "done",
    "owner_acceptance": "pending",
    "blockers": [],
-   "evidence": []
+   "evidence": [
+    "tests/test_rescan.py::test_target_only_change_leaves_unrelated_inventory_alone"
+   ]
   },
   {
    "id": "I08.1",
@@ -1208,10 +1226,12 @@
    ],
    "size": "S",
    "verification_environment": "cloud (generated fixtures)",
-   "status": "proposed",
+   "status": "done",
    "owner_acceptance": "pending",
    "blockers": [],
-   "evidence": []
+   "evidence": [
+    "tests/test_rescan.py: overlapping roots read once, separate totals, unreachable target incomplete"
+   ]
   },
   {
    "id": "C01.1",
@@ -1228,7 +1248,7 @@
    ],
    "size": "M",
    "verification_environment": "cloud (generated fixtures)",
-   "status": "proposed",
+   "status": "ready",
    "owner_acceptance": "pending",
    "blockers": [],
    "evidence": []
