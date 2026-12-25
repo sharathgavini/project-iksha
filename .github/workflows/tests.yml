@@ -20,6 +20,8 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          # By name, because fetching a commit by its SHA-256 identifier fails.
+          ref: ${{ github.ref }}
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python }}
