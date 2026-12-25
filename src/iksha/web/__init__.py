@@ -9,6 +9,7 @@ from __future__ import annotations
 import hmac
 import json
 import os
+import re
 import secrets
 import threading
 import time
@@ -19,8 +20,10 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib import resources
 from urllib.parse import parse_qs, urlsplit
 
-from .. import duplicates, paths, report
+from .. import clips, duplicates, paths, report
 from ..db import CatalogueError, open_catalogue
+from ..enumerate import LocalFiles, signature
+from ..media import Previews, StageError, ToolMissing
 from ..scanner import ScanBusy, Scanner, Scope
 
 HOST = "127.0.0.1"
@@ -32,6 +35,15 @@ SECURITY = {
                                "frame-ancestors 'none'",
     "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer", "Cache-Control": "no-store",
     "Cross-Origin-Resource-Policy": "same-origin",
+}
+
+
+# Only types that a browser shows without running anything. Everything else is not served.
+PLAYABLE = {
+    "mp4": "video/mp4", "m4v": "video/mp4", "mov": "video/mp4", "webm": "video/webm", "mkv": "video/webm",
+    "mp3": "audio/mpeg", "m4a": "audio/mp4", "wav": "audio/wav", "flac": "audio/flac", "ogg": "audio/ogg",
+    "opus": "audio/ogg", "jpg": "image/jpeg", "jpeg": "image/jpeg", "png": "image/png", "webp": "image/webp",
+    "gif": "image/gif",
 }
 
 
@@ -68,6 +80,19 @@ def groups(db, query) -> dict:
     return duplicates.summary(db, limit=min(_number(query, "limit", 50), 500), view=view)
 
 
+def recordings(db, query) -> dict:
+    return clips.recordings(db, _number(query, "after", 0))
+
+
+def recording(db, query) -> dict:
+    content_id = _number(query, "id")
+    return {**clips.recording(db, content_id), "items": clips.listing(db, content_id=content_id)}
+
+
+def all_clips(db, query) -> dict:
+    return {"items": clips.listing(db, label=query.get("label")), "labels": clips.labels(db)}
+
+
 # Write routes: (server, db, body) -> data
 
 def decide(server, db, body) -> dict:
@@ -102,9 +127,27 @@ def stop_scan(server, db, body) -> dict:
     return {}
 
 
-READ: dict[str, Callable] = {"/api/overview": overview, "/api/folder": folder, "/api/duplicates": groups}
+def save_clip(server, db, body) -> dict:
+    clip_id = None if body.get("clip_id") is None else _number(body, "clip_id")
+    return {"clip_id": clips.save(db, _number(body, "content_id"), body.get("start"), body.get("end"),
+                                  body.get("labels", []), body.get("note", ""), clip_id)}
+
+
+def remove_clip(server, db, body) -> dict:
+    clips.remove(db, _number(body, "clip_id"))
+    return {}
+
+
+def relink_clip(server, db, body) -> dict:
+    clips.relink(db, _number(body, "clip_id"))
+    return {}
+
+
+READ: dict[str, Callable] = {"/api/overview": overview, "/api/folder": folder, "/api/duplicates": groups,
+                             "/api/recordings": recordings, "/api/recording": recording, "/api/clips": all_clips}
 WRITE: dict[str, Callable] = {
     "/api/decision": decide, "/api/protect": protect, "/api/scan": rescan, "/api/pause": stop_scan,
+    "/api/clip": save_clip, "/api/clip/remove": remove_clip, "/api/clip/relink": relink_clip,
 }
 
 
@@ -115,6 +158,7 @@ class ReviewServer(ThreadingHTTPServer):
         self.state, self.token = state, secrets.token_urlsafe(32)
         self._scan: threading.Thread | None = None
         self._lock = threading.Lock()
+        self.previews = Previews(state)
         super().__init__((HOST, port), Handler)
         self.hosts = {f"{HOST}:{self.server_port}", f"localhost:{self.server_port}"}
         self.cookie = f"iksha_{self.server_port}"  # Cookies are shared between ports, so the name is not.
@@ -183,12 +227,16 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, format, *args):
         """Keep paths and tokens out of terminal logs."""
 
-    def _reply(self, status: int, body: bytes, kind: str, headers: dict | None = None) -> None:
+    def _head(self, status: int, length: int, kind: str, headers: dict | None = None) -> None:
+        if kind.startswith(("text/", "application/")):
+            kind += "; charset=utf-8"
         self.send_response(status)
-        for name, value in {**SECURITY, "Content-Type": f"{kind}; charset=utf-8",
-                            "Content-Length": str(len(body)), **(headers or {})}.items():
+        for name, value in {**SECURITY, "Content-Type": kind, "Content-Length": str(length), **(headers or {})}.items():
             self.send_header(name, value)
         self.end_headers()
+
+    def _reply(self, status: int, body: bytes, kind: str, headers: dict | None = None) -> None:
+        self._head(status, len(body), kind, headers)
         self.wfile.write(body)
 
     def _json(self, status: int, data: dict) -> None:
@@ -224,6 +272,9 @@ class Handler(BaseHTTPRequestHandler):
         if url.path in ASSETS:
             name, kind = ASSETS[url.path]
             return self._reply(HTTPStatus.OK, resources.files(__package__).joinpath(name).read_bytes(), kind)
+        if url.path in ("/media/preview", "/media/play"):
+            send = self._preview if url.path == "/media/preview" else self._play
+            return self._run(lambda db: send(db, query))
         if url.path not in READ:
             return self._refuse(HTTPStatus.NOT_FOUND, "not found")
         self._run(lambda db: READ[url.path](db, query))
@@ -249,6 +300,61 @@ class Handler(BaseHTTPRequestHandler):
             return self._refuse(HTTPStatus.BAD_REQUEST, "expected an object")
         self._run(lambda db: WRITE[self.path](self.server, db, body))
 
+    def _location(self, db, location_id: int):
+        """A present, catalogued file below a selected folder."""
+        row = db.execute("SELECT * FROM locations WHERE location_id=? AND state='present'", (location_id,)).fetchone()
+        if row is None or not any(paths.contains(paths.text(r[0]), paths.text(row["path"]))
+                                  for r in db.execute("SELECT path FROM roots")):
+            raise LookupError("no such file")
+        return row
+
+    def _open(self, row):
+        try:
+            handle = LocalFiles().open(paths.text(row["path"]))
+        except OSError as error:
+            raise LookupError("the file cannot be opened now") from error
+        if signature(os.fstat(handle.fileno())) != (row["size"], row["mtime_ns"], row["ctime_ns"]):
+            handle.close()
+            raise LookupError("the file changed; scan its folder again")
+        return handle
+
+    def _preview(self, db, query) -> None:
+        item = clips.recording(db, _number(query, "id"))
+        row = self._location(db, item["location_id"])
+        self._open(row).close()
+        digest = db.execute("SELECT digest FROM contents WHERE content_id=?", (row["content_id"],)).fetchone()[0]
+        length = item["metadata"]["duration"] if item["metadata"] else None
+        self._reply(HTTPStatus.OK, self.server.previews.get(digest, paths.text(row["path"]), length), "image/jpeg")
+
+    def _play(self, db, query) -> None:
+        """Send a file, or the part of it that the player asked for."""
+        row = self._location(db, _number(query, "id"))
+        kind = PLAYABLE.get(row["ext"])
+        if kind is None:
+            raise LookupError("this format cannot be played in a browser")
+        with self._open(row) as handle:
+            size, first, last, status = row["size"], 0, row["size"] - 1, HTTPStatus.OK
+            headers = {"Accept-Ranges": "bytes"}
+            if asked := self.headers.get("Range"):
+                match = re.fullmatch(r"bytes=(\d{0,18})-(\d{0,18})", asked, re.ASCII)
+                if match and any(match.groups()):
+                    if match[1]:
+                        first, last = int(match[1]), min(int(match[2] or last), last)
+                    else:
+                        first = max(0, size - int(match[2]))
+                    if first > last:
+                        return self._reply(HTTPStatus.REQUESTED_RANGE_NOT_SATISFIABLE, b"", kind,
+                                           {"Content-Range": f"bytes */{size}"})
+                    status, headers["Content-Range"] = HTTPStatus.PARTIAL_CONTENT, f"bytes {first}-{last}/{size}"
+            left = last - first + 1
+            self._head(status, left, kind, headers)
+            handle.seek(first)
+            while left and (block := handle.read(min(left, 1 << 18))):
+                self.wfile.write(block)
+                left -= len(block)
+            if left:  # The file shrank. Closing early tells the browser that the response is incomplete.
+                self.close_connection = True
+
     def _run(self, action: Callable) -> None:
         try:
             db = open_catalogue(self.server.state)
@@ -256,14 +362,17 @@ class Handler(BaseHTTPRequestHandler):
                 data = action(db)
             finally:
                 db.close()
-        except BadRequest as error:
+        except (ConnectionError, TimeoutError):  # The browser stopped listening, for example after seeking.
+            self.close_connection = True
+        except (BadRequest, clips.ClipError) as error:
             self._json(HTTPStatus.BAD_REQUEST, {"error": str(error)})
         except LookupError as error:
             self._json(HTTPStatus.NOT_FOUND, {"error": str(error.args[0] if error.args else error)})
-        except (ScanBusy, paths.PathError, CatalogueError) as error:
+        except (ScanBusy, paths.PathError, CatalogueError, StageError, ToolMissing) as error:
             self._json(HTTPStatus.CONFLICT, {"error": str(error)})
         else:
-            self._json(HTTPStatus.OK, data)
+            if data is not None:  # Media routes have already answered.
+                self._json(HTTPStatus.OK, data)
 
 
 def serve(state: str, port: int = 0) -> ReviewServer:

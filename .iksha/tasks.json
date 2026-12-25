@@ -471,10 +471,12 @@
    ],
    "size": "L",
    "verification_environment": "cloud (generated fixtures) + owner footage",
-   "status": "proposed",
+   "status": "active",
    "owner_acceptance": "pending",
    "blockers": [],
-   "evidence": []
+   "evidence": [
+    "Manual clips done with generated media. Suggested boundaries are not implemented and depend on R01 and a model or measurement."
+   ]
   },
   {
    "id": "R03",
@@ -1437,10 +1439,12 @@
    ],
    "size": "M",
    "verification_environment": "cloud (generated fixtures)",
-   "status": "active",
+   "status": "done",
    "owner_acceptance": "pending",
    "blockers": [],
-   "evidence": []
+   "evidence": [
+    "tests/test_media.py: stored once per content, damaged files flagged, playlist and option traps refused, missing tool visible"
+   ]
   },
   {
    "id": "R02.2",
@@ -1458,10 +1462,12 @@
    ],
    "size": "M",
    "verification_environment": "cloud (generated fixtures)",
-   "status": "proposed",
+   "status": "done",
    "owner_acceptance": "pending",
    "blockers": [],
-   "evidence": []
+   "evidence": [
+    "tests/test_media.py: bounded preview cache, byte ranges, swapped link refused"
+   ]
   },
   {
    "id": "R02.3",
@@ -1478,10 +1484,12 @@
    ],
    "size": "M",
    "verification_environment": "cloud (generated fixtures)",
-   "status": "proposed",
+   "status": "done",
    "owner_acceptance": "pending",
    "blockers": [],
-   "evidence": []
+   "evidence": [
+    "tests/test_media.py::test_clips_survive_rename_and_a_replaced_source_needs_review. Browser check: a clip from 3 s to 4 s stopped at 4.01 s"
+   ]
   },
   {
    "id": "A01.1",
@@ -1498,7 +1506,7 @@
    ],
    "size": "M",
    "verification_environment": "cloud (generated fixtures)",
-   "status": "ready",
+   "status": "active",
    "owner_acceptance": "pending",
    "blockers": [],
    "evidence": []

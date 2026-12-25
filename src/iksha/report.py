@@ -9,7 +9,8 @@ from datetime import UTC, datetime
 from itertools import groupby
 
 from . import paths
-from .stages import BUILT_IN, outstanding
+from .media import STAGES
+from .stages import outstanding
 
 SCHEMA = 1
 
@@ -181,7 +182,7 @@ def _folder(db: sqlite3.Connection, raw: bytes) -> dict:
     return {
         "dir_id": own["dir_id"], "path": paths.show(raw), "state": state, "files": files["files"], "logical_bytes": files["bytes"],
         "missing_files": files["missing"], "folders": tree["total"], "folders_complete": tree["complete"],
-        "analysis": outstanding(db, paths.text(raw), BUILT_IN),
+        "analysis": outstanding(db, paths.text(raw), STAGES),
         "last_attempt_at": when(tree["attempt"]),
         # The whole tree was last known complete at the time of its least recently listed folder.
         "complete_as_of": when(tree["oldest"]) if tree["total"] and tree["complete"] == tree["total"] else None,

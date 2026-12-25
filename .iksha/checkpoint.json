@@ -1,26 +1,30 @@
 {
  "schema_version": 1,
- "checkpoint": 4,
- "outcome": "Loopback review interface with stored decisions",
+ "checkpoint": 5,
+ "outcome": "Metadata, previews, playback and manual clips on generated media",
  "branch": "claude/hopeful-ramanujan-e8auqz",
- "verified_base": "ef02bc0",
+ "verified_base": "f56e0c8",
  "task_ids": [
-  "C04.2"
+  "R02.1",
+  "R02.2",
+  "R02.3"
  ],
  "commands": [
   "uv run pytest",
+  "uv run iksha fixture FOLDER --video",
   "uv run iksha review"
  ],
  "results": [
-  "100 passed as an unprivileged Linux user on Python 3.13",
-  "99 passed, 1 skipped as root on Python 3.12 and 3.13; the skipped test needs a non-root user",
-  "Manual Chromium check at 1100 and 390 pixels: no script errors, no outside requests"
+  "116 passed as an unprivileged Linux user on Python 3.13",
+  "115 passed, 1 skipped as root on Python 3.12 and 3.13; the skipped test needs a non-root user",
+  "Manual Chromium check of playback and clips with a generated VP8 file"
  ],
  "skipped_checks": [
   "Windows paths, junctions, UNC and file locking",
   "Real SMB storage",
   "Real inference",
-  "Large catalogues of duplicates"
+  "Real camera files, HEVC, HDR and 360 formats",
+  "Raw photos and EXIF, which need another tool"
  ],
  "remaining_risks": [
   "RAW and JPEG files in separate folders are not recognised as companions",
@@ -29,5 +33,5 @@
   "A different volume mounted at the same path is reconciled as if its files replaced the old ones; history is kept",
   "A bind mount of a folder nested inside a source is not recognised as overlapping the state folder"
  ],
- "next_step": "R02.1 metadata probe for generated media, then R02.2 previews and R02.3 clips"
+ "next_step": "A01.1 typed provider contract, then A05.1 mock endpoint and A06.1 strict local isolation"
 }

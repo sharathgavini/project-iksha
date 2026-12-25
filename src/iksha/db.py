@@ -166,6 +166,25 @@ MIGRATIONS: list[tuple[str, ...]] = [
             PRIMARY KEY(content_id, location_id),
             CHECK((decision='keep') = (location_id<>0))) WITHOUT ROWID""",
     ),
+    (
+        # Microseconds from the start of the recording. The start is included and the end is not.
+        """CREATE TABLE clips(
+            clip_id INTEGER PRIMARY KEY,
+            content_id INTEGER NOT NULL REFERENCES contents,
+            start_us INTEGER NOT NULL CHECK(start_us>=0),
+            end_us INTEGER NOT NULL,
+            note TEXT NOT NULL,
+            created_at REAL NOT NULL,
+            updated_at REAL NOT NULL,
+            CHECK(end_us>start_us))""",
+        "CREATE INDEX clips_content ON clips(content_id, start_us)",
+        """CREATE TABLE clip_labels(
+            clip_id INTEGER NOT NULL REFERENCES clips,
+            label TEXT NOT NULL,
+            PRIMARY KEY(clip_id, label)) WITHOUT ROWID""",
+        "CREATE INDEX clip_labels_label ON clip_labels(label, clip_id)",
+        "CREATE INDEX content_history_content ON content_history(content_id)",
+    ),
 ]
 
 

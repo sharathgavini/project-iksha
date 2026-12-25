@@ -14,7 +14,8 @@ from . import duplicates, fixture, paths, report, web
 from .content import ContentReader
 from .db import CatalogueError, open_catalogue
 from .scanner import ScanBusy, Scanner, Scope
-from .stages import BUILT_IN, Analyzer
+from .media import STAGES, StageError, ToolMissing, tool
+from .stages import Analyzer
 
 EXIT = {"complete": 0, "partial": 3, "paused": 4, "cancelled": 4}
 
@@ -148,9 +149,13 @@ def do_analyze(args) -> int:
     try:
         folders = catalogued(db, args.folders)
         read = ContentReader(db).fingerprint(folders, every_file=True)
-        stages = Analyzer(db, BUILT_IN).run(folders, retry_failed=args.retry_failed)
+        stages = Analyzer(db, STAGES).run(folders, retry_failed=args.retry_failed)
     finally:
         db.close()
+    try:
+        tool("ffprobe")
+    except ToolMissing as error:
+        print(f"iksha: {error}, so metadata is unavailable", file=sys.stderr)
     emit({"schema": report.SCHEMA, "fingerprint": read, **stages}, args.json, print_counts)
     return EXIT["partial"] if read["failed"] or any(s["failed"] + s["unavailable"] for s in stages.values()) else 0
 
@@ -278,7 +283,10 @@ def latest(db, args) -> int:
 
 
 def do_fixture(args) -> int:
-    print(json.dumps(fixture.build(Path(args.folder)), indent=2, ensure_ascii=True))
+    manifest = fixture.build(Path(args.folder))
+    if args.video:
+        manifest["playable"] = fixture.build_video(Path(args.folder))
+    print(json.dumps(manifest, indent=2, ensure_ascii=True))
     return 0
 
 
@@ -290,7 +298,9 @@ def do_demo(args) -> int:
         code = main(["--state", state, "scan", str(source)])
         for step in (["verify"], ["analyze"], ["analyze"], ["duplicates"]):
             print(f"\n$ iksha {' '.join(step)}")
-            code = code or main(["--state", state, *step])
+            result = main(["--state", state, *step])
+            # The generated files are not real media, so analysis rightly reports them as damaged.
+            code = code or (0 if step == ["analyze"] and result == EXIT["partial"] else result)
         db = open_catalogue(state)
         try:
             items = report.inventory(db)
@@ -354,7 +364,9 @@ def parser() -> argparse.ArgumentParser:
     protect.add_argument("--remove", action="store_true")
     command("review", do_review, "open the local review interface", as_json=False).add_argument(
         "--port", type=int, default=0, help="default: any free port")
-    command("fixture", do_fixture, "generate a synthetic media tree", as_json=False).add_argument("folder")
+    made = command("fixture", do_fixture, "generate a synthetic media tree", as_json=False)
+    made.add_argument("folder")
+    made.add_argument("--video", action="store_true", help="add playable test clips, using ffmpeg")
     command("demo", do_demo, "run a scan of generated files in a temporary folder", as_json=False)
     return top
 
@@ -363,7 +375,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser().parse_args(argv)
     try:
         return args.run(args)
-    except (paths.PathError, CatalogueError, ScanBusy, LookupError, FileExistsError) as error:
+    except (paths.PathError, CatalogueError, ScanBusy, StageError, ToolMissing, LookupError, FileExistsError) as error:
         print(f"iksha: {error}", file=sys.stderr)
         return 1
     except KeyboardInterrupt:

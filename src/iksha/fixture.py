@@ -56,3 +56,20 @@ def build(target: Path) -> dict:
         "sidecars": sorted(n for n in _FILES if n.lower().endswith((".xmp", ".xml"))),
         "sizes": {name: size for name, (_, size) in _FILES.items()},
     }
+
+
+def build_video(target: Path) -> dict:
+    """Add a twelve second test pattern with a tone, a second copy and a damaged file."""
+    from .media import run_tool
+
+    folder = target / "camera"
+    folder.mkdir(parents=True, exist_ok=True)
+    clip = folder / "ride.webm"
+    run_tool("ffmpeg", [
+        "-nostdin", "-f", "lavfi", "-i", "testsrc=size=320x180:rate=25:duration=12",
+        "-f", "lavfi", "-i", "sine=frequency=440:duration=12", "-c:v", "libvpx", "-b:v", "300k", "-deadline", "realtime",
+        "-c:a", "libvorbis", "-metadata", "creation_time=2026-01-01T08:00:00Z", str(clip)])
+    data = clip.read_bytes()
+    (target / "imports" / "renamed ride.webm").write_bytes(data)
+    (folder / "damaged.webm").write_bytes(data[:200])
+    return {"duration": 12, "width": 320, "height": 180, "damaged": "camera/damaged.webm"}

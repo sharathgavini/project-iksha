@@ -44,7 +44,7 @@ class Stage:
 
 
 class StageError(RuntimeError):
-    """A stage failed in an expected way, for example because the file is damaged."""
+    """The file itself cannot be analysed, for example because it is damaged. Not retried unasked."""
 
 
 def canonical(value: Any) -> str:
@@ -102,7 +102,7 @@ class Analyzer:
             return ("reused", existing) if existing["state"] == "done" else (
                 "failed" if existing["state"] == "failed" else "busy", None)
         outputs = {name: json.loads(row["output"]) for name, row in inputs.items()}
-        error = None
+        error, attempts = None, 0
         for row in copies:
             try:
                 with guarded(self.files, paths.text(row["path"])) as (handle, info):
@@ -116,7 +116,10 @@ class Analyzer:
                 if not isinstance(problem, Exception):  # Interrupted: give the claim back at once.
                     self.db.execute("DELETE FROM stage_results WHERE result_id=? AND owner=?", (result_id, self.owner))
                     raise
-                error = f"{type(problem).__name__}: {problem}"[:500]
+                if isinstance(problem, StageError):
+                    error, attempts = str(problem)[:500], MAX_ATTEMPTS
+                else:
+                    error = f"{type(problem).__name__}: {problem}"[:500]
                 break
             # Result and completion are one update. It has no effect if the lease was lost meanwhile.
             stored = self.db.execute(
@@ -128,8 +131,8 @@ class Analyzer:
             self.db.execute("DELETE FROM stage_results WHERE result_id=? AND owner=?", (result_id, self.owner))
             return "unavailable", None
         self.db.execute(
-            "UPDATE stage_results SET state='failed', error=?, owner=NULL, finished_at=? WHERE result_id=? AND owner=?",
-            (error, self.now(), result_id, self.owner))
+            "UPDATE stage_results SET state='failed', error=?, attempts=max(attempts, ?), owner=NULL, finished_at=? "
+            "WHERE result_id=? AND owner=?", (error, attempts, self.now(), result_id, self.owner))
         return "failed", None
 
     def _claim(self, key: tuple, retry_failed: bool) -> tuple[int | None, sqlite3.Row | None]:

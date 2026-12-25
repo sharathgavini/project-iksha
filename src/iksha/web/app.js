@@ -181,6 +181,121 @@ async function duplicates() {
   ];
 }
 
+const seconds = (value) => `${Math.floor(value / 60)}:${(value % 60).toFixed(2).padStart(5, "0")}`;
+const fileName = (path) => path.split(/[\\/]/).pop();
+
+function describe(item) {
+  if (!item.metadata) return item.problem ? `Could not be read: ${item.problem}` : "Not analysed yet. Run: iksha analyze";
+  const { video, audio, duration } = item.metadata;
+  return [duration && seconds(duration), video && `${video.width}×${video.height}`, video && video.codec, video && video.hdr,
+    audio && `${audio.codec} sound`].filter(Boolean).join(", ");
+}
+
+async function recordings(after) {
+  const data = await api(`/api/recordings?after=${encodeURIComponent(after || 0)}`);
+  return [
+    el("h2", {}, "Recordings"),
+    data.items.length ? table("Identified media", [["Name"], ["Details"], ["Size", "number"], ["Copies", "number"], ["Clips", "number"]],
+      data.items.map((item) => el("tr", {},
+        el("td", { class: "path" }, el("a", { href: `#recording/${item.content_id}` }, fileName(item.paths[0]))),
+        el("td", {}, describe(item)), el("td", { class: "number" }, size(item.size)),
+        el("td", { class: "number" }, item.paths.length), el("td", { class: "number" }, item.clips))))
+      : el("p", {}, "Nothing here yet. Run: iksha analyze"),
+    data.next && el("a", { href: `#recordings/${data.next}` }, "Next page"),
+  ];
+}
+
+function clipForm(item, player, clip) {
+  const field = (name, label, value, extra = {}) => {
+    const input = el("input", { id: `${name}-${clip ? clip.clip_id : "new"}`, name, value, ...extra });
+    return [el("label", { for: input.id }, label), input];
+  };
+  const number = { type: "number", step: "0.001", min: "0", max: item.metadata.duration, required: true };
+  const mark = (name, label) => player && el("button", {
+    type: "button", onclick: () => { form.elements[name].value = player.currentTime.toFixed(3); },
+  }, label);
+  const form = el("form", {
+    class: "clip", "aria-label": clip ? `Clip at ${seconds(clip.start)}` : "New clip",
+    onsubmit: (event) => {
+      event.preventDefault();
+      const values = form.elements;
+      act("/api/clip", {
+        clip_id: clip ? clip.clip_id : null, content_id: item.content_id, start: Number(values.start.value),
+        end: Number(values.end.value), labels: values.labels.value.split(","), note: clip ? clip.note : "",
+      }, "Clip saved");
+    },
+  },
+  field("start", "Start (s)", clip ? clip.start : 0, number), mark("start", "Set start here"),
+  field("end", "End (s)", clip ? clip.end : "", number), mark("end", "Set end here"),
+  field("labels", "Labels, separated by commas", clip ? clip.labels.join(", ") : ""),
+  el("button", { type: "submit" }, clip ? "Save" : "Add clip"),
+  clip && player && el("button", { type: "button", onclick: () => playRange(player, clip) }, "Play clip"),
+  clip && el("button", { type: "button", onclick: () => act("/api/clip/remove", { clip_id: clip.clip_id }, "Clip removed") }, "Remove clip"));
+  return form;
+}
+
+function playRange(player, clip) {
+  const stop = () => {
+    if (player.paused) return;
+    if (player.currentTime >= clip.end) player.pause();
+    else requestAnimationFrame(stop); // Checked for every frame, because timeupdate is too coarse.
+  };
+  player.currentTime = clip.start;
+  player.play().then(stop, (error) => { status.textContent = `Playback failed: ${error.message}`; });
+}
+
+async function recording(id) {
+  const item = await api(`/api/recording?id=${encodeURIComponent(id)}`);
+  const src = `/media/play?id=${item.location_id}`;
+  const failed = () => { status.textContent = "Your browser cannot play this format. Clips can still be edited."; };
+  const timed = item.metadata && item.metadata.duration;
+  const preview = `/media/preview?id=${item.content_id}`;
+  const player = !timed ? null : item.metadata.video
+    ? el("video", { src, controls: true, preload: "metadata", poster: preview, onerror: failed })
+    : el("audio", { src, controls: true, preload: "metadata", onerror: failed });
+  if (player && page.time && page.id === id) player.currentTime = page.time;
+  page = { id, player };
+  return [
+    el("h2", { class: "path" }, fileName(item.paths[0])),
+    el("p", {}, describe(item)),
+    player || (item.metadata && el("img", { src: preview, alt: "" })),
+    item.metadata && item.metadata.captured_at && el("p", { class: "note" },
+      `Captured ${item.metadata.captured_at} (${item.metadata.captured_at_source})`),
+    el("h3", {}, "Locations"), el("ul", {}, item.paths.map((path) => el("li", { class: "path" }, path))),
+    timed && el("h3", {}, "Clips"),
+    timed && item.items.map((clip) => clipForm(item, player, clip)),
+    timed && clipForm(item, player, null),
+  ];
+}
+
+const SOURCE = {
+  missing: "The recording is missing", unidentified: "The file changed. Run: iksha analyze",
+  replaced: "The file was replaced. Check it before you link this clip to the new version",
+};
+
+async function clipList(label) {
+  const data = await api(`/api/clips${label ? `?label=${encodeURIComponent(decodeURIComponent(label))}` : ""}`);
+  return [
+    el("h2", {}, label ? `Clips labelled ${decodeURIComponent(label)}` : "Clips"),
+    el("p", { class: "actions" }, el("a", { href: "#clips" }, "All"), data.labels.map((entry) => el("a", {
+      href: `#clips/${encodeURIComponent(entry.label)}`,
+    }, `${entry.label} (${entry.clips})`))),
+    data.items.length ? table("Saved clips", [["Recording"], ["Range"], ["Labels"], ["Source"]], data.items.map((clip) => el("tr", {},
+      el("td", { class: "path" }, clip.source.state === "ready"
+        ? el("a", { href: `#recording/${clip.content_id}` }, fileName(clip.source.path)) : fileName(clip.source.path)),
+      el("td", { class: "number" }, `${seconds(clip.start)} – ${seconds(clip.end)}`),
+      el("td", {}, clip.labels.join(", ")),
+      el("td", {}, SOURCE[clip.source.state] || "Ready", clip.source.state === "replaced" && el("button", {
+        onclick: () => act("/api/clip/relink", { clip_id: clip.clip_id }, "Clip linked to the new version"),
+      }, "Link to new version")))))
+      : el("p", {}, "No clips here. Open a recording to add one."),
+  ];
+}
+
+let page = {};
+const SECTION = { duplicates: "duplicates", recordings: "recordings", recording: "recordings", clips: "clips" };
+const PAGES = { duplicates, folder, recordings, recording, clips: clipList };
+
 async function act(path, body, message) {
   try {
     await api(path, body);
@@ -196,13 +311,14 @@ const focusKey = (node) => node.id || node.getAttribute("aria-label") || node.te
 async function render() {
   clearTimeout(timer);
   const mine = ++request;
-  const [page, id] = location.hash.slice(1).split("/");
+  const [name, id] = location.hash.slice(1).split("/");
+  page.time = page.player && page.player.currentTime;
   for (const link of document.querySelectorAll("nav a")) {
-    const current = link.hash === `#${page === "duplicates" ? "duplicates" : "overview"}`;
+    const current = link.hash === `#${SECTION[name] || "overview"}`;
     current ? link.setAttribute("aria-current", "page") : link.removeAttribute("aria-current");
   }
   try {
-    const content = await (page === "duplicates" ? duplicates() : page === "folder" ? folder(id) : overview());
+    const content = await (PAGES[name] || overview)(id);
     if (mine !== request) return;
     status.textContent = "";
     const active = document.activeElement;

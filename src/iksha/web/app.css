@@ -53,3 +53,10 @@ article header { padding: 0; max-width: none; justify-content: space-between; ma
 .copies li { display: flex; flex-wrap: wrap; gap: .5rem 1rem; justify-content: space-between; padding-block: .6rem;
   border-top: 1px solid var(--line); }
 .copies .path { flex: 1 1 20rem; }
+input { font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--muted); border-radius: 6px;
+  padding: .35rem .5rem; min-height: 2.25rem; }
+input[type=number] { width: 7.5rem; }
+video, img { display: block; max-width: 100%; max-height: 60vh; background: #000; }
+audio { width: 100%; }
+.clip { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; padding-block: .75rem;
+  border-top: 1px solid var(--line); }

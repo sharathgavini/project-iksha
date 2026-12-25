@@ -428,9 +428,9 @@ def test_command_line_report(media, state, capsys):
     run = lambda *a: main(["--state", str(state), *a])  # noqa: E731
     assert run("scan", str(root)) == 0
     assert run("verify") == 0
-    assert run("analyze") == 0
+    assert run("analyze") == 3  # The generated files are not real media.
     capsys.readouterr()
-    assert run("analyze", "--json") == 0
+    assert run("analyze", "--json") == 3
     assert json.loads(capsys.readouterr().out)["container"]["ran"] == 0
     assert run("duplicates", "--json") == 0
     data = json.loads(capsys.readouterr().out)
