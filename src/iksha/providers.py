@@ -25,7 +25,7 @@ from .media import SAFE_INPUT, run_tool, source
 from .stages import Stage, StageError, StageInput, StageUnavailable
 
 MAX_ANSWER = 5_000_000
-MAX_TIMEOUT = 300  # Shorter than the lease of an analysis job.
+MAX_TIMEOUT = 300
 
 
 class ConfigError(ValueError):

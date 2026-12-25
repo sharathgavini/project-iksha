@@ -49,8 +49,17 @@ def _exclusion(db: sqlite3.Connection, row: sqlite3.Row, protected: list[sqlite3
     ).fetchone()[0]
     if companions > 1:
         return "has companion files"
-    folder = db.execute("SELECT state FROM directories WHERE dir_id=?", (row["dir_id"],)).fetchone()[0]
-    return None if folder == "complete" else "folder listing is incomplete"
+    folder = db.execute("SELECT * FROM directories WHERE dir_id=?", (row["dir_id"],)).fetchone()
+    if folder["state"] != "complete":
+        return "folder listing is incomplete"
+    other = {"raw": "photo", "photo": "raw"}.get(row["kind"])
+    # Many people keep RAW and JPEG files in folders next to or inside each other.
+    if other and db.execute(
+        "SELECT EXISTS(SELECT 1 FROM directories d JOIN locations l ON l.dir_id=d.dir_id AND l.group_key=? AND l.kind=? "
+        "WHERE d.parent_id=? OR d.dir_id=? OR d.parent_id=?)",
+        (row["group_key"], other, folder["parent_id"], folder["parent_id"], folder["dir_id"])).fetchone()[0]:
+        return "may belong to a RAW or JPEG file in a nearby folder"
+    return None
 
 
 def _group(db: sqlite3.Connection, content: sqlite3.Row, folders, files: LocalFiles, protected) -> dict:

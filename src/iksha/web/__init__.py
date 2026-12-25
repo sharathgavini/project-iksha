@@ -20,7 +20,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib import resources
 from urllib.parse import parse_qs, urlsplit
 
-from .. import clips, duplicates, paths, report
+from .. import clips, duplicates, library, paths, report
 from ..db import CatalogueError, open_catalogue
 from ..enumerate import LocalFiles, signature
 from ..media import Previews, StageError, ToolMissing
@@ -93,6 +93,14 @@ def all_clips(db, query) -> dict:
     return {"items": clips.listing(db, label=query.get("label")), "labels": clips.labels(db)}
 
 
+def library_overview(db, query) -> dict:
+    return library.overview(db)
+
+
+def library_event(db, query) -> dict:
+    return library.event(db, query.get("year", ""), query.get("event", ""))
+
+
 # Write routes: (server, db, body) -> data
 
 def decide(server, db, body) -> dict:
@@ -143,11 +151,20 @@ def relink_clip(server, db, body) -> dict:
     return {}
 
 
+def name_event(server, db, body) -> dict:
+    try:
+        library.rename(db, body.get("year"), body.get("event"), body.get("name"))
+    except ValueError as error:
+        raise BadRequest(str(error)) from error
+    return {}
+
+
 READ: dict[str, Callable] = {"/api/overview": overview, "/api/folder": folder, "/api/duplicates": groups,
-                             "/api/recordings": recordings, "/api/recording": recording, "/api/clips": all_clips}
+                             "/api/recordings": recordings, "/api/recording": recording, "/api/clips": all_clips,
+                             "/api/library": library_overview, "/api/library/event": library_event}
 WRITE: dict[str, Callable] = {
     "/api/decision": decide, "/api/protect": protect, "/api/scan": rescan, "/api/pause": stop_scan,
-    "/api/clip": save_clip, "/api/clip/remove": remove_clip, "/api/clip/relink": relink_clip,
+    "/api/library/name": name_event, "/api/clip": save_clip, "/api/clip/remove": remove_clip, "/api/clip/relink": relink_clip,
 }
 
 

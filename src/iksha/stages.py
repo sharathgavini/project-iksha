@@ -5,9 +5,11 @@ from __future__ import annotations
 import hashlib
 import json
 import sqlite3
+import threading
 import time
 from collections import Counter
 from collections.abc import Callable
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from typing import Any, BinaryIO
 
@@ -17,7 +19,7 @@ from .db import transaction
 from .enumerate import LocalFiles, signature
 from .ownership import new_owner, process_gone
 
-LEASE_SECONDS = 600
+LEASE_SECONDS = 120
 MAX_ATTEMPTS = 3
 MATCH = "content_id=? AND stage=? AND version=? AND settings=? AND inputs=? AND context=?"
 
@@ -116,8 +118,9 @@ class Analyzer:
                 with guarded(self.files, paths.text(row["path"])) as (handle, info):
                     if signature(info) != (row["size"], row["mtime_ns"], row["ctime_ns"]):
                         continue
-                    output = canonical(stage.run(
-                        StageInput(handle, paths.text(row["path"]), info.st_size, outputs, context)))
+                    with self._renewed(result_id):
+                        output = canonical(stage.run(
+                            StageInput(handle, paths.text(row["path"]), info.st_size, outputs, context)))
             except OSError:
                 continue  # Unreadable or changed during the stage. Another copy may still work.
             except StageUnavailable as problem:
@@ -145,6 +148,34 @@ class Analyzer:
             "UPDATE stage_results SET state='failed', error=?, attempts=max(attempts, ?), owner=NULL, finished_at=? "
             "WHERE result_id=? AND owner=?", (error, attempts, self.now(), result_id, self.owner))
         return "failed", None
+
+    @contextmanager
+    def _renewed(self, result_id: int):
+        """Keep the claim while a long stage runs. A crashed process stops renewing, so its claim expires."""
+        file = self.db.execute("PRAGMA database_list").fetchone()["file"]
+        finished = threading.Event()
+
+        def renew() -> None:
+            own = None
+            try:
+                while not finished.wait(LEASE_SECONDS / 4):
+                    try:
+                        own = own or sqlite3.connect(file, timeout=5, isolation_level=None)
+                        own.execute("UPDATE stage_results SET lease_until=? WHERE result_id=? AND owner=?",
+                                    (self.now() + LEASE_SECONDS, result_id, self.owner))
+                    except sqlite3.OperationalError:
+                        pass  # The database was busy. The next turn comes well before the claim expires.
+            finally:
+                if own:
+                    own.close()
+
+        thread = threading.Thread(target=renew, daemon=True)
+        thread.start()
+        try:
+            yield
+        finally:
+            finished.set()
+            thread.join()
 
     @staticmethod
     def _key(stage: Stage, content_id: int, inputs: dict[str, sqlite3.Row], context: str) -> tuple:

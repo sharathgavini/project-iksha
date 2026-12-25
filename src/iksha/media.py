@@ -11,6 +11,7 @@ import tempfile
 import threading
 from pathlib import Path
 
+from .exif import EXIF
 from .stages import BUILT_IN, Stage, StageError, StageInput, StageUnavailable
 
 # Playlist formats such as HLS or concat are left out, because they can point at other files or hosts.
@@ -152,7 +153,7 @@ def _probe(job: StageInput) -> dict:
 
 # Raw photos need another tool, so they are not probed.
 METADATA = Stage("metadata", "1", _probe, frozenset({"video", "audio", "photo"}))
-STAGES = [*BUILT_IN, METADATA]
+STAGES = [*BUILT_IN, METADATA, EXIF]
 
 
 class Previews:

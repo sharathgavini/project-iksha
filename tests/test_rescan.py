@@ -1,6 +1,5 @@
 import os
 import shutil
-import signal
 import subprocess
 import sys
 from pathlib import Path
@@ -45,17 +44,17 @@ def rows_below(db, folder):
             for r in db.execute(f"SELECT * FROM {table} WHERE path>=? AND path<? ORDER BY path", span)]
 
 
-@pytest.mark.skipif(os.name != "posix", reason="SIGKILL")
 @pytest.mark.parametrize("entries", [0, 1, 4, 9, 14, 20, 25])
 def test_killed_scan_resumes_to_the_clean_result(media, tmp_path, entries):
     root, _ = media
     before = snapshot(root)
     helper = Path(__file__).with_name("killed_scan.py")
     done = subprocess.run([sys.executable, str(helper), str(tmp_path / "killed"), str(root), str(entries)])
-    assert done.returncode == -signal.SIGKILL
+    assert done.returncode == (9 if os.name == "nt" else -9)
     killed = open_catalogue(tmp_path / "killed")
     assert killed.execute("SELECT status FROM scans").fetchone()[0] == "running"
-    # No waiting for the lease: the dead process is recognised.
+    if os.name == "nt":  # Elsewhere the dead process is recognised without waiting for the lease.
+        killed.execute("UPDATE scans SET heartbeat=0")
     assert Scanner(killed).run(1) == "complete"
     clean = open_catalogue(tmp_path / "clean", create=True)
     scan(clean, root)

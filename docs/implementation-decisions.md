@@ -1,0 +1,124 @@
+# Implementation decisions and trade-offs
+
+Written by Claude Code at the owner's request. It records what the prototype does and why.
+
+**This file approves nothing.** D01–D05 and D07 are still open. The choices below are what the code does today, so that the owner has something concrete to accept, change or reject. Test evidence and pending checks are in `.iksha/tasks.json`.
+
+## Decisions for the owner
+
+| Decision | What the prototype does | Main question |
+| --- | --- | --- |
+| D01 Release scope | Read-only catalogue, duplicate review, library view, manual clips | Is this the first release, or only part of it? |
+| D02 Where scanning runs | On the computer that runs Iksha, reading the share over the network | Is that fast enough on the real NAS, or should scanning run on the NAS? |
+| D03 File identity | SHA-256 to find copies, a byte comparison to confirm them | Should a protected backup count as the copy you keep? |
+| D04 Stack | Python standard library, SQLite, plain HTML and JavaScript | Does the interface need more than this? |
+| D05 Search | Nothing built | What should search find first: dates, places, objects or speech? |
+| D07 Adapters | Local program or explicit HTTP address, JSON in and out | Is this contract right for the first real model? |
+
+## Storage and scanning
+
+### Never write to the source
+Iksha refuses to keep its own files inside a scanned folder, including through links and Windows junctions. Labels, event names and clips live only in Iksha's database.
+- **Alternative:** sidecar files next to the media, which other programs could read.
+- **Cost:** losing the database loses your labels. There is no backup or export command yet.
+
+### SQLite on local disk
+There is no server to install, and transactions survive a crash.
+- **Alternative:** PostgreSQL, which handles many simultaneous writers.
+- **Cost:** one scan at a time, and the database must not sit on a network share, where SQLite locking is unreliable. After a power cut the last few transactions may be missing, but the database stays consistent.
+- **Revisit if:** several computers need to write to one catalogue.
+
+### A scan is a saved queue of folders
+Each finished folder is stored, so a stopped scan continues where it left off. Every write checks that this process still owns the scan.
+- **Alternative:** one large transaction. It is simpler, but a scan interrupted after six hours starts again.
+- **Cost:** more code. On Windows a crashed scan can be resumed only after two minutes, because Iksha does not check there whether the old process is gone.
+
+### Missing means proven missing
+A file is marked missing only after its whole folder was listed, a second check found nothing, and the folder and source were still the same ones. An empty source that used to hold files is treated as a disconnected drive.
+- **Alternative:** mark everything not seen as missing. A dropped network connection would then look like a mass deletion.
+- **Cost:** real deletions sometimes need another scan, or `--accept-empty`.
+
+### Changes are found from size and dates
+A rescan compares size, modification time and change time. It does not read the contents.
+- **Alternative:** read everything each time. That is certain, but reading 10 TB at 100 MB/s takes about 28 hours.
+- **Cost:** storage that keeps no change time, such as a FAT card, can hide an edit that keeps size and date. `iksha fingerprint --full` finds those.
+- **Windows:** Python does not give the change time there, so Iksha asks Windows for it. That opens each file briefly. Measure the effect on a real share in I05.
+
+## Duplicates
+
+### Matching fingerprints are not enough
+Files with the same SHA-256 are shown as candidates. Only a byte comparison makes them confirmed, and any later change to a file cancels that.
+- **Alternative:** trust SHA-256. An accidental match is practically impossible, so the comparison mostly guards against bugs and changes during reading.
+- **Cost:** likely duplicates are read twice. If that is too slow on the NAS, this is the first rule to reconsider.
+
+### Excess is counted cautiously
+A copy counts as excess only if it is confirmed, reachable, not protected and not part of a group. Groups include RAW with JPEG, Live Photos, sidecars and recordings split into parts. Hard links count as one file.
+- **Cost:** the number is often too low. One backup and one ordinary copy show zero excess (see D03).
+- **RAW in nearby folders:** a JPEG also counts as part of a group when a RAW file with the same name is in the folder above, below or beside it. Camera names repeat, so this sometimes protects an unrelated file. That mistake is safer than the opposite one. Pairs further apart are not recognised.
+
+### Iksha never deletes
+It suggests a copy to keep and records your choice. Deleting stays with you and your file manager.
+
+## Library view
+
+### A view, not a reorganisation
+Year / Event / Camera is calculated when you open it. No file moves.
+- **Alternative:** really move the files. That breaks editing projects and backups, and is hard to undo.
+- **Preview of a move:** the page lists name collisions, files without a date and editing projects. It finds project files by their extension. It does not open them to see which media they use.
+
+### A pause of six hours starts a new event
+All cameras share one timeline, so a ride filmed on two cameras is one event.
+- **Alternatives:** one event per day, which splits New Year's Eve at midnight, or grouping by place, which many cameras do not record.
+- **Cost:** a long trip becomes several events, and an unnamed event can change when older files are imported. Six hours is a guess. Check it against your own rides.
+- **Names belong to files.** After you name an event, those files keep the name when they move. New files from the same day do not join it by themselves.
+
+### Times are shown as the camera wrote them
+Many cameras store no time zone, so Iksha says "time zone unknown" and converts nothing.
+- **Cost:** two cameras set to different zones can land in different events. Correcting a camera's clock is not built.
+- **File dates are not used.** Copying often changes them, so a file with no recorded date goes to "Unclassified".
+
+### Own EXIF reader for photos
+About 100 lines read date, camera and lens from JPEG and TIFF-based RAW files.
+- **Alternative:** ExifTool. It knows far more formats, but it is one more program to install and to run on untrusted files.
+- **Cost:** CR3, HEIC and RAF are not read yet. A CR3 beside its JPEG takes the JPEG's date.
+- **Location:** Iksha stores only whether a photo has a location, never the place.
+- **Revisit when:** you have a list of the cameras you use. ExifTool as an optional extra is the likely next step.
+
+## Analysis and models
+
+### Results belong to content, not to paths
+A renamed or copied file reuses earlier results. Changing one setting repeats only the steps that depend on it.
+- **Cost:** results are keyed by step version, so someone must raise the version whenever a step's output changes.
+
+### Long steps renew their claim
+A step holds a two-minute claim and renews it every 30 seconds while it works.
+- **Alternative:** a long fixed limit, which was the first version. Any step beyond ten minutes could then run twice, and a crash blocked the file for ten minutes.
+- **Cost:** a step that hangs would keep its claim, so FFmpeg and providers also have time limits.
+
+### No fallback between providers
+If the chosen provider fails, that step stops for the run. Iksha never tries another one.
+- **Alternative:** switch automatically. It is more convenient, but private footage could reach a service you did not choose.
+- **Cost:** you may have to run the analysis again.
+
+### Local does not mean isolated
+Iksha itself opens no outside connection in local mode. This was tested with the network blocked by the operating system.
+- **Limit:** a local model is a separate program, and Iksha cannot stop it from using the network. Choose models you trust, or block them in your firewall.
+
+## Review page
+
+- **Reachable only from this computer.** It needs the private link that `iksha review` prints, which stops working when you close the page server. Pages refer to files by number, so a request cannot ask for an arbitrary path.
+- **No web framework.** There is nothing to build or update, and no outside code runs beside your media. The cost is more handwritten code. Reconsider this if the interface grows a timeline editor.
+- **Clips are saved as times, not as new files.** Nothing is re-encoded and edits are instant. Exporting a clip is not built.
+
+## Development
+
+- **No runtime dependencies.** Less can break or be compromised. FFmpeg is optional and needed only for video.
+- **Tests run on Linux and Windows.** The first Windows run exposed the change-time problem described above.
+- **The workflow clones with plain Git.** This repository uses SHA-256 commits, which GitHub's checkout action could not fetch.
+
+## Not proven yet
+
+- Speed and behaviour on a real NAS, SMB share or mapped drive.
+- Files from real cameras, including HEVC, HDR and 360 video.
+- Any real model, its accuracy or GPU use.
+- Libraries beyond 60,000 files. The library view took 1.4 seconds with 60,000 generated catalogue entries. It recalculates each time it opens, so a much larger library will need saved events.

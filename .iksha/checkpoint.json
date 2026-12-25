@@ -1,36 +1,36 @@
 {
  "schema_version": 1,
- "checkpoint": 7,
- "outcome": "Tests on Linux and Windows runners, and an offline run with the network blocked by the system",
+ "checkpoint": 8,
+ "outcome": "Virtual Year / Event / Camera view, photo EXIF, and three known gaps closed",
  "branch": "claude/hopeful-ramanujan-e8auqz",
- "verified_base": "a8a3419",
+ "verified_base": "e051176",
  "task_ids": [
-  "T01",
-  "I02.3"
+  "H01",
+  "R02.1",
+  "A01.1"
  ],
  "commands": [
   "uv run pytest",
   "GitHub Actions workflow: tests"
  ],
  "results": [
-  "Linux runner: 156 passed, 5 skipped (Windows only)",
-  "Windows runner: 147 passed, 14 skipped (POSIX only)",
-  "Windows change time is now read, after the first Windows run showed that edits with a restored date went unnoticed"
+  "165 passed, 6 skipped as root on Python 3.12 and 3.13; 166 passed, 5 skipped as an unprivileged user",
+  "Browser check of the library and event pages at 1100 and 390 px: no script errors, no outside requests",
+  "Library view of 60,000 generated catalogue entries: 1.4 seconds"
  ],
  "skipped_checks": [
-  "Killing a scan process on Windows",
   "Mapped drives and real SMB storage",
   "Real models, weights, GPU and accuracy; the fake model proves wiring only",
-  "Real camera files, HEVC, HDR and 360 formats"
+  "Real camera files, HEVC, HDR and 360 formats",
+  "EXIF from CR3, HEIC and RAF files"
  ],
  "remaining_risks": [
   "On storage that records no change time, such as FAT cards, an edit that keeps size and date is found only by iksha fingerprint --full",
   "A local model process is not prevented from using the network by the operating system",
-  "RAW and JPEG files in separate folders are not recognised as companions",
-  "An analysis step longer than ten minutes can lose its lease and be repeated",
+  "RAW and JPEG files are recognised as companions only in the same, a parent, a child or a sibling folder",
   "The duplicate report checks each listed copy live, which may be slow on a disconnected share",
   "A different volume mounted at the same path is reconciled as if its files replaced the old ones; history is kept",
   "A bind mount of a folder nested inside a source is not recognised as overlapping the state folder"
  ],
- "next_step": "H01 virtual Year / Event / Camera view"
+ "next_step": "Backup and export of owner decisions, or A03 embedding storage once D05 and D07 are clearer"
 }

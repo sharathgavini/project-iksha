@@ -1,0 +1,165 @@
+"""A virtual Year / Event / Camera view. It is only a way of looking: no file is moved or renamed."""
+
+from __future__ import annotations
+
+import json
+import sqlite3
+import time
+import unicodedata
+from collections import Counter, defaultdict
+from datetime import datetime, timedelta
+
+from . import paths, report
+from .db import transaction
+
+EVENT_GAP = timedelta(hours=6)
+UNKNOWN_CAMERA = "Unknown camera"
+UNDATED = "Unclassified"
+# Files of editing programs that store the paths of the media they use.
+EDITOR_FILES = {"prproj": "Premiere Pro", "fcpxml": "Final Cut Pro", "drp": "DaVinci Resolve", "drt": "DaVinci Resolve",
+                "aep": "After Effects", "lrcat": "Lightroom Classic", "kdenlive": "Kdenlive", "veg": "Vegas",
+                "edl": "edit list", "otio": "OpenTimelineIO", "cocatalog": "Capture One"}
+
+
+def _when(value: object) -> datetime | None:
+    """Clock time as written by the camera. Time zones are too unreliable to convert."""
+    try:
+        moment = datetime.fromisoformat(str(value)).replace(tzinfo=None, microsecond=0)
+    except ValueError:
+        return None
+    return moment if moment.year >= 1990 else None  # Cameras without a set clock write 1904, 1970 or 1980.
+
+
+def _camera(make: str | None, model: str | None) -> str | None:
+    make, model = " ".join((make or "").split()), " ".join((model or "").split())
+    if model and make and not model.casefold().startswith(make.split()[0].casefold()):
+        return f"{make} {model}"
+    return model or make or None
+
+
+def _items(db: sqlite3.Connection) -> list[dict]:
+    facts: dict[int, dict] = defaultdict(dict)
+    for row in db.execute("SELECT content_id, stage, output FROM stage_results WHERE state='done' "
+                          "AND stage IN ('metadata','exif') ORDER BY finished_at"):
+        facts[row["content_id"]][row["stage"]] = json.loads(row["output"])
+    items, groups = {}, defaultdict(list)
+    for row in db.execute(
+        "SELECT l.*, e.name event_name FROM locations l LEFT JOIN content_events e USING(content_id) "
+        "WHERE l.state='present' AND l.content_id IS NOT NULL AND l.kind IN ('photo','raw','video','audio') "
+        "ORDER BY l.path"):
+        item = items.get(row["content_id"])
+        if item is None:
+            known = facts.get(row["content_id"], {})
+            exif, media = (known.get("exif") or {}).get("exif") or {}, known.get("metadata") or {}
+            taken, source, zone = _when(exif.get("captured_at")), "EXIF", exif.get("time_zone")
+            if taken is None:
+                taken, source, zone = _when(media.get("captured_at")), "container tag", None
+            item = items[row["content_id"]] = {
+                "content_id": row["content_id"], "name": row["path"].replace(b"\\", b"/").rsplit(b"/", 1)[-1],
+                "kind": row["kind"], "size": row["size"], "copies": 0, "taken": taken,
+                "source": source if taken else None, "zone": zone, "named": row["event_name"],
+                "camera": _camera(exif.get("camera_make") or media.get("camera_make"),
+                                  exif.get("camera_model") or media.get("camera_model")),
+            }
+        item["copies"] += 1
+        groups[(row["dir_id"], row["group_key"])].append(item)
+    # A raw file, a Live Photo clip or a second lens often lacks what its companion records.
+    for members in groups.values():
+        for wanted in ("taken", "camera"):
+            donor = next((m for m in members if m[wanted]), None)
+            for member in members:
+                if donor and member[wanted] is None:
+                    member[wanted] = donor[wanted]
+                    if wanted == "taken":
+                        member["source"], member["zone"] = f"companion file {paths.show(donor['name'])}", donor["zone"]
+    return list(items.values())
+
+
+def _place(items: list[dict]) -> None:
+    """Give each item a year and an event. A new event starts after a long pause, across all cameras."""
+    dated = sorted((i for i in items if i["taken"]), key=lambda i: (i["taken"], i["content_id"]))
+    previous, start = None, None
+    for item in dated:
+        if previous is None or item["taken"] - previous > EVENT_GAP:
+            start = item["taken"]
+        previous = item["taken"]
+        item["year"], item["event"] = str(start.year), item["named"] or f"{start:%Y-%m-%d %H.%M}"
+    for item in items:
+        if not item["taken"]:
+            item["year"], item["event"] = UNDATED, item["named"] or "No capture date"
+        item["camera"] = item["camera"] or UNKNOWN_CAMERA
+
+
+def _safe(name: str) -> str:
+    """How the name would compare on file systems that ignore letter case and accent encoding."""
+    return unicodedata.normalize("NFC", name).casefold()
+
+
+def build(db: sqlite3.Connection) -> list[dict]:
+    items = _items(db)
+    _place(items)
+    return sorted(items, key=lambda i: (i["year"], i["event"], i["camera"], i["taken"] or datetime.min, i["name"]))
+
+
+def overview(db: sqlite3.Connection, limit: int = 100) -> dict:
+    """The tree, plus what would go wrong if the same layout were applied to real files."""
+    items = build(db)
+    events: dict[tuple[str, str], dict] = {}
+    targets: dict[tuple, list[dict]] = defaultdict(list)
+    for item in items:
+        event = events.setdefault((item["year"], item["event"]), {
+            "year": item["year"], "event": item["event"], "named": bool(item["named"]), "files": 0, "bytes": 0,
+            "from": item["taken"], "to": item["taken"], "cameras": Counter()})
+        event["files"] += 1
+        event["bytes"] += item["size"]
+        event["cameras"][item["camera"]] += 1
+        if item["taken"]:
+            event["from"], event["to"] = min(event["from"], item["taken"]), max(event["to"], item["taken"])
+        targets[tuple(_safe(part) for part in (
+            item["year"], item["event"], item["camera"], paths.show(item["name"])))].append(item)
+    collisions = [same for same in targets.values() if len(same) > 1]
+    marks = ",".join("?" * len(EDITOR_FILES))
+    editors = [{"path": paths.show(r["path"]), "program": EDITOR_FILES[r["ext"]]} for r in db.execute(
+        f"SELECT path, ext FROM locations WHERE state='present' AND ext IN ({marks}) ORDER BY path", tuple(EDITOR_FILES))]
+    unread = db.execute("SELECT count(*) FROM locations WHERE state='present' AND size>0 AND content_id IS NULL "
+                        "AND kind IN ('photo','raw','video','audio')").fetchone()[0]
+    return {
+        "schema": report.SCHEMA,
+        "events": [{**e, "from": e["from"] and e["from"].isoformat(), "to": e["to"] and e["to"].isoformat(),
+                    "cameras": dict(sorted(e["cameras"].items()))} for e in events.values()],
+        "if_moved": {
+            "name_collisions": len(collisions),
+            "collisions": [{"target": "/".join((s[0]["year"], s[0]["event"], s[0]["camera"], paths.show(s[0]["name"]))),
+                            "files": len(s)} for s in collisions[:limit]],
+            "without_date": sum(i["taken"] is None for i in items),
+            "without_camera": sum(i["camera"] == UNKNOWN_CAMERA for i in items),
+            "time_zone_unknown": sum(i["taken"] is not None and i["zone"] is None for i in items),
+            "editor_projects": editors[:limit], "editor_project_count": len(editors),
+        },
+        "not_analysed": unread,
+    }
+
+
+def event(db: sqlite3.Connection, year: str, name: str, limit: int = 500) -> dict:
+    found = [i for i in build(db) if (i["year"], i["event"]) == (year, name)]
+    if not found:
+        raise LookupError("this event has changed; reload the library")
+    return {"year": year, "event": name, "files": len(found), "items": [{
+        "content_id": i["content_id"], "name": paths.show(i["name"]), "kind": i["kind"], "camera": i["camera"],
+        "copies": i["copies"], "taken": i["taken"] and i["taken"].isoformat(), "date_source": i["source"],
+        "time_zone": i["zone"]} for i in found[:limit]]}
+
+
+def rename(db: sqlite3.Connection, year: str, name: str, new: object, now=time.time) -> None:
+    """Name an event. The name belongs to its files, so later imports cannot move it elsewhere."""
+    if not isinstance(new, str) or len(new) > 100 or not all(c.isprintable() for c in new) or "/" in new or "\\" in new:
+        raise ValueError("use a name of up to 100 letters without slashes")
+    new = " ".join(new.split())
+    with transaction(db):
+        members = [i["content_id"] for i in build(db) if (i["year"], i["event"]) == (year, name)]
+        if not members:
+            raise LookupError("this event has changed; reload the library")
+        if new:
+            db.executemany("INSERT OR REPLACE INTO content_events VALUES(?,?,?)", [(m, new, now()) for m in members])
+        else:
+            db.executemany("DELETE FROM content_events WHERE content_id=?", [(m,) for m in members])

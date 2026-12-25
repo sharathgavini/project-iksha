@@ -10,7 +10,7 @@ import tempfile
 import time
 from pathlib import Path
 
-from . import duplicates, fixture, paths, providers, report, web
+from . import duplicates, fixture, library, paths, providers, report, web
 from .content import ContentReader
 from .db import CatalogueError, open_catalogue
 from .scanner import ScanBusy, Scanner, Scope
@@ -108,6 +108,25 @@ def print_duplicates(data: dict) -> None:
             print(f"  {item['path']} ({item['reason']})")
     if waiting["unread_elsewhere"]:
         print(f"{waiting['unread_elsewhere']} possible matches in other folders were never read")
+
+
+def print_library(data: dict) -> None:
+    year = None
+    for event in data["events"]:
+        if event["year"] != year:
+            year = event["year"]
+            print(year)
+        print(f"  {event['event']}  {event['files']} files, {human(event['bytes'])}")
+        for camera, files in event["cameras"].items():
+            print(f"    {camera}: {files}")
+    plan = data["if_moved"]
+    print(f"Nothing was moved. In this layout {plan['name_collisions']} names would collide, {plan['without_date']} files "
+          f"have no date, {plan['time_zone_unknown']} have no time zone and {plan['editor_project_count']} editing "
+          "projects could lose track of media.")
+    for item in plan["collisions"]:
+        print(f"  {item['files']} files: {item['target']}")
+    if data["not_analysed"]:
+        print(f"{data['not_analysed']} files are not identified yet; run: iksha analyze")
 
 
 def catalogued(db, folders: list[str]) -> list[str]:
@@ -390,6 +409,8 @@ def parser() -> argparse.ArgumentParser:
     command("providers", do_providers, "show the selected inference providers and what they would send")
     for sub in (prints, verify, dups, analyze):
         sub.add_argument("folders", nargs="*", metavar="FOLDER", help="default: everything in the catalogue")
+    command("library", viewer(lambda db, _: library.overview(db), print_library),
+            "show media by year, event and camera without moving anything")
     protect = command("protect", do_protect, "never count copies below a path as excess", as_json=False)
     protect.add_argument("path")
     protect.add_argument("--reason", default="backup")

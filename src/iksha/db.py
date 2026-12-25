@@ -185,6 +185,12 @@ MIGRATIONS: list[tuple[str, ...]] = [
         "CREATE INDEX clip_labels_label ON clip_labels(label, clip_id)",
         "CREATE INDEX content_history_content ON content_history(content_id)",
     ),
+    (
+        """CREATE TABLE content_events(
+            content_id INTEGER PRIMARY KEY REFERENCES contents,
+            name TEXT NOT NULL,
+            named_at REAL NOT NULL)""",
+    ),
 ]
 
 

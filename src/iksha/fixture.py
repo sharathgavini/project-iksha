@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import os
+import struct
 from pathlib import Path
 
 FIXED_TIME_NS = 1_700_000_000_123_456_700
@@ -73,4 +74,51 @@ def build_video(target: Path) -> dict:
     data = clip.read_bytes()
     (target / "imports" / "renamed ride.webm").write_bytes(data)
     (folder / "damaged.webm").write_bytes(data[:200])
+    _event_photos(target / "trip", clip.with_name("still.jpg"))
     return {"duration": 12, "width": 320, "height": 180, "damaged": "camera/damaged.webm"}
+
+
+def exif_block(make: str, model: str, taken: str | None, zone: str | None = None) -> bytes:
+    """A little-endian TIFF block with the given values."""
+    def table(start: int, entries: list[tuple[int, int, object]]) -> bytes:
+        rows, extra = b"", b""
+        free = start + 2 + len(entries) * 12 + 4
+        for tag, kind, value in entries:
+            if kind == 2:
+                data = str(value).encode() + b"\0"
+                if len(data) <= 4:  # Short values are stored in place of their position.
+                    rows += struct.pack("<HHI", tag, 2, len(data)) + data.ljust(4, b"\0")
+                    continue
+                rows += struct.pack("<HHII", tag, 2, len(data), free + len(extra))
+                extra += data
+            else:
+                rows += struct.pack("<HHII", tag, kind, 1, value)
+        return struct.pack("<H", len(entries)) + rows + b"\0" * 4 + extra
+
+    detail = [(0x9003, 2, taken)] if taken else []
+    detail += [(0x9011, 2, zone)] if zone else []
+    main = [(0x010F, 2, make), (0x0110, 2, model), (0x8769, 4, 0)]
+    main[2] = (0x8769, 4, 8 + len(table(8, main)))
+    first = table(8, main)
+    return b"II*\0" + struct.pack("<I", 8) + first + table(8 + len(first), detail)
+
+
+def with_exif(jpeg: bytes, block: bytes) -> bytes:
+    return jpeg[:2] + b"\xff\xe1" + struct.pack(">H", len(block) + 8) + b"Exif\0\0" + block + jpeg[2:]
+
+
+def _event_photos(folder: Path, still: Path) -> None:
+    """One ride seen by two cameras that use the same file names, and a photo from another day."""
+    from .media import run_tool
+
+    run_tool("ffmpeg", ["-nostdin", "-f", "lavfi", "-i", "testsrc2=size=320x240:duration=0.04", "-frames:v", "1", str(still)])
+    jpeg = still.read_bytes()
+    still.unlink()
+    for name, make, model, taken, zone in (
+        ("canon/IMG_0001.JPG", "Canon", "Canon EOS R6", "2026:01:01 08:05:00", "+05:30"),
+        ("canon-2/IMG_0001.JPG", "Canon", "Canon EOS R6", "2026:01:01 09:10:00", "+05:30"),
+        ("phone/IMG_0001.JPG", "Google", "Pixel 9", "2026:01:01 08:30:00", None),
+        ("phone/IMG_0002.JPG", "Google", "Pixel 9", "2026:02:10 18:00:00", None),
+    ):
+        (folder / name).parent.mkdir(parents=True, exist_ok=True)
+        (folder / name).write_bytes(with_exif(jpeg, exif_block(make, model, taken, zone)))

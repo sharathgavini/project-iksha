@@ -406,10 +406,12 @@
    ],
    "size": "M",
    "verification_environment": "cloud (generated fixtures) + owner review",
-   "status": "ready",
+   "status": "review",
    "owner_acceptance": "pending",
    "blockers": [],
-   "evidence": []
+   "evidence": [
+    "iksha library and the Library page: one event across cameras, name collisions, missing dates and time zones, and editing projects found by extension. No file is moved (tests/test_library.py). Editor links inside project files are not read."
+   ]
   },
   {
    "id": "H02",

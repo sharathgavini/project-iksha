@@ -292,9 +292,66 @@ async function clipList(label) {
   ];
 }
 
+async function library() {
+  const data = await api("/api/library");
+  const plan = data.if_moved;
+  const link = (event) => `#event/${encodeURIComponent(event.year)}/${encodeURIComponent(event.event)}`;
+  const years = [...new Set(data.events.map((event) => event.year))]
+    .sort((a, b) => (a === "Unclassified") - (b === "Unclassified") || b.localeCompare(a));
+  return [
+    el("h2", {}, "Library"),
+    el("p", { class: "note" }, "A view by year, event and camera. Your files stay where they are."),
+    data.not_analysed > 0 && el("p", {}, `${count(data.not_analysed, "file")} not identified yet. Run: iksha analyze`),
+    years.map((year) => table(year, [["Event"], ["Cameras"], ["Files", "number"], ["Size", "number"]],
+      data.events.filter((event) => event.year === year).map((event) => el("tr", {},
+        el("td", { class: "path" }, el("a", { href: link(event) }, event.event)),
+        el("td", {}, Object.entries(event.cameras).map(([name, n]) => `${name} (${n})`).join(", ")),
+        el("td", { class: "number" }, event.files.toLocaleString()), el("td", { class: "number" }, size(event.bytes)))))),
+    el("h3", {}, "If you moved files into this layout"),
+    el("ul", {},
+      el("li", {}, `${count(plan.name_collisions, "name")} would be used by more than one file`),
+      el("li", {}, `${count(plan.without_date, "file")} without a capture date, ${plan.without_camera} without a camera`),
+      el("li", {}, `${count(plan.time_zone_unknown, "file")} with an unknown time zone`),
+      el("li", {}, `${count(plan.editor_project_count, "editing project")} could lose track of media`)),
+    plan.collisions.length > 0 && table("Names used more than once", [["Virtual path"], ["Files", "number"]],
+      plan.collisions.map((item) => el("tr", {}, el("td", { class: "path" }, item.target), el("td", { class: "number" }, item.files)))),
+    plan.editor_projects.length > 0 && table("Editing projects", [["File"], ["Program"]], plan.editor_projects.map(
+      (item) => el("tr", {}, el("td", { class: "path" }, item.path), el("td", {}, item.program)))),
+  ];
+}
+
+async function eventPage(year, name) {
+  const where = { year: decodeURIComponent(year), event: decodeURIComponent(name) };
+  const data = await api(`/api/library/event?${new URLSearchParams(where)}`);
+  const cameras = [...new Set(data.items.map((item) => item.camera))];
+  return [
+    el("p", {}, el("a", { href: "#library" }, "Library")),
+    el("h2", { class: "path" }, `${data.year}: ${data.event}`),
+    el("form", {
+      class: "clip", onsubmit: async (event) => {
+        event.preventDefault();
+        const wanted = event.target.elements.name.value;
+        try {
+          await api("/api/library/name", { ...where, name: wanted });
+          location.hash = "#library";
+        } catch (error) { status.textContent = error.message; }
+      },
+    }, el("label", { for: "event-name" }, "Event name"), el("input", { id: "event-name", name: "name", value: data.event }),
+    el("button", { type: "submit" }, "Save name")),
+    data.files > data.items.length && el("p", {}, `Showing the first ${data.items.length} of ${data.files} files.`),
+    cameras.map((camera) => table(camera, [["Name"], ["Taken"], ["Date from"], ["Copies", "number"]],
+      data.items.filter((item) => item.camera === camera).map((item) => el("tr", {},
+        el("td", { class: "path" }, el("a", { href: `#recording/${item.content_id}` }, item.name)),
+        el("td", {}, item.taken ? `${item.taken.replace("T", " ")} ${item.time_zone || "(time zone unknown)"}` : "Unknown"),
+        el("td", {}, item.date_source || ""), el("td", { class: "number" }, item.copies))))),
+  ];
+}
+
 let page = {};
-const SECTION = { duplicates: "duplicates", recordings: "recordings", recording: "recordings", clips: "clips" };
-const PAGES = { duplicates, folder, recordings, recording, clips: clipList };
+const SECTION = {
+  library: "library", event: "library", duplicates: "duplicates", recordings: "recordings", recording: "recordings", clips: "clips",
+};
+const PAGES = { library, event: eventPage, duplicates, folder, recordings, recording, clips: clipList };
 
 async function act(path, body, message) {
   try {
@@ -311,14 +368,14 @@ const focusKey = (node) => node.id || node.getAttribute("aria-label") || node.te
 async function render() {
   clearTimeout(timer);
   const mine = ++request;
-  const [name, id] = location.hash.slice(1).split("/");
+  const [name, id, extra] = location.hash.slice(1).split("/");
   page.time = page.player && page.player.currentTime;
   for (const link of document.querySelectorAll("nav a")) {
     const current = link.hash === `#${SECTION[name] || "overview"}`;
     current ? link.setAttribute("aria-current", "page") : link.removeAttribute("aria-current");
   }
   try {
-    const content = await (PAGES[name] || overview)(id);
+    const content = await (PAGES[name] || overview)(id, extra);
     if (mine !== request) return;
     status.textContent = "";
     const active = document.activeElement;

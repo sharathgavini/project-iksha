@@ -1,7 +1,6 @@
 """Helper process: scan a folder and die without cleanup after a number of listed entries."""
 
 import os
-import signal
 import sys
 
 from iksha.db import open_catalogue
@@ -16,7 +15,7 @@ class Killer(LocalFiles):
         for entry in super().entries(path):
             Killer.left -= 1
             if Killer.left < 0:
-                os.kill(os.getpid(), signal.SIGKILL)
+                os.kill(os.getpid(), 9)  # Ends the process at once on Windows too.
             yield entry
 
 
