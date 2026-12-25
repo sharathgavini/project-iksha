@@ -20,7 +20,7 @@ Written by Claude Code at the owner's request. It records what the prototype doe
 ### Never write to the source
 Iksha refuses to keep its own files inside a scanned folder, including through links and Windows junctions. Labels, event names and clips live only in Iksha's database.
 - **Alternative:** sidecar files next to the media, which other programs could read.
-- **Cost:** losing the database loses your labels. There is no backup or export command yet.
+- **Cost:** losing the database loses your labels. `iksha backup NEW_FOLDER` copies the catalogue, but nothing runs it for you, and other programs cannot read the labels.
 
 ### SQLite on local disk
 There is no server to install, and transactions survive a crash.

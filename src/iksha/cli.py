@@ -11,6 +11,7 @@ import time
 from pathlib import Path
 
 from . import duplicates, fixture, library, paths, providers, report, web
+from .backup import backup
 from .content import ContentReader
 from .db import CatalogueError, open_catalogue
 from .scanner import ScanBusy, Scanner, Scope
@@ -411,6 +412,10 @@ def parser() -> argparse.ArgumentParser:
         sub.add_argument("folders", nargs="*", metavar="FOLDER", help="default: everything in the catalogue")
     command("library", viewer(lambda db, _: library.overview(db), print_library),
             "show media by year, event and camera without moving anything")
+    saved = command("backup", viewer(lambda db, args: backup(db, args.folder), lambda r: print(
+        f"Backup: {r['folder']} ({human(r['bytes'])})\nTo use it: iksha --state FOLDER summary. "
+        "Provider settings are not included.")), "copy the catalogue and your decisions to a new folder")
+    saved.add_argument("folder", metavar="NEW_FOLDER")
     protect = command("protect", do_protect, "never count copies below a path as excess", as_json=False)
     protect.add_argument("path")
     protect.add_argument("--reason", default="backup")

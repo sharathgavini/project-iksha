@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "checkpoint": 8,
- "outcome": "Virtual Year / Event / Camera view, photo EXIF, and three known gaps closed",
+ "outcome": "Virtual Year / Event / Camera view, photo EXIF, and three known gaps closed, and a catalogue backup command",
  "branch": "claude/hopeful-ramanujan-e8auqz",
  "verified_base": "e051176",
  "task_ids": [
@@ -14,7 +14,7 @@
   "GitHub Actions workflow: tests"
  ],
  "results": [
-  "165 passed, 6 skipped as root on Python 3.12 and 3.13; 166 passed, 5 skipped as an unprivileged user",
+  "169 passed, 6 skipped as root on Python 3.12 and 3.13; 170 passed, 5 skipped as an unprivileged user",
   "Browser check of the library and event pages at 1100 and 390 px: no script errors, no outside requests",
   "Library view of 60,000 generated catalogue entries: 1.4 seconds"
  ],
@@ -32,5 +32,5 @@
   "A different volume mounted at the same path is reconciled as if its files replaced the old ones; history is kept",
   "A bind mount of a folder nested inside a source is not recognised as overlapping the state folder"
  ],
- "next_step": "Backup and export of owner decisions, or A03 embedding storage once D05 and D07 are clearer"
+ "next_step": "Owner review of docs/implementation-decisions.md; then a clock correction per camera (H01) or A03 embedding storage"
 }
