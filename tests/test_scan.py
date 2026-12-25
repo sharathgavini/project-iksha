@@ -81,7 +81,7 @@ def test_folder_swapped_for_a_link_does_not_escape(media, tmp_path, db):
 
     assert scan(db, root, files=Swap())[1] == "partial"
     assert ("old", "changed-to-link") in issues(db)
-    assert not db.execute("SELECT 1 FROM locations WHERE path LIKE '%secret%'").fetchone()
+    assert not db.execute("SELECT 1 FROM locations WHERE CAST(path AS TEXT) LIKE '%secret%'").fetchone()
 
 
 class Denied(LocalFiles):
@@ -123,7 +123,7 @@ def test_exclusions_hidden_files_and_no_recursion(media, db):
 def test_undecodable_name_is_kept(tmp_path, db, capsys):
     root = tmp_path.resolve() / "odd"
     root.mkdir()
-    raw = os.fsencode(root) + b"/bad\xff\n.jpg"
+    raw = os.fsencode(root) + b"/bad\xff\n.j\xfe"
     try:
         with open(raw, "wb") as out:
             out.write(b"1")

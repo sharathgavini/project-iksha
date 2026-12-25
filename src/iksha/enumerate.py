@@ -7,6 +7,7 @@ import os
 import stat
 from collections.abc import Iterator
 from dataclasses import dataclass
+from typing import BinaryIO
 
 
 @dataclass(frozen=True, slots=True)
@@ -30,6 +31,23 @@ class LocalFiles:
 
     def lstat(self, path: str) -> os.stat_result:
         return os.lstat(path)
+
+    def open(self, path: str) -> BinaryIO:
+        """Open a regular file for reading, without following links or updating its access time."""
+        flags = os.O_RDONLY
+        for name in ("O_BINARY", "O_NOFOLLOW", "O_NONBLOCK", "O_CLOEXEC", "O_NOINHERIT"):
+            flags |= getattr(os, name, 0)
+        try:
+            handle = os.open(path, flags | getattr(os, "O_NOATIME", 0))
+        except PermissionError:  # Only the owner of a file may ask for O_NOATIME.
+            handle = os.open(path, flags)
+        try:
+            if entry_type(os.fstat(handle)) != "file" or os.path.realpath(path) != path:
+                raise Unsafe(errno.EXDEV, "file moved behind a link or is no longer a regular file", path)
+            return os.fdopen(handle, "rb", buffering=0)
+        except BaseException:
+            os.close(handle)
+            raise
 
     def entries(self, path: str) -> Iterator[Entry]:
         if os.name == "nt":
@@ -55,6 +73,12 @@ class LocalFiles:
         finally:
             if isinstance(target, int):
                 os.close(target)
+
+
+def signature(info: os.stat_result) -> tuple[int, int, int]:
+    """Size and times used to notice a change without reading the file. It is never proof of equality."""
+    # On Windows st_ctime is the creation time, which says nothing about later changes.
+    return info.st_size, info.st_mtime_ns, 0 if os.name == "nt" else info.st_ctime_ns
 
 
 def entry_type(info: os.stat_result) -> str:

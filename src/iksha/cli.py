@@ -7,11 +7,14 @@ import json
 import os
 import sys
 import tempfile
+import time
 from pathlib import Path
 
-from . import fixture, paths, report
+from . import duplicates, fixture, paths, report
+from .content import ContentReader
 from .db import CatalogueError, open_catalogue
 from .scanner import ScanBusy, Scanner, Scope
+from .stages import BUILT_IN, Analyzer
 
 EXIT = {"complete": 0, "partial": 3, "paused": 4, "cancelled": 4}
 
@@ -68,6 +71,103 @@ def emit(data: dict, as_json: bool, printer) -> None:
         print(json.dumps(data, indent=2, ensure_ascii=True))
     else:
         printer(data)
+
+
+def print_counts(data: dict) -> None:
+    for title, counts in data.items():
+        if isinstance(counts, dict):
+            print(f"{title}: " + ", ".join(f"{value} {name.replace('_', ' ')}" for name, value in counts.items()))
+
+
+def print_duplicates(data: dict) -> None:
+    print(f"{data['groups_total']} groups. Potential excess: {human(data['excess_bytes'])} in "
+          f"{data['excess_copies']} confirmed extra copies. {data['note']}")
+    for group in data["groups"]:
+        print(f"\n{group['status']}  {human(group['size'])} each, excess {human(group['excess_bytes'])}  "
+              f"({group['method']}, {group['digest'][:12]})")
+        for member in group["members"]:
+            notes = [member["availability"]]
+            if member["alias_of"]:
+                notes.append(f"alias of {member['alias_of']}")
+            if member["compared_at"]:
+                notes.append(f"compared {member['compared_at']}")
+            if member["excluded_because"]:
+                notes.append(f"not counted: {member['excluded_because']}")
+            print(f"  {member['path']}  [{'; '.join(notes)}]")
+        if group["suggested_keeper"]:
+            print(f"  suggested keeper: {group['suggested_keeper']['path']} ({group['suggested_keeper']['reason']})")
+        if group["status"] == "same-digest":
+            print("  not confirmed yet; run: iksha verify")
+        elif group["status"] == "historical":
+            print("  copies outside the selection were not checked; run iksha duplicates without a folder")
+    waiting = data["unresolved"]
+    if waiting["count"]:
+        print(f"\n{waiting['count']} files share a size with another file but have no digest; run: iksha fingerprint")
+        for item in waiting["items"]:
+            print(f"  {item['path']} ({item['reason']})")
+    if waiting["unread_elsewhere"]:
+        print(f"{waiting['unread_elsewhere']} possible matches in other folders were never read")
+
+
+def catalogued(db, folders: list[str]) -> list[str]:
+    """Canonical paths of folders that hold catalogued items."""
+    out = []
+    for folder in folders:
+        path = os.path.realpath(os.path.expanduser(folder))
+        low, high = paths.prefix_range(path)
+        if not db.execute("SELECT EXISTS(SELECT 1 FROM directories WHERE path=? OR (path>=? AND path<?))",
+                          (paths.key(path), low, high)).fetchone()[0]:
+            raise LookupError(f"folder is not in the catalogue: {paths.show(path)}")
+        out.append(path)
+    return out
+
+
+def do_fingerprint(args) -> int:
+    db = open_catalogue(args.state)
+    try:
+        counts = ContentReader(db).fingerprint(catalogued(db, args.folders), every_file=args.every_file, full=args.full)
+    finally:
+        db.close()
+    emit({"schema": report.SCHEMA, "fingerprint": counts}, args.json, print_counts)
+    return EXIT["partial"] if counts["failed"] else 0
+
+
+def do_verify(args) -> int:
+    db = open_catalogue(args.state)
+    try:
+        reader, folders = ContentReader(db), catalogued(db, args.folders)
+        read, compared = reader.fingerprint(folders), reader.verify(folders)
+    finally:
+        db.close()
+    emit({"schema": report.SCHEMA, "fingerprint": read, "verify": compared}, args.json, print_counts)
+    return EXIT["partial"] if read["failed"] or compared["failed"] or compared["mismatched"] else 0
+
+
+def do_analyze(args) -> int:
+    db = open_catalogue(args.state)
+    try:
+        folders = catalogued(db, args.folders)
+        read = ContentReader(db).fingerprint(folders, every_file=True)
+        stages = Analyzer(db, BUILT_IN).run(folders, retry_failed=args.retry_failed)
+    finally:
+        db.close()
+    emit({"schema": report.SCHEMA, "fingerprint": read, **stages}, args.json, print_counts)
+    return EXIT["partial"] if read["failed"] or any(s["failed"] + s["unavailable"] for s in stages.values()) else 0
+
+
+def do_protect(args) -> int:
+    path = os.path.realpath(os.path.expanduser(args.path))
+    db = open_catalogue(args.state)
+    try:
+        if args.remove:
+            if not db.execute("DELETE FROM protections WHERE path=?", (paths.key(path),)).rowcount:
+                raise LookupError(f"not protected: {paths.show(path)}")
+        else:
+            db.execute("INSERT OR REPLACE INTO protections VALUES(?,?,?)", (paths.key(path), args.reason, time.time()))
+    finally:
+        db.close()
+    print(f"{'No longer protected' if args.remove else 'Protected'}: {paths.show(path)}")
+    return 0
 
 
 def select_folder(state: str, raw: str, role: str) -> str:
@@ -174,13 +274,16 @@ def do_demo(args) -> int:
         source, state = Path(temp, "media"), str(Path(temp, "state"))
         manifest = fixture.build(source)
         code = main(["--state", state, "scan", str(source)])
+        for step in (["verify"], ["analyze"], ["analyze"], ["duplicates"]):
+            print(f"\n$ iksha {' '.join(step)}")
+            code = code or main(["--state", state, *step])
         db = open_catalogue(state)
         try:
             items = report.inventory(db)
         finally:
             db.close()
         matches = (items["files"], items["logical_bytes"]) == (manifest["files"], manifest["bytes"])
-        print(f"Reopened catalogue {'matches' if matches else 'DOES NOT MATCH'} the generated manifest")
+        print(f"\nReopened catalogue {'matches' if matches else 'DOES NOT MATCH'} the generated manifest")
         return code if matches else 1
 
 
@@ -219,6 +322,22 @@ def parser() -> argparse.ArgumentParser:
     command("folders", viewer(
         lambda db, args: report.folders(db, os.path.realpath(args.folder) if args.folder else None), print_folders),
         "show scan coverage by folder").add_argument("folder", nargs="?")
+    prints = command("fingerprint", do_fingerprint, "read files that may be duplicates and store their digests")
+    prints.add_argument("--every-file", action="store_true", help="also read files with a unique size")
+    prints.add_argument("--full", action="store_true", help="read again even if size and times are unchanged")
+    verify = command("verify", do_verify, "compare possible duplicates byte by byte, including copies elsewhere")
+    dups = command("duplicates", viewer(
+        lambda db, args: duplicates.summary(db, catalogued(db, args.folders), limit=args.limit), print_duplicates),
+        "show duplicate groups and why copies do or do not count")
+    dups.add_argument("--limit", type=int, default=100)
+    analyze = command("analyze", do_analyze, "run missing analysis stages, reusing results of identical content")
+    analyze.add_argument("--retry-failed", action="store_true")
+    for sub in (prints, verify, dups, analyze):
+        sub.add_argument("folders", nargs="*", metavar="FOLDER", help="default: everything in the catalogue")
+    protect = command("protect", do_protect, "never count copies below a path as excess", as_json=False)
+    protect.add_argument("path")
+    protect.add_argument("--reason", default="backup")
+    protect.add_argument("--remove", action="store_true")
     command("fixture", do_fixture, "generate a synthetic media tree", as_json=False).add_argument("folder")
     command("demo", do_demo, "run a scan of generated files in a temporary folder", as_json=False)
     return top
@@ -231,3 +350,6 @@ def main(argv: list[str] | None = None) -> int:
     except (paths.PathError, CatalogueError, ScanBusy, LookupError, FileExistsError) as error:
         print(f"iksha: {error}", file=sys.stderr)
         return 1
+    except KeyboardInterrupt:
+        print("\nStopped. Finished work is kept; run the same command to continue.", file=sys.stderr)
+        return EXIT["paused"]

@@ -1,32 +1,38 @@
 {
  "schema_version": 1,
- "checkpoint": 2,
- "outcome": "Durable scan history, safe rescan, overlap handling and interruption recovery",
+ "checkpoint": 3,
+ "outcome": "Verified duplicates across scans, per-stage result reuse and a read-only report",
  "branch": "claude/hopeful-ramanujan-e8auqz",
- "verified_base": "5f1c313",
+ "verified_base": "7ac6df5",
  "task_ids": [
-  "I03.2",
-  "I04.1",
-  "I06.1",
-  "I07.1",
-  "I08.1"
+  "C01.1",
+  "C01.2",
+  "I09.1",
+  "I10.1",
+  "C02.1",
+  "C03.1",
+  "C04.1"
  ],
  "commands": [
   "uv run pytest",
   "uv run iksha demo"
  ],
  "results": [
-  "44 passed as an unprivileged Linux user on Python 3.13",
-  "43 passed, 1 skipped as root on Python 3.12 and 3.13; the skipped test needs a non-root user"
+  "80 passed as an unprivileged Linux user on Python 3.13",
+  "79 passed, 1 skipped as root on Python 3.12 and 3.13; the skipped test needs a non-root user"
  ],
  "skipped_checks": [
   "Windows paths, junctions, UNC and file locking",
-  "Real SMB disconnects"
+  "Real SMB storage",
+  "Real inference",
+  "Large catalogues of duplicates"
  ],
  "remaining_risks": [
+  "RAW and JPEG files in separate folders are not recognised as companions",
+  "An analysis step longer than ten minutes can lose its lease and be repeated",
+  "The duplicate report checks each listed copy live, which may be slow on a disconnected share",
   "A different volume mounted at the same path is reconciled as if its files replaced the old ones; history is kept",
-  "A folder that is legitimately emptied at a selected root needs --accept-empty",
   "A bind mount of a folder nested inside a source is not recognised as overlapping the state folder"
  ],
- "next_step": "C01.1 stable digests for size candidates, then C01.2, I09.1, I10.1, C02.1, C03.1 and C04.1"
+ "next_step": "C04.2 loopback review interface with stored decisions"
 }

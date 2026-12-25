@@ -99,6 +99,62 @@ MIGRATIONS: list[tuple[str, ...]] = [
             last_attempt_at REAL NOT NULL,
             last_online_at REAL) WITHOUT ROWID""",
     ),
+    (
+        """CREATE TABLE contents(
+            content_id INTEGER PRIMARY KEY,
+            algorithm TEXT NOT NULL,
+            digest BLOB NOT NULL,
+            size INTEGER NOT NULL,
+            UNIQUE(algorithm, digest, size))""",
+        # The content link is valid only for the size and times stored in the same row.
+        "ALTER TABLE locations ADD COLUMN content_id INTEGER REFERENCES contents",
+        "ALTER TABLE locations ADD COLUMN content_read_at REAL",
+        "ALTER TABLE locations ADD COLUMN read_error TEXT",
+        # Set when a read noticed a change that no scan has reported yet.
+        "ALTER TABLE locations ADD COLUMN unreported_size INTEGER",
+        "ALTER TABLE locations ADD COLUMN group_key TEXT",
+        "CREATE INDEX locations_content ON locations(content_id)",
+        "CREATE INDEX locations_size ON locations(size)",
+        "CREATE INDEX locations_group ON locations(dir_id, group_key)",
+        """CREATE TABLE content_history(
+            location_id INTEGER NOT NULL REFERENCES locations,
+            content_id INTEGER NOT NULL REFERENCES contents,
+            first_read_at REAL NOT NULL,
+            last_read_at REAL NOT NULL,
+            PRIMARY KEY(location_id, content_id)) WITHOUT ROWID""",
+        """CREATE TABLE comparisons(
+            first_id INTEGER NOT NULL REFERENCES locations,
+            second_id INTEGER NOT NULL REFERENCES locations,
+            compared_at REAL NOT NULL,
+            PRIMARY KEY(first_id, second_id), CHECK(first_id < second_id)) WITHOUT ROWID""",
+        "CREATE INDEX comparisons_second ON comparisons(second_id)",
+        """CREATE TRIGGER comparison_voided AFTER UPDATE OF content_id ON locations
+           WHEN OLD.content_id IS NOT NEW.content_id BEGIN
+             DELETE FROM comparisons WHERE first_id=OLD.location_id;
+             DELETE FROM comparisons WHERE second_id=OLD.location_id;
+           END""",
+        """CREATE TABLE protections(
+            path BLOB PRIMARY KEY,
+            reason TEXT NOT NULL,
+            created_at REAL NOT NULL) WITHOUT ROWID""",
+        """CREATE TABLE stage_results(
+            result_id INTEGER PRIMARY KEY,
+            content_id INTEGER NOT NULL REFERENCES contents,
+            stage TEXT NOT NULL,
+            version TEXT NOT NULL,
+            settings TEXT NOT NULL,
+            inputs TEXT NOT NULL,
+            context TEXT NOT NULL,
+            state TEXT NOT NULL CHECK(state IN ('running','done','failed')),
+            owner TEXT,
+            lease_until REAL,
+            attempts INTEGER NOT NULL DEFAULT 1,
+            output TEXT,
+            output_hash TEXT,
+            error TEXT,
+            finished_at REAL,
+            UNIQUE(content_id, stage, version, settings, inputs, context))""",
+    ),
 ]
 
 

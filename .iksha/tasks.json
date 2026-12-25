@@ -295,11 +295,11 @@
    ],
    "size": "M",
    "verification_environment": "cloud (generated fixtures)",
-   "status": "active",
+   "status": "review",
    "owner_acceptance": "pending",
    "blockers": [],
    "evidence": [
-    "Folder coverage done. Outstanding analysis per folder waits for I10.1."
+    "Folder coverage and outstanding analysis shown per folder: tests/test_rescan.py::test_folder_map_after_restart, tests/test_duplicates.py::test_command_line_report"
    ]
   },
   {
@@ -339,11 +339,11 @@
    ],
    "size": "S",
    "verification_environment": "cloud (generated fixtures) + Windows",
-   "status": "active",
+   "status": "review",
    "owner_acceptance": "pending",
    "blockers": [],
    "evidence": [
-    "Traversal overlap done. Duplicate pairs within one folder wait for C01.2."
+    "I08.1 done. Groups contain each path once: tests/test_duplicates.py::test_fixture_duplicates_are_confirmed_and_sources_stay_unchanged"
    ]
   },
   {
@@ -362,10 +362,12 @@
    ],
    "size": "M",
    "verification_environment": "cloud (generated fixtures)",
-   "status": "proposed",
+   "status": "review",
    "owner_acceptance": "pending",
    "blockers": [],
-   "evidence": []
+   "evidence": [
+    "I09.1 done with a counting test double. No real inference was run."
+   ]
   },
   {
    "id": "I10",
@@ -382,10 +384,12 @@
    ],
    "size": "M",
    "verification_environment": "cloud (generated fixtures)",
-   "status": "proposed",
+   "status": "review",
    "owner_acceptance": "pending",
    "blockers": [],
-   "evidence": []
+   "evidence": [
+    "I10.1 done."
+   ]
   },
   {
    "id": "H01",
@@ -552,10 +556,12 @@
    ],
    "size": "M",
    "verification_environment": "cloud (generated fixtures)",
-   "status": "proposed",
+   "status": "review",
    "owner_acceptance": "pending",
    "blockers": [],
-   "evidence": []
+   "evidence": [
+    "C01.1 and C01.2 done."
+   ]
   },
   {
    "id": "C02",
@@ -572,10 +578,12 @@
    ],
    "size": "M",
    "verification_environment": "cloud (generated fixtures)",
-   "status": "proposed",
+   "status": "review",
    "owner_acceptance": "pending",
    "blockers": [],
-   "evidence": []
+   "evidence": [
+    "C02.1 done by file name within one folder. RAW and JPEG files kept in separate folders are not paired."
+   ]
   },
   {
    "id": "C03",
@@ -592,10 +600,12 @@
    ],
    "size": "S",
    "verification_environment": "cloud (generated fixtures)",
-   "status": "proposed",
+   "status": "review",
    "owner_acceptance": "pending",
    "blockers": [],
-   "evidence": []
+   "evidence": [
+    "C03.1 done. Owner to confirm how protected copies affect the count."
+   ]
   },
   {
    "id": "C04",
@@ -613,10 +623,12 @@
    ],
    "size": "L",
    "verification_environment": "cloud (generated fixtures) + owner review",
-   "status": "proposed",
+   "status": "active",
    "owner_acceptance": "pending",
    "blockers": [],
-   "evidence": []
+   "evidence": [
+    "Command line report done. C04.2 local interface is next."
+   ]
   },
   {
    "id": "RES-09",
@@ -1248,10 +1260,12 @@
    ],
    "size": "M",
    "verification_environment": "cloud (generated fixtures)",
-   "status": "ready",
+   "status": "done",
    "owner_acceptance": "pending",
    "blockers": [],
-   "evidence": []
+   "evidence": [
+    "tests/test_duplicates.py: size candidates, unstable reads, silent changes"
+   ]
   },
   {
    "id": "C01.2",
@@ -1268,10 +1282,12 @@
    ],
    "size": "S",
    "verification_environment": "cloud (generated fixtures)",
-   "status": "proposed",
+   "status": "done",
    "owner_acceptance": "pending",
    "blockers": [],
-   "evidence": []
+   "evidence": [
+    "tests/test_duplicates.py: byte comparison, wrong digest, voided evidence"
+   ]
   },
   {
    "id": "I09.1",
@@ -1289,10 +1305,12 @@
    ],
    "size": "M",
    "verification_environment": "cloud (generated fixtures)",
-   "status": "proposed",
+   "status": "done",
    "owner_acceptance": "pending",
    "blockers": [],
-   "evidence": []
+   "evidence": [
+    "tests/test_duplicates.py::test_renamed_copy_in_a_later_folder_reuses_everything and the disconnected original case"
+   ]
   },
   {
    "id": "I10.1",
@@ -1309,10 +1327,12 @@
    ],
    "size": "M",
    "verification_environment": "cloud (generated fixtures)",
-   "status": "proposed",
+   "status": "done",
    "owner_acceptance": "pending",
    "blockers": [],
-   "evidence": []
+   "evidence": [
+    "tests/test_duplicates.py: affected stages only, context keys, four concurrent workers, bounded failures, lost lease"
+   ]
   },
   {
    "id": "C02.1",
@@ -1329,10 +1349,12 @@
    ],
    "size": "M",
    "verification_environment": "cloud (generated fixtures)",
-   "status": "proposed",
+   "status": "done",
    "owner_acceptance": "pending",
    "blockers": [],
-   "evidence": []
+   "evidence": [
+    "tests/test_duplicates.py: companions, multipart recordings, protected folders, hard links"
+   ]
   },
   {
    "id": "C03.1",
@@ -1349,10 +1371,12 @@
    ],
    "size": "S",
    "verification_environment": "cloud (generated fixtures)",
-   "status": "proposed",
+   "status": "done",
    "owner_acceptance": "pending",
    "blockers": [],
-   "evidence": []
+   "evidence": [
+    "tests/test_duplicates.py::test_three_independent_copies_count_twice_and_protected_ones_do_not"
+   ]
   },
   {
    "id": "C04.1",
@@ -1369,10 +1393,12 @@
    ],
    "size": "S",
    "verification_environment": "cloud (generated fixtures)",
-   "status": "proposed",
+   "status": "done",
    "owner_acceptance": "pending",
    "blockers": [],
-   "evidence": []
+   "evidence": [
+    "tests/test_duplicates.py::test_command_line_report"
+   ]
   },
   {
    "id": "C04.2",
@@ -1389,7 +1415,7 @@
    ],
    "size": "L",
    "verification_environment": "cloud (generated fixtures)",
-   "status": "proposed",
+   "status": "ready",
    "owner_acceptance": "pending",
    "blockers": [],
    "evidence": []
@@ -1409,7 +1435,7 @@
    ],
    "size": "M",
    "verification_environment": "cloud (generated fixtures)",
-   "status": "proposed",
+   "status": "ready",
    "owner_acceptance": "pending",
    "blockers": [],
    "evidence": []
@@ -1470,7 +1496,7 @@
    ],
    "size": "M",
    "verification_environment": "cloud (generated fixtures)",
-   "status": "proposed",
+   "status": "ready",
    "owner_acceptance": "pending",
    "blockers": [],
    "evidence": []

@@ -9,19 +9,19 @@ from __future__ import annotations
 
 import json
 import os
-import socket
 import sqlite3
 import stat
 import time
-import uuid
 from contextlib import contextmanager
 from dataclasses import dataclass
 from itertools import batched
 
 from . import paths
 from .classify import classify
+from .companions import group_key
 from .db import transaction
-from .enumerate import Entry, LocalFiles, Suspicious, entry_type, error_code
+from .enumerate import Entry, LocalFiles, Suspicious, entry_type, error_code, signature
+from .ownership import new_owner, process_gone
 
 BATCH = 500
 LEASE_SECONDS = 120
@@ -51,27 +51,13 @@ def _identity(info: os.stat_result) -> str:
     return f"{info.st_dev}:{info.st_ino}"
 
 
-def _process_gone(owner: str) -> bool:
-    """True only when the owner ran on this machine and has certainly exited."""
-    host, pid, _ = owner.rsplit("|", 2)
-    if os.name != "posix" or host != socket.gethostname():
-        return False
-    try:
-        os.kill(int(pid), 0)
-    except ProcessLookupError:
-        return True
-    except PermissionError:
-        pass
-    return False
-
-
 class Scanner:
     def __init__(self, db: sqlite3.Connection, files: LocalFiles | None = None, now=time.time, sleep=time.sleep):
         self.db = db
         self.files = files or LocalFiles()
         self.now = now
         self.sleep = sleep
-        self.owner = f"{socket.gethostname()}|{os.getpid()}|{uuid.uuid4().hex}"
+        self.owner = new_owner()
 
     # Starting, claiming and stopping
 
@@ -136,7 +122,7 @@ class Scanner:
                 db.execute("UPDATE scans SET status=?, owner=NULL WHERE scan_id=?", (status, scan_id))
 
     def _abandoned(self, row: sqlite3.Row) -> bool:
-        return row["owner"] is None or row["heartbeat"] < self.now() - LEASE_SECONDS or _process_gone(row["owner"])
+        return row["owner"] is None or row["heartbeat"] < self.now() - LEASE_SECONDS or process_gone(row["owner"])
 
     def _claim(self, scan_id: int) -> None:
         with transaction(self.db) as db:
@@ -350,37 +336,44 @@ class Scanner:
     def _file(self, scan_id: int, dir_id: int, enum: int, raw: bytes, entry: Entry) -> None:
         info, now = entry.info, self.now()
         old = self.db.execute(
-            "SELECT size, mtime_ns, ctime_ns, state FROM locations WHERE path=?", (raw,)
+            "SELECT size, mtime_ns, ctime_ns, state, unreported_size FROM locations WHERE path=?", (raw,)
         ).fetchone()
-        # On Windows st_ctime is the creation time, which says nothing about later changes.
-        ctime = 0 if os.name == "nt" else info.st_ctime_ns
+        size, mtime, ctime = signature(info)
         if old is None:
             change = "added"
         elif old["state"] == "missing":
             change = "reappeared"
-        elif (old["size"], old["mtime_ns"]) != (info.st_size, info.st_mtime_ns):
+        elif old["unreported_size"] is not None or (old["size"], old["mtime_ns"]) != (size, mtime):
             change = "modified"
         elif old["ctime_ns"] != ctime:
             change = "metadata"
         else:
             change = None
         if change:
+            old_size = None
+            if old:
+                old_size = old["size"] if old["unreported_size"] is None else old["unreported_size"]
             self.db.execute(
                 "INSERT INTO scan_changes VALUES(?,?,?,?,?) ON CONFLICT DO UPDATE SET new_size=excluded.new_size, "
                 "change=CASE WHEN change IN ('missing','metadata') THEN excluded.change ELSE change END",
-                (scan_id, raw, change, old["size"] if old else None, info.st_size),
+                (scan_id, raw, change, old_size, size),
             )
-        kind, ext = classify(entry.name)
+        label = paths.show(entry.name)  # Text columns cannot hold undecodable names.
+        kind, ext = classify(label)
         self.db.execute(
             """INSERT INTO locations(dir_id, path, kind, ext, size, mtime_ns, ctime_ns, dev, ino, nlink,
-                                     first_seen_at, last_seen_at, last_enum)
-               VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)
-               ON CONFLICT(path) DO UPDATE SET dir_id=excluded.dir_id, size=excluded.size,
+                                     first_seen_at, last_seen_at, last_enum, group_key)
+               VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+               ON CONFLICT(path) DO UPDATE SET
+                 content_id=CASE WHEN size=excluded.size AND mtime_ns=excluded.mtime_ns
+                   AND ctime_ns=excluded.ctime_ns THEN content_id END,
+                 read_error=NULL, unreported_size=NULL, group_key=excluded.group_key,
+                 dir_id=excluded.dir_id, size=excluded.size,
                  mtime_ns=excluded.mtime_ns, ctime_ns=excluded.ctime_ns, dev=excluded.dev, ino=excluded.ino,
                  nlink=excluded.nlink, state='present', last_seen_at=excluded.last_seen_at,
                  last_enum=max(last_enum, excluded.last_enum)""",
-            (dir_id, raw, kind, ext, info.st_size, info.st_mtime_ns, ctime,
-             str(info.st_dev), str(info.st_ino), info.st_nlink, now, now, enum),
+            (dir_id, raw, kind, ext, size, mtime, ctime, str(info.st_dev), str(info.st_ino), info.st_nlink,
+             now, now, enum, group_key(label)),
         )
 
     def _issue(self, scan_id: int, raw: bytes, code: str, severity: str, detail: str) -> None:
