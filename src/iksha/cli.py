@@ -10,11 +10,11 @@ import tempfile
 import time
 from pathlib import Path
 
-from . import duplicates, fixture, paths, report, web
+from . import duplicates, fixture, paths, providers, report, web
 from .content import ContentReader
 from .db import CatalogueError, open_catalogue
 from .scanner import ScanBusy, Scanner, Scope
-from .media import STAGES, StageError, ToolMissing, tool
+from .media import METADATA, STAGES, StageError, ToolMissing
 from .stages import Analyzer
 
 EXIT = {"complete": 0, "partial": 3, "paused": 4, "cancelled": 4}
@@ -144,18 +144,47 @@ def do_verify(args) -> int:
     return EXIT["partial"] if read["failed"] or compared["failed"] or compared["mismatched"] else 0
 
 
+def do_providers(args) -> int:
+    settings = providers.load_settings(args.state)
+    rows = {}
+    for capability in providers.FIELDS:
+        try:
+            info = settings.select(capability).info
+            rows[capability] = {"provider": info.name, "destination": info.destination, "sends": list(info.sends),
+                                "state": "ready"}
+        except (providers.Unavailable, providers.ConfigError) as error:
+            rows[capability] = {"provider": settings.use.get(capability), "destination": None, "sends": [],
+                                "state": str(error)}
+
+    def show(data: dict) -> None:
+        print(f"Profile: {data['profile']}")
+        for name, row in data["capabilities"].items():
+            leaves = f"; sends {', '.join(row['sends'])} to {row['destination']}" if row["sends"] else ""
+            print(f"  {name}: {row['provider'] or 'none'}: {row['state']}{leaves}")
+
+    emit({"schema": report.SCHEMA, "profile": settings.profile, "capabilities": rows}, args.json, show)
+    return 0
+
+
 def do_analyze(args) -> int:
+    wanted = STAGES
+    if args.tags:  # Checked before any file is read, so a wrong choice cannot waste a long run.
+        provider = providers.load_settings(args.state).select("vision-tags")
+        if not args.json:
+            info = provider.info
+            print(f"Tags from {info.name}, " + (
+                f"which receives {', '.join(info.sends)} at {info.destination}" if info.sends else "on this computer"))
+        wanted = [METADATA, providers.tag_stage(provider, args.tags)]
     db = open_catalogue(args.state)
     try:
         folders = catalogued(db, args.folders)
         read = ContentReader(db).fingerprint(folders, every_file=True)
-        stages = Analyzer(db, STAGES).run(folders, retry_failed=args.retry_failed)
+        analyzer = Analyzer(db, wanted)
+        stages = analyzer.run(folders, retry_failed=args.retry_failed)
     finally:
         db.close()
-    try:
-        tool("ffprobe")
-    except ToolMissing as error:
-        print(f"iksha: {error}, so metadata is unavailable", file=sys.stderr)
+    for name, reason in analyzer.problems.items():
+        print(f"iksha: {name} is unavailable: {reason}", file=sys.stderr)
     emit({"schema": report.SCHEMA, "fingerprint": read, **stages}, args.json, print_counts)
     return EXIT["partial"] if read["failed"] or any(s["failed"] + s["unavailable"] for s in stages.values()) else 0
 
@@ -356,6 +385,9 @@ def parser() -> argparse.ArgumentParser:
     dups.add_argument("--limit", type=int, default=100)
     analyze = command("analyze", do_analyze, "run missing analysis stages, reusing results of identical content")
     analyze.add_argument("--retry-failed", action="store_true")
+    analyze.add_argument("--tag", dest="tags", action="append", metavar="LABEL",
+                         help="score this label with the selected vision-tags provider; may be repeated")
+    command("providers", do_providers, "show the selected inference providers and what they would send")
     for sub in (prints, verify, dups, analyze):
         sub.add_argument("folders", nargs="*", metavar="FOLDER", help="default: everything in the catalogue")
     protect = command("protect", do_protect, "never count copies below a path as excess", as_json=False)
@@ -375,7 +407,8 @@ def main(argv: list[str] | None = None) -> int:
     args = parser().parse_args(argv)
     try:
         return args.run(args)
-    except (paths.PathError, CatalogueError, ScanBusy, StageError, ToolMissing, LookupError, FileExistsError) as error:
+    except (paths.PathError, CatalogueError, ScanBusy, StageError, ToolMissing, providers.Unavailable,
+            providers.ConfigError, LookupError, FileExistsError) as error:
         print(f"iksha: {error}", file=sys.stderr)
         return 1
     except KeyboardInterrupt:

@@ -149,7 +149,8 @@ def test_clips_survive_rename_and_a_replaced_source_needs_review(video, db):
     assert len(clips.listing(db, content_id=ride)) == 2
 
     moved = video / "camera/moved.webm"
-    run_tool("ffmpeg", ["-y", "-f", "lavfi", "-i", "testsrc2=size=160x90:rate=10:duration=5", "-c:v", "libvpx", str(moved)])
+    run_tool("ffmpeg", ["-y", "-f", "lavfi", "-i", "testsrc2=size=160x90:rate=10:duration=5", "-c:v", "libvpx",
+                         "-deadline", "realtime", "-cpu-used", "8", "-threads", "1", str(moved)])
     scan(db, video)
     assert clips.listing(db)[0]["source"]["state"] == "unidentified"
     with pytest.raises(clips.ClipError):

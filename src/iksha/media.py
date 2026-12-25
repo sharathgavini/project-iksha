@@ -11,18 +11,19 @@ import tempfile
 import threading
 from pathlib import Path
 
-from .stages import BUILT_IN, Stage, StageError, StageInput
+from .stages import BUILT_IN, Stage, StageError, StageInput, StageUnavailable
 
 # Playlist formats such as HLS or concat are left out, because they can point at other files or hosts.
 # So is image2, which trusts the extension and expands patterns such as %03d in file names.
 FORMATS = ("mov,matroska,webm,avi,mpegts,mpeg,mxf,wav,mp3,flac,ogg,aac,aiff,asf,"
            "jpeg_pipe,png_pipe,gif,tiff_pipe,bmp_pipe,webp_pipe")
-SAFE_INPUT = ["-protocol_whitelist", "file", "-format_whitelist", FORMATS]
+# One decoder thread keeps background work from taking over the computer.
+SAFE_INPUT = ["-threads", "1", "-protocol_whitelist", "file", "-format_whitelist", FORMATS]
 PREVIEW_WIDTH = 480
 MAX_OUTPUT = 4_000_000
 
 
-class ToolMissing(OSError):
+class ToolMissing(StageUnavailable):
     """An optional external program is not installed. Everything else keeps working."""
 
 
@@ -178,7 +179,7 @@ class Previews:
             seek = ["-ss", f"{min(1.0, duration / 10):.3f}"] if duration else []
             data = run_tool("ffmpeg", [
                 "-nostdin", *seek, *SAFE_INPUT, "-i", source(path), "-map", "0:v:0", "-frames:v", "1", "-an",
-                "-vf", f"scale='min({PREVIEW_WIDTH},iw)':-2", "-f", "mjpeg", "-threads", "2", "pipe:1"], timeout=30)
+                "-vf", f"scale='min({PREVIEW_WIDTH},iw)':-2", "-f", "mjpeg", "-threads", "1", "pipe:1"], timeout=30)
             if not data.startswith(b"\xff\xd8"):
                 raise StageError("no preview could be made")
             self._save(target, data)

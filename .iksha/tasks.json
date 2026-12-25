@@ -406,7 +406,7 @@
    ],
    "size": "M",
    "verification_environment": "cloud (generated fixtures) + owner review",
-   "status": "proposed",
+   "status": "ready",
    "owner_acceptance": "pending",
    "blockers": [],
    "evidence": []
@@ -538,10 +538,12 @@
    ],
    "size": "M",
    "verification_environment": "cloud (generated fixtures) + owner Windows/SMB",
-   "status": "proposed",
+   "status": "active",
    "owner_acceptance": "pending",
    "blockers": [],
-   "evidence": []
+   "evidence": [
+    "Missing weights and blocked connections covered inside the Iksha process. A child process is told to stay offline but not prevented. Inventory and preview with the network blocked at system level, and the SMB audit, are pending."
+   ]
   },
   {
    "id": "C01",
@@ -770,12 +772,14 @@
    ],
    "size": "M",
    "verification_environment": "cloud (generated fixtures)",
-   "status": "proposed",
+   "status": "review",
    "owner_acceptance": "pending",
    "blockers": [
     "D07"
    ],
-   "evidence": []
+   "evidence": [
+    "A01.1 done as a prototype. D07 stays open."
+   ]
   },
   {
    "id": "A02",
@@ -792,12 +796,14 @@
    ],
    "size": "M",
    "verification_environment": "cloud (generated fixtures) + owner GPU",
-   "status": "proposed",
+   "status": "needs-local-validation",
    "owner_acceptance": "pending",
    "blockers": [
     "D07"
    ],
-   "evidence": []
+   "evidence": [
+    "Swapping two fake local models by settings works: tests/test_providers.py::test_switching_models_keeps_results_and_corrections. Two real visual models have not been tried."
+   ]
   },
   {
    "id": "A03",
@@ -814,10 +820,12 @@
    ],
    "size": "M",
    "verification_environment": "cloud (generated fixtures)",
-   "status": "proposed",
+   "status": "active",
    "owner_acceptance": "pending",
    "blockers": [],
-   "evidence": []
+   "evidence": [
+    "Results of both models and manual clips are kept. Embedding storage does not exist yet, so mixing of spaces is untested."
+   ]
   },
   {
    "id": "A04",
@@ -854,12 +862,14 @@
    ],
    "size": "M",
    "verification_environment": "cloud (generated fixtures) (mock endpoint)",
-   "status": "proposed",
+   "status": "review",
    "owner_acceptance": "pending",
    "blockers": [
     "D07"
    ],
-   "evidence": []
+   "evidence": [
+    "A05.1 done against a mock endpoint only."
+   ]
   },
   {
    "id": "A06",
@@ -877,10 +887,12 @@
    ],
    "size": "S",
    "verification_environment": "cloud (generated fixtures)",
-   "status": "proposed",
+   "status": "review",
    "owner_acceptance": "pending",
    "blockers": [],
-   "evidence": []
+   "evidence": [
+    "A06.1 done. Closing depends on T01."
+   ]
   },
   {
    "id": "O01",
@@ -1506,10 +1518,12 @@
    ],
    "size": "M",
    "verification_environment": "cloud (generated fixtures)",
-   "status": "active",
+   "status": "done",
    "owner_acceptance": "pending",
    "blockers": [],
-   "evidence": []
+   "evidence": [
+    "tests/test_providers.py: worked examples of three capabilities, malformed answers, incompatible provider refused before any read"
+   ]
   },
   {
    "id": "A05.1",
@@ -1526,10 +1540,12 @@
    ],
    "size": "M",
    "verification_environment": "cloud (generated fixtures)",
-   "status": "proposed",
+   "status": "done",
    "owner_acceptance": "pending",
    "blockers": [],
-   "evidence": []
+   "evidence": [
+    "tests/test_providers.py: authorised fields only, no redirect, proxy or retry, against a mock server on this computer"
+   ]
   },
   {
    "id": "A06.1",
@@ -1546,10 +1562,12 @@
    ],
    "size": "S",
    "verification_environment": "cloud (generated fixtures)",
-   "status": "proposed",
+   "status": "done",
    "owner_acceptance": "pending",
    "blockers": [],
-   "evidence": []
+   "evidence": [
+    "tests/test_providers.py::test_local_mode_with_missing_weights_contacts_nobody"
+   ]
   }
  ]
 }

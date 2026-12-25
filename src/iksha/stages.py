@@ -19,6 +19,7 @@ from .ownership import new_owner, process_gone
 
 LEASE_SECONDS = 600
 MAX_ATTEMPTS = 3
+MATCH = "content_id=? AND stage=? AND version=? AND settings=? AND inputs=? AND context=?"
 
 
 @dataclass(frozen=True, slots=True)
@@ -47,6 +48,10 @@ class StageError(RuntimeError):
     """The file itself cannot be analysed, for example because it is damaged. Not retried unasked."""
 
 
+class StageUnavailable(RuntimeError):
+    """The stage cannot run at all now. It says nothing about the file, so no result is stored."""
+
+
 def canonical(value: Any) -> str:
     return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=True, allow_nan=False)
 
@@ -60,9 +65,11 @@ class Analyzer:
         self.db, self.files, self.now = db, files or LocalFiles(), now
         self.stages = _ordered(stages)
         self.owner = new_owner()
+        self.problems: dict[str, str] = {}  # Stages that were stopped, with the reason.
 
     def run(self, folders: list[str] | None = None, *, retry_failed: bool = False) -> dict:
         """Run what is missing for every digested file in the folders. Digest the files first."""
+        self.problems.clear()
         where, values = scope_filter(folders)
         counts = {s.name: Counter(ran=0, reused=0, failed=0, busy=0, blocked=0, unavailable=0) for s in self.stages}
         contents = [r[0] for r in self.db.execute(
@@ -95,8 +102,9 @@ class Analyzer:
             if result is None:
                 return "blocked", None
             inputs[need] = result
-        key = (content_id, stage.name, stage.version, canonical(stage.settings),
-               canonical({name: row["output_hash"] for name, row in inputs.items()}), context)
+        if stage.name in self.problems and not self._finished(stage, content_id, inputs, context):
+            return "unavailable", None
+        key = self._key(stage, content_id, inputs, context)
         result_id, existing = self._claim(key, retry_failed)
         if existing is not None:
             return ("reused", existing) if existing["state"] == "done" else (
@@ -112,6 +120,9 @@ class Analyzer:
                         StageInput(handle, paths.text(row["path"]), info.st_size, outputs, context)))
             except OSError:
                 continue  # Unreadable or changed during the stage. Another copy may still work.
+            except StageUnavailable as problem:
+                self.problems[stage.name] = str(problem)
+                break  # Asking again for every other file would only repeat the same failure.
             except BaseException as problem:
                 if not isinstance(problem, Exception):  # Interrupted: give the claim back at once.
                     self.db.execute("DELETE FROM stage_results WHERE result_id=? AND owner=?", (result_id, self.owner))
@@ -135,11 +146,20 @@ class Analyzer:
             "WHERE result_id=? AND owner=?", (error, attempts, self.now(), result_id, self.owner))
         return "failed", None
 
+    @staticmethod
+    def _key(stage: Stage, content_id: int, inputs: dict[str, sqlite3.Row], context: str) -> tuple:
+        return (content_id, stage.name, stage.version, canonical(stage.settings),
+                canonical({name: row["output_hash"] for name, row in inputs.items()}), context)
+
+    def _finished(self, stage: Stage, content_id: int, inputs: dict, context: str) -> bool:
+        return self.db.execute(
+            f"SELECT EXISTS(SELECT 1 FROM stage_results WHERE state='done' AND {MATCH})",
+            self._key(stage, content_id, inputs, context)).fetchone()[0] == 1
+
     def _claim(self, key: tuple, retry_failed: bool) -> tuple[int | None, sqlite3.Row | None]:
         """Take the job, or return the existing row that makes taking it unnecessary."""
-        match = "content_id=? AND stage=? AND version=? AND settings=? AND inputs=? AND context=?"
         with transaction(self.db) as db:
-            row = db.execute(f"SELECT * FROM stage_results WHERE {match}", key).fetchone()
+            row = db.execute(f"SELECT * FROM stage_results WHERE {MATCH}", key).fetchone()
             now = self.now()
             if row is None:
                 return db.execute(

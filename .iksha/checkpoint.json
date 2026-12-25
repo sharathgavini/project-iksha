@@ -1,37 +1,35 @@
 {
  "schema_version": 1,
- "checkpoint": 5,
- "outcome": "Metadata, previews, playback and manual clips on generated media",
+ "checkpoint": 6,
+ "outcome": "Provider contract, mock endpoint and strict local mode",
  "branch": "claude/hopeful-ramanujan-e8auqz",
- "verified_base": "f56e0c8",
+ "verified_base": "2980516",
  "task_ids": [
-  "R02.1",
-  "R02.2",
-  "R02.3"
+  "A01.1",
+  "A05.1",
+  "A06.1"
  ],
  "commands": [
   "uv run pytest",
-  "uv run iksha fixture FOLDER --video",
-  "uv run iksha review"
+  "uv run iksha providers"
  ],
  "results": [
-  "116 passed as an unprivileged Linux user on Python 3.13",
-  "115 passed, 1 skipped as root on Python 3.12 and 3.13; the skipped test needs a non-root user",
-  "Manual Chromium check of playback and clips with a generated VP8 file"
+  "155 passed as an unprivileged Linux user on Python 3.13",
+  "154 passed, 1 skipped as root on Python 3.12 and 3.13; the skipped test needs a non-root user"
  ],
  "skipped_checks": [
   "Windows paths, junctions, UNC and file locking",
   "Real SMB storage",
-  "Real inference",
-  "Real camera files, HEVC, HDR and 360 formats",
-  "Raw photos and EXIF, which need another tool"
+  "Real models, weights, GPU and accuracy; the fake model proves wiring only",
+  "Real camera files, HEVC, HDR and 360 formats"
  ],
  "remaining_risks": [
+  "A local model process is not prevented from using the network by the operating system",
   "RAW and JPEG files in separate folders are not recognised as companions",
   "An analysis step longer than ten minutes can lose its lease and be repeated",
   "The duplicate report checks each listed copy live, which may be slow on a disconnected share",
   "A different volume mounted at the same path is reconciled as if its files replaced the old ones; history is kept",
   "A bind mount of a folder nested inside a source is not recognised as overlapping the state folder"
  ],
- "next_step": "A01.1 typed provider contract, then A05.1 mock endpoint and A06.1 strict local isolation"
+ "next_step": "T01 offline run with the network blocked at system level, then H01 virtual Year / Event / Camera view"
 }
