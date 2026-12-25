@@ -1,13 +1,30 @@
 {
  "schema_version": 1,
- "checkpoint": 0,
- "outcome": "Backlog reconciled into a validated ledger",
+ "checkpoint": 1,
+ "outcome": "Read-only scanner prototype with a persistent inventory",
  "branch": "claude/hopeful-ramanujan-e8auqz",
- "verified_base": "2d515a9",
- "task_ids": ["I01", "I02"],
- "commands": ["python3 tools/check_ledger.py"],
- "results": ["45 tickets and 24 subtasks validated against requirements.md"],
- "skipped_checks": ["No application code exists yet"],
- "remaining_risks": ["Every implementation ticket depends on P02 to P05, which stay open for the owner"],
- "next_step": "I01.1 generated media tree, then I02.1, I02.2 and I03.1"
+ "verified_base": "bf42615",
+ "task_ids": [
+  "I01.1",
+  "I02.1",
+  "I02.2",
+  "I03.1"
+ ],
+ "commands": [
+  "uv run iksha demo",
+  "uv run pytest"
+ ],
+ "results": [
+  "17 passed as an unprivileged Linux user on Python 3.13",
+  "16 passed, 1 skipped as root on Python 3.12 and 3.13; the skipped test needs a non-root user"
+ ],
+ "skipped_checks": [
+  "Windows paths, junctions, UNC and file locking",
+  "SMB storage"
+ ],
+ "remaining_risks": [
+  "A bind mount of a folder nested inside a source is not recognised as overlapping the state folder",
+  "Rescans do not yet mark removed files missing"
+ ],
+ "next_step": "I03.2 resumable scans, then I04.1, I06.1, I07.1 and I08.1"
 }

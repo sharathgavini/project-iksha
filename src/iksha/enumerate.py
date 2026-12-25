@@ -1,0 +1,74 @@
+"""Read one directory without following links or leaving its canonical path."""
+
+from __future__ import annotations
+
+import errno
+import os
+import stat
+from collections.abc import Iterator
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True, slots=True)
+class Entry:
+    name: str
+    path: str
+    info: os.stat_result | None
+    error: OSError | None = None
+
+
+class Unsafe(OSError):
+    """The directory is no longer where its path says it is."""
+
+
+class LocalFiles:
+    """All metadata access goes through here, so tests can simulate failing storage."""
+
+    def lstat(self, path: str) -> os.stat_result:
+        return os.lstat(path)
+
+    def entries(self, path: str) -> Iterator[Entry]:
+        if os.name == "nt":
+            target: str | int = path
+        else:
+            target = os.open(path, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC)
+        try:
+            # Checked after opening, so replacing a parent with a link cannot redirect the listing.
+            if os.path.realpath(path) != path:
+                raise Unsafe(errno.EXDEV, "folder moved behind a link", path)
+            if isinstance(target, int) and not os.path.samestat(os.fstat(target), os.lstat(path)):
+                raise Unsafe(errno.EXDEV, "folder was replaced while opening", path)
+            with os.scandir(target) as listing:
+                for item in listing:
+                    full = os.path.join(path, item.name)
+                    try:
+                        # Windows directory listings omit the volume, file index and link count.
+                        info = os.lstat(full) if os.name == "nt" else item.stat(follow_symlinks=False)
+                    except OSError as error:
+                        yield Entry(item.name, full, None, error)
+                    else:
+                        yield Entry(item.name, full, info)
+        finally:
+            if isinstance(target, int):
+                os.close(target)
+
+
+def entry_type(info: os.stat_result) -> str:
+    """Return 'file', 'dir', 'link' or 'special'. Any Windows reparse point counts as a link."""
+    if stat.S_ISLNK(info.st_mode):
+        return "link"
+    if getattr(info, "st_file_attributes", 0) & 0x400:  # FILE_ATTRIBUTE_REPARSE_POINT
+        return "link"
+    if stat.S_ISDIR(info.st_mode):
+        return "dir"
+    return "file" if stat.S_ISREG(info.st_mode) else "special"
+
+
+def error_code(error: OSError) -> str:
+    if isinstance(error, PermissionError):
+        return "permission-denied"
+    if isinstance(error, FileNotFoundError):
+        return "vanished"
+    if isinstance(error, Unsafe) or error.errno in (errno.ELOOP, errno.ENOTDIR):
+        return "changed-to-link"
+    return "io-error"
