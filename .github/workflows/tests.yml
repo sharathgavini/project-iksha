@@ -17,11 +17,12 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-          # By name, because fetching a commit by its SHA-256 identifier fails.
-          ref: ${{ github.ref }}
+      # actions/checkout makes a SHA-1 clone, which cannot fetch from this SHA-256 repository.
+      - shell: bash
+        run: |
+          git init -q --object-format=sha256 .
+          git fetch -q --depth 1 "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" "$GITHUB_REF"
+          git -c advice.detachedHead=false checkout -q FETCH_HEAD
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python }}
