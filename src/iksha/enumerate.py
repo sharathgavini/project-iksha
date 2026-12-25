@@ -9,6 +9,11 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 from typing import BinaryIO
 
+if os.name == "nt":
+    from .winstat import fstat as _fstat, lstat as _lstat
+else:
+    _fstat, _lstat = os.fstat, os.lstat
+
 
 @dataclass(frozen=True, slots=True)
 class Entry:
@@ -30,7 +35,11 @@ class LocalFiles:
     """All metadata access goes through here, so tests can simulate failing storage."""
 
     def lstat(self, path: str) -> os.stat_result:
-        return os.lstat(path)
+        return _lstat(path)
+
+    def fstat(self, handle: BinaryIO) -> os.stat_result:
+        """Like lstat, for a file that is already open. The two can be compared."""
+        return _fstat(handle.fileno())
 
     def open(self, path: str) -> BinaryIO:
         """Open a regular file for reading, without following links or updating its access time."""
@@ -65,7 +74,7 @@ class LocalFiles:
                     full = os.path.join(path, item.name)
                     try:
                         # Windows directory listings omit the volume, file index and link count.
-                        info = os.lstat(full) if os.name == "nt" else item.stat(follow_symlinks=False)
+                        info = _lstat(full) if os.name == "nt" else item.stat(follow_symlinks=False)
                     except OSError as error:
                         yield Entry(item.name, full, None, error)
                     else:
@@ -77,8 +86,7 @@ class LocalFiles:
 
 def signature(info: os.stat_result) -> tuple[int, int, int]:
     """Size and times used to notice a change without reading the file. It is never proof of equality."""
-    # On Windows st_ctime is the creation time, which says nothing about later changes.
-    return info.st_size, info.st_mtime_ns, 0 if os.name == "nt" else info.st_ctime_ns
+    return info.st_size, info.st_mtime_ns, info.st_ctime_ns
 
 
 def entry_type(info: os.stat_result) -> str:

@@ -157,7 +157,7 @@ def test_full_read_finds_a_silent_change(media, db):
     confirm(db, root)
     clip = root / "imports/old/renamed-ride.mp4"
     clip.write_bytes(b"!" + clip.read_bytes()[1:])
-    info = clip.stat()
+    info = LocalFiles().lstat(str(clip))
     # Pretend the storage reported unchanged size and times.
     db.execute("UPDATE locations SET mtime_ns=?, ctime_ns=? WHERE path=?",
                (info.st_mtime_ns, info.st_ctime_ns, paths.key(str(clip))))

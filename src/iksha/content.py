@@ -29,9 +29,9 @@ class Unstable(OSError):
 def guarded(files: LocalFiles, path: str) -> Iterator[tuple[BinaryIO, os.stat_result]]:
     """Open a file and fail afterwards if it changed or was replaced while in use."""
     with files.open(path) as handle:
-        before = os.fstat(handle.fileno())
+        before = files.fstat(handle)
         yield handle, before
-        after, named = os.fstat(handle.fileno()), files.lstat(path)
+        after, named = files.fstat(handle), files.lstat(path)
         if not signature(before) == signature(after) == signature(named) or not os.path.samestat(before, named):
             raise Unstable(errno.EAGAIN, "file changed while it was being read", path)
 

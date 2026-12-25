@@ -109,7 +109,6 @@ def test_changes_are_reconciled(media, db):
     assert changed(db, scan(db, root)[0]) == {"empty.mov": "reappeared"}
 
 
-@pytest.mark.skipif(os.name != "posix", reason="POSIX change time")
 def test_same_size_and_restored_mtime_is_noticed(media, db):
     root, _ = media
     scan(db, root)

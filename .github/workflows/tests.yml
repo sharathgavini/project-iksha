@@ -26,8 +26,13 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python }}
+      # Lets the offline test cut off its own network.
+      - if: runner.os == 'Linux'
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - if: runner.os == 'Linux'
         run: sudo apt-get update -q && sudo apt-get install -yq ffmpeg
+      - if: runner.os == 'Windows'
+        run: choco install ffmpeg -y --no-progress
       - run: python -m pip install -q uv
       - run: uv run --locked --python ${{ matrix.python }} pytest -rs
       - run: uv run --locked --python ${{ matrix.python }} iksha demo

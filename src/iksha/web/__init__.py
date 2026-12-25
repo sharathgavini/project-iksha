@@ -313,7 +313,7 @@ class Handler(BaseHTTPRequestHandler):
             handle = LocalFiles().open(paths.text(row["path"]))
         except OSError as error:
             raise LookupError("the file cannot be opened now") from error
-        if signature(os.fstat(handle.fileno())) != (row["size"], row["mtime_ns"], row["ctime_ns"]):
+        if signature(LocalFiles().fstat(handle)) != (row["size"], row["mtime_ns"], row["ctime_ns"]):
             handle.close()
             raise LookupError("the file changed; scan its folder again")
         return handle
