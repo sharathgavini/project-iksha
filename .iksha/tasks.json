@@ -1,0 +1,1487 @@
+{
+ "schema_version": 1,
+ "tracker": "authoritative",
+ "source": "requirements.md backlog, 25 December 2026",
+ "conventions": {
+  "statuses": [
+   "proposed",
+   "ready",
+   "active",
+   "review",
+   "blocked",
+   "needs-local-validation",
+   "done"
+  ],
+  "sizes": "Relative effort, not elapsed time: S is one narrow change, M one module with tests, L several modules or an external environment.",
+  "dependency_rule": "Reversible prototypes may start before owner-led dependencies close. No task is done until all its dependencies are done and its own evidence exists.",
+  "definition_of_done": "Acceptance checks pass in the stated verification environment, regression suite passes, evidence is recorded, and the owner accepts the original ticket. Subtasks close on verified implementation; original tickets need the owner."
+ },
+ "decisions": [
+  {
+   "id": "D01",
+   "topic": "Release scope",
+   "status": "open",
+   "provisional": "Tested catalogue with duplicate review first"
+  },
+  {
+   "id": "D02",
+   "topic": "Execution location",
+   "status": "open",
+   "provisional": "Single local process on the machine that sees the folders"
+  },
+  {
+   "id": "D03",
+   "topic": "File identity",
+   "status": "open",
+   "provisional": "Location is an absolute path; content is SHA-256 plus size; metadata only narrows candidates"
+  },
+  {
+   "id": "D04",
+   "topic": "Runtime and persistence",
+   "status": "open",
+   "provisional": "Python standard library and SQLite; pytest for development"
+  },
+  {
+   "id": "D05",
+   "topic": "Search",
+   "status": "open",
+   "provisional": "None"
+  },
+  {
+   "id": "D06",
+   "topic": "Mixed inference providers",
+   "status": "accepted",
+   "provisional": null
+  },
+  {
+   "id": "D07",
+   "topic": "Adapter design",
+   "status": "open",
+   "provisional": "None"
+  }
+ ],
+ "tasks": [
+  {
+   "id": "P01",
+   "parent": null,
+   "title": "Draft roadmap, design and board",
+   "objective": "Draft roadmap, design and board",
+   "role": "owner-led",
+   "planning_state": "Done",
+   "depends_on": [],
+   "acceptance": [
+    "This document contains all three"
+   ],
+   "size": "S",
+   "verification_environment": "planning board",
+   "status": "done",
+   "owner_acceptance": "recorded on planning board",
+   "blockers": [],
+   "evidence": [
+    "Owner planning snapshot marks this Done. The board itself is not in this repository."
+   ]
+  },
+  {
+   "id": "P02",
+   "parent": null,
+   "title": "Choose the first user outcome",
+   "objective": "Choose the first user outcome",
+   "role": "owner-led",
+   "planning_state": "Active",
+   "depends_on": [
+    "P01"
+   ],
+   "acceptance": [
+    "Record the chosen demo, exclusions and reason in D01"
+   ],
+   "size": "S",
+   "verification_environment": "owner decision",
+   "status": "active",
+   "owner_acceptance": "pending",
+   "blockers": [
+    "D01"
+   ],
+   "evidence": []
+  },
+  {
+   "id": "P03",
+   "parent": null,
+   "title": "Decide where scanning runs",
+   "objective": "Decide where scanning runs",
+   "role": "owner-led",
+   "planning_state": "Planned",
+   "depends_on": [
+    "P02"
+   ],
+   "acceptance": [
+    "D02 compares deployment, read volume and restart behaviour"
+   ],
+   "size": "M",
+   "verification_environment": "owner decision",
+   "status": "proposed",
+   "owner_acceptance": "pending",
+   "blockers": [
+    "D02"
+   ],
+   "evidence": []
+  },
+  {
+   "id": "P04",
+   "parent": null,
+   "title": "Define file identity and consistency",
+   "objective": "Define file identity and consistency",
+   "role": "owner-led",
+   "planning_state": "Planned",
+   "depends_on": [
+    "P02"
+   ],
+   "acceptance": [
+    "D03 covers rename, copy, replacement and incomplete reads"
+   ],
+   "size": "M",
+   "verification_environment": "owner decision",
+   "status": "proposed",
+   "owner_acceptance": "pending",
+   "blockers": [
+    "D03"
+   ],
+   "evidence": []
+  },
+  {
+   "id": "P05",
+   "parent": null,
+   "title": "Select runtime and persistence",
+   "objective": "Select runtime and persistence",
+   "role": "owner-led",
+   "planning_state": "Planned",
+   "depends_on": [
+    "P03",
+    "P04"
+   ],
+   "acceptance": [
+    "D04 compares two stacks and sketches one transaction"
+   ],
+   "size": "M",
+   "verification_environment": "owner decision",
+   "status": "proposed",
+   "owner_acceptance": "pending",
+   "blockers": [
+    "D04"
+   ],
+   "evidence": []
+  },
+  {
+   "id": "I01",
+   "parent": null,
+   "title": "Build a synthetic camera dump",
+   "objective": "Build a synthetic camera dump",
+   "role": "implementable",
+   "planning_state": "Planned",
+   "depends_on": [
+    "P05"
+   ],
+   "acceptance": [
+    "Manifest lists expected counts, sizes, duplicates and sidecars"
+   ],
+   "size": "S",
+   "verification_environment": "cloud (generated fixtures)",
+   "status": "ready",
+   "owner_acceptance": "pending",
+   "blockers": [],
+   "evidence": []
+  },
+  {
+   "id": "I02",
+   "parent": null,
+   "title": "Enumerate allowed folders read-only",
+   "objective": "Enumerate allowed folders read-only",
+   "role": "implementable",
+   "planning_state": "Planned",
+   "depends_on": [
+    "I01"
+   ],
+   "acceptance": [
+    "Counts match fixture, unreadable folders reported, links cannot escape scope"
+   ],
+   "size": "M",
+   "verification_environment": "cloud (generated fixtures) + Windows",
+   "status": "ready",
+   "owner_acceptance": "pending",
+   "blockers": [],
+   "evidence": []
+  },
+  {
+   "id": "I03",
+   "parent": null,
+   "title": "Persist and resume scan jobs",
+   "objective": "Persist and resume scan jobs",
+   "role": "implementable",
+   "planning_state": "Planned",
+   "depends_on": [
+    "I02"
+   ],
+   "acceptance": [
+    "Kill the worker mid-scan, resume and compare with a clean run"
+   ],
+   "size": "M",
+   "verification_environment": "cloud (generated fixtures)",
+   "status": "proposed",
+   "owner_acceptance": "pending",
+   "blockers": [],
+   "evidence": []
+  },
+  {
+   "id": "I04",
+   "parent": null,
+   "title": "Reconcile changes on rescan",
+   "objective": "Reconcile changes on rescan",
+   "role": "implementable",
+   "planning_state": "Planned",
+   "depends_on": [
+    "I03"
+   ],
+   "acceptance": [
+    "Rename, replace and disconnect tests pass without false removals"
+   ],
+   "size": "M",
+   "verification_environment": "cloud (generated fixtures)",
+   "status": "proposed",
+   "owner_acceptance": "pending",
+   "blockers": [],
+   "evidence": []
+  },
+  {
+   "id": "I05",
+   "parent": null,
+   "title": "Benchmark a small read-only SMB sample",
+   "objective": "Benchmark a small read-only SMB sample",
+   "role": "owner-led",
+   "planning_state": "Planned",
+   "depends_on": [
+    "I04"
+   ],
+   "acceptance": [
+    "Record files/s, bytes read, failures and repeat-scan cost"
+   ],
+   "size": "M",
+   "verification_environment": "owner LAN with SMB share",
+   "status": "blocked",
+   "owner_acceptance": "pending",
+   "blockers": [
+    "Needs a real SMB share chosen by the owner"
+   ],
+   "evidence": []
+  },
+  {
+   "id": "I06",
+   "parent": null,
+   "title": "Maintain a persistent scan map",
+   "objective": "Maintain a persistent scan map",
+   "role": "implementable",
+   "planning_state": "Planned",
+   "depends_on": [
+    "I04"
+   ],
+   "acceptance": [
+    "After restart show directory coverage, last successful scan, file status and outstanding analysis. Partial scans leave unrelated folders unchanged"
+   ],
+   "size": "M",
+   "verification_environment": "cloud (generated fixtures)",
+   "status": "proposed",
+   "owner_acceptance": "pending",
+   "blockers": [],
+   "evidence": []
+  },
+  {
+   "id": "I07",
+   "parent": null,
+   "title": "Select source and comparison target independently",
+   "objective": "Select source and comparison target independently",
+   "role": "implementable",
+   "planning_state": "Planned",
+   "depends_on": [
+    "I06"
+   ],
+   "acceptance": [
+    "Refresh both trees on every run. Add a file only to the previously selected target and verify it appears. Show all current results plus changes"
+   ],
+   "size": "S",
+   "verification_environment": "cloud (generated fixtures)",
+   "status": "proposed",
+   "owner_acceptance": "pending",
+   "blockers": [],
+   "evidence": []
+  },
+  {
+   "id": "I08",
+   "parent": null,
+   "title": "Handle identical and overlapping roots",
+   "objective": "Handle identical and overlapping roots",
+   "role": "implementable",
+   "planning_state": "Planned",
+   "depends_on": [
+    "I07"
+   ],
+   "acceptance": [
+    "Scan shared paths once. Report distinct duplicate paths within the same folder, exclude self-matches and repeated pairs. Flag inaccessible targets as incomplete"
+   ],
+   "size": "S",
+   "verification_environment": "cloud (generated fixtures) + Windows",
+   "status": "proposed",
+   "owner_acceptance": "pending",
+   "blockers": [],
+   "evidence": []
+  },
+  {
+   "id": "I09",
+   "parent": null,
+   "title": "Match new files against the whole catalogue before scheduling analysis",
+   "objective": "Match new files against the whole catalogue before scheduling analysis",
+   "role": "implementable",
+   "planning_state": "Planned",
+   "depends_on": [
+    "I06",
+    "C01"
+   ],
+   "acceptance": [
+    "Scan A, restart, then scan B alone. A verified copy in B links to A’s content and shows as a duplicate with zero repeat inference. Same metadata with different bytes stays separate. Missing or offline originals remain unconfirmed"
+   ],
+   "size": "M",
+   "verification_environment": "cloud (generated fixtures)",
+   "status": "proposed",
+   "owner_acceptance": "pending",
+   "blockers": [],
+   "evidence": []
+  },
+  {
+   "id": "I10",
+   "parent": null,
+   "title": "Reuse valid results per content and stage",
+   "objective": "Reuse valid results per content and stage",
+   "role": "implementable",
+   "planning_state": "Planned",
+   "depends_on": [
+    "I09"
+   ],
+   "acceptance": [
+    "Concurrent copies share one job per stage and input version. Run only missing or invalidated stages. Keep path metadata separate and distinguish rescans, moves and aliases from extra copies"
+   ],
+   "size": "M",
+   "verification_environment": "cloud (generated fixtures)",
+   "status": "proposed",
+   "owner_acceptance": "pending",
+   "blockers": [],
+   "evidence": []
+  },
+  {
+   "id": "H01",
+   "parent": null,
+   "title": "Compare virtual and physical organisation",
+   "objective": "Compare virtual and physical organisation",
+   "role": "mixed",
+   "planning_state": "Planned",
+   "depends_on": [
+    "I04"
+   ],
+   "acceptance": [
+    "Browse one event across cameras. Preview path collisions, missing dates and broken editor links without moving files"
+   ],
+   "size": "M",
+   "verification_environment": "cloud (generated fixtures) + owner review",
+   "status": "proposed",
+   "owner_acceptance": "pending",
+   "blockers": [],
+   "evidence": []
+  },
+  {
+   "id": "H02",
+   "parent": null,
+   "title": "Specify optional physical organisation",
+   "objective": "Specify optional physical organisation",
+   "role": "owner-led",
+   "planning_state": "Planned",
+   "depends_on": [
+    "H01"
+   ],
+   "acceptance": [
+    "Owner chooses whether to support moves. If so, test a reversible plan on synthetic media with companion files and interrupted moves"
+   ],
+   "size": "M",
+   "verification_environment": "owner decision",
+   "status": "blocked",
+   "owner_acceptance": "pending",
+   "blockers": [
+    "Owner has not chosen whether to support moves"
+   ],
+   "evidence": []
+  },
+  {
+   "id": "R01",
+   "parent": null,
+   "title": "Define discard and keep examples",
+   "objective": "Define discard and keep examples",
+   "role": "owner-led",
+   "planning_state": "Planned",
+   "depends_on": [
+    "P02"
+   ],
+   "acceptance": [
+    "Owner labels valuable audio, static shots, accidental recordings and uncertain cases"
+   ],
+   "size": "S",
+   "verification_environment": "owner footage",
+   "status": "proposed",
+   "owner_acceptance": "pending",
+   "blockers": [
+    "Owner labels needed"
+   ],
+   "evidence": []
+  },
+  {
+   "id": "R02",
+   "parent": null,
+   "title": "Generate editable virtual clips",
+   "objective": "Generate editable virtual clips",
+   "role": "mixed",
+   "planning_state": "Planned",
+   "depends_on": [
+    "I04",
+    "R01"
+   ],
+   "acceptance": [
+    "Seek to suggested boundaries and persist corrections across rescans"
+   ],
+   "size": "L",
+   "verification_environment": "cloud (generated fixtures) + owner footage",
+   "status": "proposed",
+   "owner_acceptance": "pending",
+   "blockers": [],
+   "evidence": []
+  },
+  {
+   "id": "R03",
+   "parent": null,
+   "title": "Rank recordings for human review",
+   "objective": "Rank recordings for human review",
+   "role": "mixed",
+   "planning_state": "Planned",
+   "depends_on": [
+    "R02"
+   ],
+   "acceptance": [
+    "Protect mixed recordings, incomplete analysis and uncertain audio. Show duration and reasons separately from whole-file bytes"
+   ],
+   "size": "M",
+   "verification_environment": "cloud (generated fixtures) + owner footage",
+   "status": "proposed",
+   "owner_acceptance": "pending",
+   "blockers": [],
+   "evidence": []
+  },
+  {
+   "id": "R04",
+   "parent": null,
+   "title": "Demo the pilot",
+   "objective": "Demo the pilot",
+   "role": "owner-led",
+   "planning_state": "Planned",
+   "depends_on": [
+    "H01",
+    "R03",
+    "V03",
+    "T01"
+   ],
+   "acceptance": [
+    "Reproduce the pilot offline and report errors on a held-out ride"
+   ],
+   "size": "M",
+   "verification_environment": "owner hardware and held-out ride",
+   "status": "proposed",
+   "owner_acceptance": "pending",
+   "blockers": [
+    "Held-out ride"
+   ],
+   "evidence": []
+  },
+  {
+   "id": "T01",
+   "parent": null,
+   "title": "Verify the offline boundary",
+   "objective": "Verify the offline boundary",
+   "role": "mixed",
+   "planning_state": "Planned",
+   "depends_on": [
+    "I03"
+   ],
+   "acceptance": [
+    "Run inventory, inference and preview with internet blocked and model servers absent. Audit connections, allow only configured SMB access and test missing weights"
+   ],
+   "size": "M",
+   "verification_environment": "cloud (generated fixtures) + owner Windows/SMB",
+   "status": "proposed",
+   "owner_acceptance": "pending",
+   "blockers": [],
+   "evidence": []
+  },
+  {
+   "id": "C01",
+   "parent": null,
+   "title": "Group by size and verify candidates",
+   "objective": "Group by size and verify candidates",
+   "role": "implementable",
+   "planning_state": "Planned",
+   "depends_on": [
+    "I04"
+   ],
+   "acceptance": [
+    "Equal-size different files stay separate, changes mid-read cause retry"
+   ],
+   "size": "M",
+   "verification_environment": "cloud (generated fixtures)",
+   "status": "proposed",
+   "owner_acceptance": "pending",
+   "blockers": [],
+   "evidence": []
+  },
+  {
+   "id": "C02",
+   "parent": null,
+   "title": "Protect camera groups and backups",
+   "objective": "Protect camera groups and backups",
+   "role": "implementable",
+   "planning_state": "Planned",
+   "depends_on": [
+    "C01"
+   ],
+   "acceptance": [
+    "RAW pairs, sidecars, linked files and multi-part recordings excluded from standalone cleanup"
+   ],
+   "size": "M",
+   "verification_environment": "cloud (generated fixtures)",
+   "status": "proposed",
+   "owner_acceptance": "pending",
+   "blockers": [],
+   "evidence": []
+  },
+  {
+   "id": "C03",
+   "parent": null,
+   "title": "Rank groups by potential savings",
+   "objective": "Rank groups by potential savings",
+   "role": "implementable",
+   "planning_state": "Planned",
+   "depends_on": [
+    "C02"
+   ],
+   "acceptance": [
+    "Three independent identical 1 GB imports count as 2 GB excess. Backups excluded"
+   ],
+   "size": "S",
+   "verification_environment": "cloud (generated fixtures)",
+   "status": "proposed",
+   "owner_acceptance": "pending",
+   "blockers": [],
+   "evidence": []
+  },
+  {
+   "id": "C04",
+   "parent": null,
+   "title": "Demo duplicate review",
+   "objective": "Demo duplicate review",
+   "role": "mixed",
+   "planning_state": "Planned",
+   "depends_on": [
+    "C03",
+    "I05"
+   ],
+   "acceptance": [
+    "Show match evidence, exclusions and errors offline. Verify source tree unchanged"
+   ],
+   "size": "L",
+   "verification_environment": "cloud (generated fixtures) + owner review",
+   "status": "proposed",
+   "owner_acceptance": "pending",
+   "blockers": [],
+   "evidence": []
+  },
+  {
+   "id": "RES-09",
+   "parent": null,
+   "title": "Trace exported clips to their source recording and time range",
+   "objective": "Trace exported clips to their source recording and time range",
+   "role": "mixed",
+   "planning_state": "Planned",
+   "depends_on": [],
+   "acceptance": [
+    "Compare audio and visual fingerprinting with Video Duplicate Finder on known excerpts, including a 15-second clip from a two-hour recording. Test re-encoded, cropped, muted and unrelated clips. Report source accuracy, timestamp error, false matches and runtime. Keep partial matches separate from exact duplicates and deletion suggestions."
+   ],
+   "size": "L",
+   "verification_environment": "cloud spike + owner footage",
+   "status": "proposed",
+   "owner_acceptance": "pending",
+   "blockers": [],
+   "evidence": []
+  },
+  {
+   "id": "V01",
+   "parent": null,
+   "title": "Define clip intervals and category rules",
+   "objective": "Define clip intervals and category rules",
+   "role": "mixed",
+   "planning_state": "Planned",
+   "depends_on": [
+    "R02"
+   ],
+   "acceptance": [
+    "One ride has multiple overlapping labels, including uncertain cases"
+   ],
+   "size": "M",
+   "verification_environment": "cloud (generated fixtures) + owner footage",
+   "status": "proposed",
+   "owner_acceptance": "pending",
+   "blockers": [],
+   "evidence": []
+  },
+  {
+   "id": "V02",
+   "parent": null,
+   "title": "Build a private evaluation set",
+   "objective": "Build a private evaluation set",
+   "role": "owner-led",
+   "planning_state": "Planned",
+   "depends_on": [
+    "V01"
+   ],
+   "acceptance": [
+    "Annotate timestamps and reserve entire unseen rides for testing"
+   ],
+   "size": "L",
+   "verification_environment": "owner footage",
+   "status": "proposed",
+   "owner_acceptance": "pending",
+   "blockers": [
+    "Private annotations"
+   ],
+   "evidence": []
+  },
+  {
+   "id": "V03",
+   "parent": null,
+   "title": "Compare two local analysis strategies",
+   "objective": "Compare two local analysis strategies",
+   "role": "owner-led",
+   "planning_state": "Planned",
+   "depends_on": [
+    "V02",
+    "A02"
+   ],
+   "acceptance": [
+    "Report precision, recall, missed short events, GPU memory and time per media hour"
+   ],
+   "size": "L",
+   "verification_environment": "owner GPU",
+   "status": "proposed",
+   "owner_acceptance": "pending",
+   "blockers": [
+    "GPU and local weights"
+   ],
+   "evidence": []
+  },
+  {
+   "id": "V04",
+   "parent": null,
+   "title": "Search and preview clips",
+   "objective": "Search and preview clips",
+   "role": "mixed",
+   "planning_state": "Planned",
+   "depends_on": [
+    "V03"
+   ],
+   "acceptance": [
+    "Search for group ride + rear view + rain and play from the matching timestamp"
+   ],
+   "size": "L",
+   "verification_environment": "cloud (generated fixtures) + owner GPU",
+   "status": "proposed",
+   "owner_acceptance": "pending",
+   "blockers": [],
+   "evidence": []
+  },
+  {
+   "id": "V05",
+   "parent": null,
+   "title": "Save corrections and reuse history",
+   "objective": "Save corrections and reuse history",
+   "role": "implementable",
+   "planning_state": "Planned",
+   "depends_on": [
+    "V04"
+   ],
+   "acceptance": [
+    "Corrections survive reindexing and used segments can be filtered out"
+   ],
+   "size": "M",
+   "verification_environment": "cloud (generated fixtures)",
+   "status": "proposed",
+   "owner_acceptance": "pending",
+   "blockers": [],
+   "evidence": []
+  },
+  {
+   "id": "A01",
+   "parent": null,
+   "title": "Define task contracts with worked examples",
+   "objective": "Define task contracts with worked examples",
+   "role": "implementable",
+   "planning_state": "Planned",
+   "depends_on": [
+    "P05"
+   ],
+   "acceptance": [
+    "Show how tagging, transcription and embeddings differ. Reject an incompatible model before a long scan"
+   ],
+   "size": "M",
+   "verification_environment": "cloud (generated fixtures)",
+   "status": "proposed",
+   "owner_acceptance": "pending",
+   "blockers": [
+    "D07"
+   ],
+   "evidence": []
+  },
+  {
+   "id": "A02",
+   "parent": null,
+   "title": "Implement offline model selection",
+   "objective": "Implement offline model selection",
+   "role": "mixed",
+   "planning_state": "Planned",
+   "depends_on": [
+    "A01"
+   ],
+   "acceptance": [
+    "Swap two compatible visual models by configuration and run the same clip through both without editing the workflow. Test missing weights and invalid output"
+   ],
+   "size": "M",
+   "verification_environment": "cloud (generated fixtures) + owner GPU",
+   "status": "proposed",
+   "owner_acceptance": "pending",
+   "blockers": [
+    "D07"
+   ],
+   "evidence": []
+  },
+  {
+   "id": "A03",
+   "parent": null,
+   "title": "Keep results reproducible",
+   "objective": "Keep results reproducible",
+   "role": "implementable",
+   "planning_state": "Planned",
+   "depends_on": [
+    "A02"
+   ],
+   "acceptance": [
+    "Switching taggers preserves corrections and transcripts. Conflicting embedding spaces never mix"
+   ],
+   "size": "M",
+   "verification_environment": "cloud (generated fixtures)",
+   "status": "proposed",
+   "owner_acceptance": "pending",
+   "blockers": [],
+   "evidence": []
+  },
+  {
+   "id": "A04",
+   "parent": null,
+   "title": "Write and test an adapter guide",
+   "objective": "Write and test an adapter guide",
+   "role": "owner-led",
+   "planning_state": "Planned",
+   "depends_on": [
+    "A03"
+   ],
+   "acceptance": [
+    "A contributor adds a local adapter using the documented contract and passes offline fixture tests"
+   ],
+   "size": "M",
+   "verification_environment": "owner-authored guide",
+   "status": "proposed",
+   "owner_acceptance": "pending",
+   "blockers": [],
+   "evidence": []
+  },
+  {
+   "id": "A05",
+   "parent": null,
+   "title": "Support an explicitly selected inference endpoint",
+   "objective": "Support an explicitly selected inference endpoint",
+   "role": "implementable",
+   "planning_state": "Planned",
+   "depends_on": [
+    "A01"
+   ],
+   "acceptance": [
+    "Run a fixture through a mock endpoint. Verify only authorised input goes to the selected provider. Never switch providers silently"
+   ],
+   "size": "M",
+   "verification_environment": "cloud (generated fixtures) (mock endpoint)",
+   "status": "proposed",
+   "owner_acceptance": "pending",
+   "blockers": [
+    "D07"
+   ],
+   "evidence": []
+  },
+  {
+   "id": "A06",
+   "parent": null,
+   "title": "Check local mode isolation",
+   "objective": "Check local mode isolation",
+   "role": "implementable",
+   "planning_state": "Planned",
+   "depends_on": [
+    "A05",
+    "T01"
+   ],
+   "acceptance": [
+    "With a remote provider configured, force a local model failure. Verify zero endpoint calls and a visible failure"
+   ],
+   "size": "S",
+   "verification_environment": "cloud (generated fixtures)",
+   "status": "proposed",
+   "owner_acceptance": "pending",
+   "blockers": [],
+   "evidence": []
+  },
+  {
+   "id": "O01",
+   "parent": null,
+   "title": "Choose name, licence and contribution rules",
+   "objective": "Choose name, licence and contribution rules",
+   "role": "owner-led",
+   "planning_state": "Planned",
+   "depends_on": [
+    "P02"
+   ],
+   "acceptance": [
+    "Owner approves licence and project identity. Document dependency review"
+   ],
+   "size": "S",
+   "verification_environment": "owner decision",
+   "status": "proposed",
+   "owner_acceptance": "pending",
+   "blockers": [
+    "Owner approves identity and licence"
+   ],
+   "evidence": []
+  },
+  {
+   "id": "O02",
+   "parent": null,
+   "title": "Prepare a public development diary",
+   "objective": "Prepare a public development diary",
+   "role": "owner-led",
+   "planning_state": "Planned",
+   "depends_on": [
+    "P02"
+   ],
+   "acceptance": [
+    "Draft first post with synthetic screen captures and one design trade-off"
+   ],
+   "size": "S",
+   "verification_environment": "owner-authored",
+   "status": "proposed",
+   "owner_acceptance": "pending",
+   "blockers": [],
+   "evidence": []
+  },
+  {
+   "id": "O03",
+   "parent": null,
+   "title": "Prepare reproducible Windows release",
+   "objective": "Prepare reproducible Windows release",
+   "role": "mixed",
+   "planning_state": "Planned",
+   "depends_on": [
+    "O01",
+    "I05"
+   ],
+   "acceptance": [
+    "Clean install completes an offline fixture scan. Review sample data, logs and repository history for private details"
+   ],
+   "size": "L",
+   "verification_environment": "clean Windows machine",
+   "status": "proposed",
+   "owner_acceptance": "pending",
+   "blockers": [
+    "Windows validation"
+   ],
+   "evidence": []
+  },
+  {
+   "id": "O04",
+   "parent": null,
+   "title": "Review optional AI distribution",
+   "objective": "Review optional AI distribution",
+   "role": "owner-led",
+   "planning_state": "Planned",
+   "depends_on": [
+    "O03",
+    "V04",
+    "T01"
+   ],
+   "acceptance": [
+    "Document model licences, installation, offline test and limits on lower-end hardware"
+   ],
+   "size": "M",
+   "verification_environment": "owner review",
+   "status": "proposed",
+   "owner_acceptance": "pending",
+   "blockers": [],
+   "evidence": []
+  },
+  {
+   "id": "L01",
+   "parent": null,
+   "title": "Write the first decision record",
+   "objective": "Write the first decision record",
+   "role": "owner-led",
+   "planning_state": "Planned",
+   "depends_on": [
+    "P02"
+   ],
+   "acceptance": [
+    "Explain two alternatives, downside, measurement and a condition for reversing the decision"
+   ],
+   "size": "S",
+   "verification_environment": "owner-authored",
+   "status": "proposed",
+   "owner_acceptance": "pending",
+   "blockers": [],
+   "evidence": []
+  },
+  {
+   "id": "L02",
+   "parent": null,
+   "title": "Write a contributor walkthrough",
+   "objective": "Write a contributor walkthrough",
+   "role": "owner-led",
+   "planning_state": "Planned",
+   "depends_on": [
+    "R04"
+   ],
+   "acceptance": [
+    "A second person reproduces a synthetic example from setup through error recovery using only the guide"
+   ],
+   "size": "M",
+   "verification_environment": "owner-authored + second person",
+   "status": "proposed",
+   "owner_acceptance": "pending",
+   "blockers": [],
+   "evidence": []
+  },
+  {
+   "id": "L03",
+   "parent": null,
+   "title": "Independently build a second AI workflow",
+   "objective": "Independently build a second AI workflow",
+   "role": "owner-led",
+   "planning_state": "Planned",
+   "depends_on": [
+    "R04"
+   ],
+   "acceptance": [
+    "Design and implement a new category such as bicycle maintenance, evaluate unseen footage, document errors and defend the trade-offs before AI review"
+   ],
+   "size": "L",
+   "verification_environment": "owner exercise",
+   "status": "proposed",
+   "owner_acceptance": "pending",
+   "blockers": [],
+   "evidence": []
+  },
+  {
+   "id": "I01.1",
+   "parent": "I01",
+   "title": "Generated media tree with manifest",
+   "objective": "Generated media tree with manifest",
+   "role": "implementable",
+   "planning_state": null,
+   "depends_on": [],
+   "acceptance": [
+    "Manifest counts, byte totals, duplicates and sidecars match an independent walk of the tree"
+   ],
+   "size": "S",
+   "verification_environment": "cloud (generated fixtures)",
+   "status": "ready",
+   "owner_acceptance": "pending",
+   "blockers": [],
+   "evidence": []
+  },
+  {
+   "id": "I02.1",
+   "parent": "I02",
+   "title": "Path validation and state isolation",
+   "objective": "Path validation and state isolation",
+   "role": "implementable",
+   "planning_state": null,
+   "depends_on": [
+    "I01.1"
+   ],
+   "acceptance": [
+    "State inside, above or aliased into a selected root is refused before anything is written"
+   ],
+   "size": "S",
+   "verification_environment": "cloud (generated fixtures)",
+   "status": "proposed",
+   "owner_acceptance": "pending",
+   "blockers": [],
+   "evidence": []
+  },
+  {
+   "id": "I02.2",
+   "parent": "I02",
+   "title": "Read-only enumeration with recorded skips",
+   "objective": "Read-only enumeration with recorded skips",
+   "role": "implementable",
+   "planning_state": null,
+   "depends_on": [
+    "I02.1"
+   ],
+   "acceptance": [
+    "Counts match the manifest; links and unreadable folders are recorded; source snapshot is identical afterwards"
+   ],
+   "size": "M",
+   "verification_environment": "cloud (generated fixtures)",
+   "status": "proposed",
+   "owner_acceptance": "pending",
+   "blockers": [],
+   "evidence": []
+  },
+  {
+   "id": "I02.3",
+   "parent": "I02",
+   "title": "Genuine Windows path, junction and UNC checks",
+   "objective": "Genuine Windows path, junction and UNC checks",
+   "role": "implementable",
+   "planning_state": null,
+   "depends_on": [
+    "I02.2"
+   ],
+   "acceptance": [
+    "Suite passes on real Windows with junction, UNC, drive and locked-file cases"
+   ],
+   "size": "M",
+   "verification_environment": "genuine Windows",
+   "status": "blocked",
+   "owner_acceptance": "pending",
+   "blockers": [
+    "No Windows machine in the cloud environment"
+   ],
+   "evidence": []
+  },
+  {
+   "id": "I03.1",
+   "parent": "I03",
+   "title": "SQLite schema, migrations and persisted inventory",
+   "objective": "SQLite schema, migrations and persisted inventory",
+   "role": "implementable",
+   "planning_state": null,
+   "depends_on": [
+    "I02.2"
+   ],
+   "acceptance": [
+    "Reopened catalogue returns the same summary; a newer schema is refused; failed migration rolls back"
+   ],
+   "size": "M",
+   "verification_environment": "cloud (generated fixtures)",
+   "status": "proposed",
+   "owner_acceptance": "pending",
+   "blockers": [],
+   "evidence": []
+  },
+  {
+   "id": "I03.2",
+   "parent": "I03",
+   "title": "Durable directory queue with resume, pause and cancel",
+   "objective": "Durable directory queue with resume, pause and cancel",
+   "role": "implementable",
+   "planning_state": null,
+   "depends_on": [
+    "I03.1"
+   ],
+   "acceptance": [
+    "SIGKILL mid-scan then resume equals a clean run; a live scan cannot be claimed twice"
+   ],
+   "size": "M",
+   "verification_environment": "cloud (generated fixtures)",
+   "status": "proposed",
+   "owner_acceptance": "pending",
+   "blockers": [],
+   "evidence": []
+  },
+  {
+   "id": "I04.1",
+   "parent": "I04",
+   "title": "Safe reconciliation and disconnect handling",
+   "objective": "Safe reconciliation and disconnect handling",
+   "role": "implementable",
+   "planning_state": null,
+   "depends_on": [
+    "I03.2"
+   ],
+   "acceptance": [
+    "Rename, replace and disconnect cases produce no false removals"
+   ],
+   "size": "M",
+   "verification_environment": "cloud (generated fixtures)",
+   "status": "proposed",
+   "owner_acceptance": "pending",
+   "blockers": [],
+   "evidence": []
+  },
+  {
+   "id": "I06.1",
+   "parent": "I06",
+   "title": "Folder coverage map and scan history",
+   "objective": "Folder coverage map and scan history",
+   "role": "implementable",
+   "planning_state": null,
+   "depends_on": [
+    "I04.1"
+   ],
+   "acceptance": [
+    "After restart, coverage and last complete scan are shown; partial scans leave unrelated folders unchanged"
+   ],
+   "size": "M",
+   "verification_environment": "cloud (generated fixtures)",
+   "status": "proposed",
+   "owner_acceptance": "pending",
+   "blockers": [],
+   "evidence": []
+  },
+  {
+   "id": "I07.1",
+   "parent": "I07",
+   "title": "Independent source and target scopes",
+   "objective": "Independent source and target scopes",
+   "role": "implementable",
+   "planning_state": null,
+   "depends_on": [
+    "I06.1"
+   ],
+   "acceptance": [
+    "A file added only to a previously selected target appears on the next run"
+   ],
+   "size": "S",
+   "verification_environment": "cloud (generated fixtures)",
+   "status": "proposed",
+   "owner_acceptance": "pending",
+   "blockers": [],
+   "evidence": []
+  },
+  {
+   "id": "I08.1",
+   "parent": "I08",
+   "title": "Overlapping, nested and aliased scopes",
+   "objective": "Overlapping, nested and aliased scopes",
+   "role": "implementable",
+   "planning_state": null,
+   "depends_on": [
+    "I07.1"
+   ],
+   "acceptance": [
+    "Shared directories are enumerated once; every selection keeps its own totals"
+   ],
+   "size": "S",
+   "verification_environment": "cloud (generated fixtures)",
+   "status": "proposed",
+   "owner_acceptance": "pending",
+   "blockers": [],
+   "evidence": []
+  },
+  {
+   "id": "C01.1",
+   "parent": "C01",
+   "title": "Stable-read digests for size candidates",
+   "objective": "Stable-read digests for size candidates",
+   "role": "implementable",
+   "planning_state": null,
+   "depends_on": [
+    "I04.1"
+   ],
+   "acceptance": [
+    "Equal-size unequal files stay separate; change during read is retried then reported"
+   ],
+   "size": "M",
+   "verification_environment": "cloud (generated fixtures)",
+   "status": "proposed",
+   "owner_acceptance": "pending",
+   "blockers": [],
+   "evidence": []
+  },
+  {
+   "id": "C01.2",
+   "parent": "C01",
+   "title": "Byte comparison and dated verification",
+   "objective": "Byte comparison and dated verification",
+   "role": "implementable",
+   "planning_state": null,
+   "depends_on": [
+    "C01.1"
+   ],
+   "acceptance": [
+    "Only byte-compared copies become confirmed; a later change voids the evidence"
+   ],
+   "size": "S",
+   "verification_environment": "cloud (generated fixtures)",
+   "status": "proposed",
+   "owner_acceptance": "pending",
+   "blockers": [],
+   "evidence": []
+  },
+  {
+   "id": "I09.1",
+   "parent": "I09",
+   "title": "Whole-catalogue lookup for a later folder",
+   "objective": "Whole-catalogue lookup for a later folder",
+   "role": "implementable",
+   "planning_state": null,
+   "depends_on": [
+    "C01.1",
+    "I06.1"
+   ],
+   "acceptance": [
+    "Scan A, restart, scan B: one content, two locations, zero repeated analysis calls"
+   ],
+   "size": "M",
+   "verification_environment": "cloud (generated fixtures)",
+   "status": "proposed",
+   "owner_acceptance": "pending",
+   "blockers": [],
+   "evidence": []
+  },
+  {
+   "id": "I10.1",
+   "parent": "I10",
+   "title": "Atomic per-stage claims and result reuse",
+   "objective": "Atomic per-stage claims and result reuse",
+   "role": "implementable",
+   "planning_state": null,
+   "depends_on": [
+    "I09.1"
+   ],
+   "acceptance": [
+    "Concurrent workers run one job per key; a settings change reruns only affected stages"
+   ],
+   "size": "M",
+   "verification_environment": "cloud (generated fixtures)",
+   "status": "proposed",
+   "owner_acceptance": "pending",
+   "blockers": [],
+   "evidence": []
+  },
+  {
+   "id": "C02.1",
+   "parent": "C02",
+   "title": "Companion groups and protected folders",
+   "objective": "Companion groups and protected folders",
+   "role": "implementable",
+   "planning_state": null,
+   "depends_on": [
+    "C01.2"
+   ],
+   "acceptance": [
+    "RAW pairs, sidecars, multipart recordings and protected folders are excluded with reasons"
+   ],
+   "size": "M",
+   "verification_environment": "cloud (generated fixtures)",
+   "status": "proposed",
+   "owner_acceptance": "pending",
+   "blockers": [],
+   "evidence": []
+  },
+  {
+   "id": "C03.1",
+   "parent": "C03",
+   "title": "Excess estimate and ranking",
+   "objective": "Excess estimate and ranking",
+   "role": "implementable",
+   "planning_state": null,
+   "depends_on": [
+    "C02.1"
+   ],
+   "acceptance": [
+    "Three independent copies count twice their size; aliases, offline and protected copies count zero"
+   ],
+   "size": "S",
+   "verification_environment": "cloud (generated fixtures)",
+   "status": "proposed",
+   "owner_acceptance": "pending",
+   "blockers": [],
+   "evidence": []
+  },
+  {
+   "id": "C04.1",
+   "parent": "C04",
+   "title": "Read-only duplicate report in the CLI",
+   "objective": "Read-only duplicate report in the CLI",
+   "role": "implementable",
+   "planning_state": null,
+   "depends_on": [
+    "C03.1"
+   ],
+   "acceptance": [
+    "JSON and text show evidence, exclusions and errors; source tree unchanged"
+   ],
+   "size": "S",
+   "verification_environment": "cloud (generated fixtures)",
+   "status": "proposed",
+   "owner_acceptance": "pending",
+   "blockers": [],
+   "evidence": []
+  },
+  {
+   "id": "C04.2",
+   "parent": "C04",
+   "title": "Loopback review interface with stored decisions",
+   "objective": "Loopback review interface with stored decisions",
+   "role": "implementable",
+   "planning_state": null,
+   "depends_on": [
+    "C04.1"
+   ],
+   "acceptance": [
+    "Keep, protect, dismiss and revisit persist; no route reads or changes arbitrary files"
+   ],
+   "size": "L",
+   "verification_environment": "cloud (generated fixtures)",
+   "status": "proposed",
+   "owner_acceptance": "pending",
+   "blockers": [],
+   "evidence": []
+  },
+  {
+   "id": "R02.1",
+   "parent": "R02",
+   "title": "Metadata probe stage for generated media",
+   "objective": "Metadata probe stage for generated media",
+   "role": "implementable",
+   "planning_state": null,
+   "depends_on": [
+    "I10.1"
+   ],
+   "acceptance": [
+    "Duration, codec and dimensions of generated clips are stored once per content; corrupt files are flagged"
+   ],
+   "size": "M",
+   "verification_environment": "cloud (generated fixtures)",
+   "status": "proposed",
+   "owner_acceptance": "pending",
+   "blockers": [],
+   "evidence": []
+  },
+  {
+   "id": "R02.2",
+   "parent": "R02",
+   "title": "Bounded previews and range playback",
+   "objective": "Bounded previews and range playback",
+   "role": "implementable",
+   "planning_state": null,
+   "depends_on": [
+    "R02.1",
+    "C04.2"
+   ],
+   "acceptance": [
+    "Cache stays under its cap; playback refuses paths outside catalogued roots"
+   ],
+   "size": "M",
+   "verification_environment": "cloud (generated fixtures)",
+   "status": "proposed",
+   "owner_acceptance": "pending",
+   "blockers": [],
+   "evidence": []
+  },
+  {
+   "id": "R02.3",
+   "parent": "R02",
+   "title": "Editable virtual clips",
+   "objective": "Editable virtual clips",
+   "role": "implementable",
+   "planning_state": null,
+   "depends_on": [
+    "R02.2"
+   ],
+   "acceptance": [
+    "Half-open intervals survive rescan and rename; a replaced source requires review"
+   ],
+   "size": "M",
+   "verification_environment": "cloud (generated fixtures)",
+   "status": "proposed",
+   "owner_acceptance": "pending",
+   "blockers": [],
+   "evidence": []
+  },
+  {
+   "id": "A01.1",
+   "parent": "A01",
+   "title": "Typed provider contract and capability check",
+   "objective": "Typed provider contract and capability check",
+   "role": "implementable",
+   "planning_state": null,
+   "depends_on": [
+    "I10.1"
+   ],
+   "acceptance": [
+    "An incompatible provider is rejected before any file is read; malformed output is refused"
+   ],
+   "size": "M",
+   "verification_environment": "cloud (generated fixtures)",
+   "status": "proposed",
+   "owner_acceptance": "pending",
+   "blockers": [],
+   "evidence": []
+  },
+  {
+   "id": "A05.1",
+   "parent": "A05",
+   "title": "Explicit endpoint provider against a mock server",
+   "objective": "Explicit endpoint provider against a mock server",
+   "role": "implementable",
+   "planning_state": null,
+   "depends_on": [
+    "A01.1"
+   ],
+   "acceptance": [
+    "Only authorised fields reach the selected mock endpoint; no silent provider switch"
+   ],
+   "size": "M",
+   "verification_environment": "cloud (generated fixtures)",
+   "status": "proposed",
+   "owner_acceptance": "pending",
+   "blockers": [],
+   "evidence": []
+  },
+  {
+   "id": "A06.1",
+   "parent": "A06",
+   "title": "Strict local mode isolation test",
+   "objective": "Strict local mode isolation test",
+   "role": "implementable",
+   "planning_state": null,
+   "depends_on": [
+    "A05.1"
+   ],
+   "acceptance": [
+    "With a remote configured and local weights missing, zero endpoint calls and a visible failure"
+   ],
+   "size": "S",
+   "verification_environment": "cloud (generated fixtures)",
+   "status": "proposed",
+   "owner_acceptance": "pending",
+   "blockers": [],
+   "evidence": []
+  }
+ ]
+}

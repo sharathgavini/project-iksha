@@ -1,0 +1,13 @@
+{
+ "schema_version": 1,
+ "checkpoint": 0,
+ "outcome": "Backlog reconciled into a validated ledger",
+ "branch": "claude/hopeful-ramanujan-e8auqz",
+ "verified_base": "2d515a9",
+ "task_ids": ["I01", "I02"],
+ "commands": ["python3 tools/check_ledger.py"],
+ "results": ["45 tickets and 24 subtasks validated against requirements.md"],
+ "skipped_checks": ["No application code exists yet"],
+ "remaining_risks": ["Every implementation ticket depends on P02 to P05, which stay open for the owner"],
+ "next_step": "I01.1 generated media tree, then I02.1, I02.2 and I03.1"
+}
