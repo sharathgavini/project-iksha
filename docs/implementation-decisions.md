@@ -74,7 +74,13 @@ All cameras share one timeline, so a ride filmed on two cameras is one event.
 
 ### Times are shown as the camera wrote them
 Many cameras store no time zone, so Iksha says "time zone unknown" and converts nothing.
-- **Cost:** two cameras set to different zones can land in different events. Correcting a camera's clock is not built.
+- **Cost:** two cameras set to different zones can land in different events, until you correct one of them.
+
+### A wrong camera clock is corrected in the view only
+You choose one file, enter its real time, and Iksha applies the difference to that camera, for one event or for every file. The page still shows what the camera wrote, and a correction can be removed.
+- **Alternative:** rewrite the date inside the files. Other programs would then see it, but it changes originals.
+- **Default:** one event, because a clock that was wrong on one trip is often right on the next. A correction for one event wins over one for the whole camera.
+- **Cost:** two cameras of the same model share a correction, because Iksha does not read serial numbers. A file with no usable date cannot be corrected. Some cameras write photos in local time and videos in UTC, and one correction cannot fix both.
 - **File dates are not used.** Copying often changes them, so a file with no recorded date goes to "Unclassified".
 
 ### Own EXIF reader for photos

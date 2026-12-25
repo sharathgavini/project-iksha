@@ -20,6 +20,10 @@ FORMATS = ("mov,matroska,webm,avi,mpegts,mpeg,mxf,wav,mp3,flac,ogg,aac,aiff,asf,
            "jpeg_pipe,png_pipe,gif,tiff_pipe,bmp_pipe,webp_pipe")
 # One decoder thread keeps background work from taking over the computer.
 SAFE_INPUT = ["-threads", "1", "-protocol_whitelist", "file", "-format_whitelist", FORMATS]
+# FFmpeg would open a photo by its extension, with a reader that expands patterns in file names and is not allowed
+# here. So photos are recognised by their first bytes.
+PICTURES = ((b"\xff\xd8\xff", "jpeg_pipe"), (b"\x89PNG", "png_pipe"), (b"GIF8", "gif"), (b"II*\0", "tiff_pipe"),
+            (b"MM\0*", "tiff_pipe"), (b"BM", "bmp_pipe"))
 PREVIEW_WIDTH = 480
 MAX_OUTPUT = 4_000_000
 
@@ -71,6 +75,19 @@ def run_tool(name: str, arguments: list[str], timeout: float = 60) -> bytes:
 def source(path: str) -> str:
     """Input argument that cannot be read as an option or as a network address."""
     return "file:" + path
+
+
+def media_input(path: str) -> list[str]:
+    """Arguments that open one local file and nothing else."""
+    try:
+        with open(path, "rb") as handle:
+            head = handle.read(12)
+    except OSError as error:
+        raise StageError(f"cannot read the file: {error.strerror or error}") from error
+    kind = next((name for magic, name in PICTURES if head.startswith(magic)), None)
+    if head[:4] == b"RIFF" and head[8:] == b"WEBP":
+        kind = "webp_pipe"
+    return [*SAFE_INPUT, *(["-f", kind] if kind else []), "-i", source(path)]
 
 
 def _float(value: object) -> float | None:
@@ -148,11 +165,11 @@ def parse_probe(raw: bytes) -> dict:
 
 def _probe(job: StageInput) -> dict:
     return parse_probe(run_tool("ffprobe", [
-        *SAFE_INPUT, "-print_format", "json", "-show_format", "-show_streams", source(job.path)]))
+        "-print_format", "json", "-show_format", "-show_streams", *media_input(job.path)]))
 
 
 # Raw photos need another tool, so they are not probed.
-METADATA = Stage("metadata", "1", _probe, frozenset({"video", "audio", "photo"}))
+METADATA = Stage("metadata", "2", _probe, frozenset({"video", "audio", "photo"}))
 STAGES = [*BUILT_IN, METADATA, EXIF]
 
 
@@ -179,7 +196,7 @@ class Previews:
         with self._slots:
             seek = ["-ss", f"{min(1.0, duration / 10):.3f}"] if duration else []
             data = run_tool("ffmpeg", [
-                "-nostdin", *seek, *SAFE_INPUT, "-i", source(path), "-map", "0:v:0", "-frames:v", "1", "-an",
+                "-nostdin", *seek, *media_input(path), "-map", "0:v:0", "-frames:v", "1", "-an",
                 "-vf", f"scale='min({PREVIEW_WIDTH},iw)':-2", "-f", "mjpeg", "-threads", "1", "pipe:1"], timeout=30)
             if not data.startswith(b"\xff\xd8"):
                 raise StageError("no preview could be made")

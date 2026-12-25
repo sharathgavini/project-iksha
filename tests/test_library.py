@@ -152,3 +152,92 @@ def test_long_stage_keeps_its_claim(tmp_path, state, db, monkeypatch):
     assert Analyzer(db, [Stage("slow", "1", slow, frozenset({"video"}))]).run()["slow"]["ran"] == 1
     assert seen[0]["busy"] == 1
     other.close()
+
+
+def places(db):
+    return {i["name"].decode(): (i["event"], i["taken"] and i["taken"].isoformat()) for i in library.build(db)}
+
+
+def first_named(db, name):
+    return next(i for i in library.build(db) if i["name"] == name.encode())
+
+
+def test_wrong_clock_is_corrected_for_one_event(trip, db):
+    before = snapshot(trip)
+    analyse(db, trip)
+    late = first_named(db, "IMG_0002.JPG")  # The phone really took it during the first ride.
+    saved = library.correct_clock(db, late["year"], late["event"], late["content_id"], "2026-01-01T10:00", False)
+    assert saved["event"] == "2026-01-01 08.00" and saved["seconds"] < 0
+    assert places(db)["IMG_0002.JPG"] == ("2026-01-01 08.00", "2026-01-01T10:00:00")
+    shown = {i["name"]: i for i in library.event(db, "2026", "2026-01-01 08.00", "Google Pixel 9")["items"]}
+    assert shown["IMG_0002.JPG"]["written"] == "2026-02-10T18:00:00"
+    assert shown["IMG_0001.JPG"]["correction"] == 0  # Same phone, other day.
+    # A second correction in the merged event does not undo the first.
+    other = next(i for i in library.build(db) if i["name"] == b"IMG_0001.JPG" and i["camera"] == "Google Pixel 9")
+    library.correct_clock(db, other["year"], other["event"], other["content_id"], "2026-01-01T13:05", False)
+    assert places(db)["IMG_0002.JPG"][1] == "2026-01-01T10:00:00"
+    row = next(r for r in library.overview(db)["corrections"] if r["seconds"] < 0)
+    library.remove_correction(db, row["correction_id"])
+    assert places(db)["IMG_0002.JPG"][0] == "2026-02-10 18.00"
+    assert snapshot(trip) == before
+
+
+def test_whole_camera_correction_covers_companions_and_later_imports(trip, db):
+    analyse(db, trip)
+    one = first_named(db, "img_0001.jpg")
+    library.correct_clock(db, one["year"], one["event"], one["content_id"], "2027-01-01T09:00:00", True)
+    photo(trip / "later/IMG_0500.JPG", taken="2026:01:01 08:30:00")
+    analyse(db, trip)
+    now = places(db)
+    assert now["IMG_0500.JPG"] == ("2027-01-01 08.00", "2027-01-01T08:30:00")
+    assert now["IMG_0001.CR3"] == ("2027-01-01 08.00", "2027-01-01T08:00:00")  # Follows its JPEG, once.
+    # One event can still be an exception, also back to the time as written.
+    one = first_named(db, "img_0001.jpg")
+    library.correct_clock(db, one["year"], one["event"], one["content_id"], "2026-01-01T09:00:00", False)
+    assert places(db)["img_0001.jpg"][1] == "2026-01-01T09:00:00"
+    assert [r["seconds"] == 0 for r in library.overview(db)["corrections"]].count(True) == 1
+
+
+def test_clock_corrections_that_make_no_sense_are_refused(trip, db):
+    analyse(db, trip)
+    good = first_named(db, "img_0001.jpg")
+    raw, undated = first_named(db, "IMG_0001.CR3"), first_named(db, "scan.png")
+
+    def fix(item, actual="2026-01-02T00:00", whole=False, event=None):
+        library.correct_clock(db, item["year"], event or item["event"], item["content_id"], actual, whole)
+
+    for actual in (None, 5, "", "soon", "2026-01-02T00:00+05:30", "1900-01-01T00:00"):
+        with pytest.raises(ValueError):
+            fix(good, actual)
+    for item in (raw, undated):  # Neither has a time of its own.
+        with pytest.raises(ValueError):
+            fix(item)
+    with pytest.raises(LookupError):
+        fix(good, event="elsewhere")
+    for bad in (99, None, "1", True):
+        with pytest.raises(LookupError):
+            library.remove_correction(db, bad)
+    photo(trip / "x/nameless.jpg", "", "", "2026:01:01 08:00:00")
+    analyse(db, trip)
+    with pytest.raises(ValueError, match="different cameras"):
+        fix(first_named(db, "nameless.jpg"), whole=True)
+    assert library.overview(db)["corrections"] == []
+
+
+def test_clock_routes(trip, state, db):
+    analyse(db, trip)
+    item = first_named(db, "IMG_0002.JPG")
+    server = web.serve(str(state))
+    threading.Thread(target=server.serve_forever, args=(0.01,), daemon=True).start()
+    try:
+        client = Client(server)
+        body = {"year": item["year"], "event": item["event"], "content_id": item["content_id"], "whole_camera": False}
+        client.post("/api/clock", {**body, "actual": "never"}, expect=400)
+        assert client.post("/api/clock", {**body, "actual": "2026-01-01T10:00"})["event"] == "2026-01-01 08.00"
+        client.post("/api/clock", {**body, "actual": "2026-01-01T10:00"}, expect=404)  # It has moved.
+        [row] = client.get("/api/library")["corrections"]
+        client.post("/api/clock/remove", {"correction_id": row["correction_id"]})
+        client.post("/api/clock/remove", {"correction_id": row["correction_id"]}, expect=404)
+    finally:
+        server.shutdown()
+        server.close()

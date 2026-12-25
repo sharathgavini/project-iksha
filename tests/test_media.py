@@ -6,7 +6,7 @@ import threading
 import pytest
 
 from conftest import scan, snapshot
-from iksha import clips, fixture, paths, web
+from iksha import clips, fixture, paths, providers, web
 from iksha.content import ContentReader
 from iksha.media import METADATA, STAGES, Previews, parse_probe, run_tool
 from iksha.stages import Analyzer, StageError, StageInput
@@ -59,6 +59,35 @@ def test_metadata_is_stored_once_per_content(video, db, monkeypatch):
     assert damaged["metadata"] is None and damaged["problem"]
     assert not any(part in damaged["problem"] for part in ("camera", "damaged.webm", str(video)))  # No paths.
     assert snapshot(video) == before
+
+
+@needs_ffmpeg
+def test_ordinary_photos_have_details_and_previews(tmp_path, db):
+    root = tmp_path.resolve() / "photos"
+    root.mkdir()
+    names = ["a.jpg", "B.JPG", "c.png", "d.bmp", "e.tiff", "f.gif", "clip%03d.jpg"]
+    if b"libwebp" in run_tool("ffmpeg", ["-encoders"]):
+        names.append("g.webp")
+    for number, name in enumerate(names):  # Different sizes, so that no two files have the same content.
+        made = root / name.replace("%03d", "x")
+        run_tool("ffmpeg", ["-f", "lavfi", "-i", f"testsrc2=size={64 + 2 * number}x48:duration=0.04", "-frames:v", "1", str(made)])
+        made.rename(root / name)
+    shutil.copy(root / "c.png", root / "really-a-png.jpg")
+    before = snapshot(root)
+    scan(db, root)
+    ContentReader(db, sleep=lambda _: None).fingerprint(every_file=True)
+    # What an earlier version stored for photos that it could not open.
+    db.execute("INSERT INTO stage_results(content_id,stage,version,settings,inputs,context,state,attempts,error) "
+               "SELECT content_id,'metadata','1','{}','[]','','failed',1,'Invalid argument' FROM contents")
+    done = Analyzer(db, STAGES).run()["metadata"]
+    assert (done["ran"], done["failed"]) == (len(names), 0)
+    previews = Previews(tmp_path / "state")
+    for number, name in enumerate(names):
+        item = clips.recording(db, content(db, root / name))
+        assert item["metadata"]["video"]["width"] == 64 + 2 * number and not item["problem"]
+        assert previews.get(name.encode(), str(root / name), item["metadata"]["duration"]).startswith(b"\xff\xd8")
+        assert providers.picture(str(root / name), 0).startswith(b"\xff\xd8")
+    assert snapshot(root) == before
 
 
 @needs_ffmpeg

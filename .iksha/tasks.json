@@ -410,7 +410,7 @@
    "owner_acceptance": "pending",
    "blockers": [],
    "evidence": [
-    "iksha library and the Library page: one event across cameras, name collisions, missing dates and time zones, and editing projects found by extension. No file is moved (tests/test_library.py). Editor links inside project files are not read."
+    "iksha library and the Library page: one event across cameras, clock correction per camera, name collisions, missing dates and time zones, and editing projects found by extension. No file is moved or changed (tests/test_library.py). Editor links inside project files are not read."
    ]
   },
   {

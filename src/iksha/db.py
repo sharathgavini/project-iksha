@@ -191,6 +191,17 @@ MIGRATIONS: list[tuple[str, ...]] = [
             name TEXT NOT NULL,
             named_at REAL NOT NULL)""",
     ),
+    (
+        # first and last are times as the camera wrote them. Without them the whole camera is corrected.
+        """CREATE TABLE clock_corrections(
+            correction_id INTEGER PRIMARY KEY,
+            camera TEXT NOT NULL,
+            first TEXT,
+            last TEXT,
+            seconds INTEGER NOT NULL,
+            made_at REAL NOT NULL,
+            CHECK((first IS NULL) = (last IS NULL)))""",
+    ),
 ]
 
 

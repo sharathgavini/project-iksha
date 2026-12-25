@@ -21,7 +21,7 @@ from pathlib import Path
 from typing import Protocol
 from urllib.parse import urlsplit
 
-from .media import SAFE_INPUT, run_tool, source
+from .media import media_input, run_tool
 from .stages import Stage, StageError, StageInput, StageUnavailable
 
 MAX_ANSWER = 5_000_000
@@ -389,7 +389,7 @@ def tag_stage(provider: Provider, labels: list[str], every: float = 5.0, most: i
 def picture(path: str, time: float, width: int = 512) -> bytes:
     """One frame without any metadata from the source file."""
     data = run_tool("ffmpeg", [
-        "-nostdin", "-ss", f"{time:.3f}", *SAFE_INPUT, "-i", source(path), "-map", "0:v:0", "-frames:v", "1",
+        "-nostdin", "-ss", f"{time:.3f}", *media_input(path), "-map", "0:v:0", "-frames:v", "1",
         "-map_metadata", "-1", "-vf", f"scale='min({width},iw)':-2", "-f", "mjpeg", "-threads", "1", "pipe:1"], timeout=30)
     if not data.startswith(b"\xff\xd8"):
         raise StageError("no picture could be read at the requested time")

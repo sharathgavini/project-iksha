@@ -98,7 +98,7 @@ def library_overview(db, query) -> dict:
 
 
 def library_event(db, query) -> dict:
-    return library.event(db, query.get("year", ""), query.get("event", ""))
+    return library.event(db, query.get("year", ""), query.get("event", ""), query.get("camera"))
 
 
 # Write routes: (server, db, body) -> data
@@ -159,12 +159,26 @@ def name_event(server, db, body) -> dict:
     return {}
 
 
+def fix_clock(server, db, body) -> dict:
+    try:
+        return library.correct_clock(db, body.get("year"), body.get("event"), body.get("content_id"), body.get("actual"),
+                                     body.get("whole_camera") is True)
+    except ValueError as error:
+        raise BadRequest(str(error)) from error
+
+
+def remove_clock(server, db, body) -> dict:
+    library.remove_correction(db, body.get("correction_id"))
+    return {}
+
+
 READ: dict[str, Callable] = {"/api/overview": overview, "/api/folder": folder, "/api/duplicates": groups,
                              "/api/recordings": recordings, "/api/recording": recording, "/api/clips": all_clips,
                              "/api/library": library_overview, "/api/library/event": library_event}
 WRITE: dict[str, Callable] = {
     "/api/decision": decide, "/api/protect": protect, "/api/scan": rescan, "/api/pause": stop_scan,
-    "/api/library/name": name_event, "/api/clip": save_clip, "/api/clip/remove": remove_clip, "/api/clip/relink": relink_clip,
+    "/api/library/name": name_event, "/api/clock": fix_clock,
+    "/api/clock/remove": remove_clock, "/api/clip": save_clip, "/api/clip/remove": remove_clip, "/api/clip/relink": relink_clip,
 }
 
 

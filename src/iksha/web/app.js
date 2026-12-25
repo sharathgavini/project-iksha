@@ -295,7 +295,6 @@ async function clipList(label) {
 async function library() {
   const data = await api("/api/library");
   const plan = data.if_moved;
-  const link = (event) => `#event/${encodeURIComponent(event.year)}/${encodeURIComponent(event.event)}`;
   const years = [...new Set(data.events.map((event) => event.year))]
     .sort((a, b) => (a === "Unclassified") - (b === "Unclassified") || b.localeCompare(a));
   return [
@@ -304,9 +303,18 @@ async function library() {
     data.not_analysed > 0 && el("p", {}, `${count(data.not_analysed, "file")} not identified yet. Run: iksha analyze`),
     years.map((year) => table(year, [["Event"], ["Cameras"], ["Files", "number"], ["Size", "number"]],
       data.events.filter((event) => event.year === year).map((event) => el("tr", {},
-        el("td", { class: "path" }, el("a", { href: link(event) }, event.event)),
+        el("td", { class: "path" }, el("a", { href: eventLink(event.year, event.event) }, event.event)),
         el("td", {}, Object.entries(event.cameras).map(([name, n]) => `${name} (${n})`).join(", ")),
         el("td", { class: "number" }, event.files.toLocaleString()), el("td", { class: "number" }, size(event.bytes)))))),
+    data.corrections.length > 0 && table("Corrected camera clocks", [["Camera"], ["Applies to"], ["Times shown"], [""]],
+      data.corrections.map((item) => el("tr", {},
+        el("td", { class: "path" }, item.camera),
+        el("td", {}, item.first ? `Camera times ${clockTime(item.first)} to ${clockTime(item.last)}` : "Every file"),
+        el("td", {}, item.seconds ? difference(item.seconds) : "as written"),
+        el("td", {}, el("button", {
+          "aria-label": `Remove correction ${item.correction_id} of ${item.camera}`,
+          onclick: () => act("/api/clock/remove", { correction_id: item.correction_id }, "Correction removed"),
+        }, "Remove"))))),
     el("h3", {}, "If you moved files into this layout"),
     el("ul", {},
       el("li", {}, `${count(plan.name_collisions, "name")} would be used by more than one file`),
@@ -317,6 +325,78 @@ async function library() {
       plan.collisions.map((item) => el("tr", {}, el("td", { class: "path" }, item.target), el("td", { class: "number" }, item.files)))),
     plan.editor_projects.length > 0 && table("Editing projects", [["File"], ["Program"]], plan.editor_projects.map(
       (item) => el("tr", {}, el("td", { class: "path" }, item.path), el("td", {}, item.program)))),
+  ];
+}
+
+function difference(seconds) {
+  let rest = Math.abs(seconds);
+  const parts = [[86400, "day"], [3600, "hour"], [60, "minute"], [1, "second"]].map(([length, unit]) => {
+    const number = Math.floor(rest / length);
+    rest %= length;
+    return number ? count(number, unit) : "";
+  }).filter(Boolean);
+  return parts.length ? `${parts.join(" ")} ${seconds > 0 ? "later" : "earlier"}` : "no change";
+}
+
+const clockTime = (stamp) => stamp.replace("T", " ");
+const eventLink = (year, event) => `#event/${encodeURIComponent(year)}/${encodeURIComponent(event)}`;
+
+async function clock(year, name, camera) {
+  const where = { year: decodeURIComponent(year), event: decodeURIComponent(name) };
+  camera = decodeURIComponent(camera);
+  const data = await api(`/api/library/event?${new URLSearchParams({ ...where, camera })}`);
+  const items = data.items.filter((item) => item.written);
+  const known = camera !== "Unknown camera";
+  const file = el("select", { id: "clock-file" }, items.map((item) => el("option", { value: item.content_id },
+    `${item.name}, ${clockTime(item.written)}`)));
+  const actual = el("input", { id: "clock-actual", type: "datetime-local", step: "1", required: true });
+  const picture = el("img", { alt: "Preview of the chosen file" });
+  const result = el("p", { id: "clock-result", role: "status" });
+  const scope = (value, text, checked) => el("label", {},
+    el("input", { type: "radio", name: "scope", value, checked }), " ", text);
+  const reach = el("span", {});
+  const chosen = () => items.find((item) => String(item.content_id) === file.value);
+  /* Both times are plain clock times. Reading them as UTC avoids daylight saving gaps on this computer. */
+  const shift = () => (Date.parse(`${actual.value}Z`) - Date.parse(`${chosen().written}Z`)) / 1000;
+  const explain = () => {
+    result.textContent = actual.value ? `The camera's times will be shown ${difference(shift())}.`.replace("shown no change", "shown as written") : "";
+  };
+  const choose = () => {
+    picture.hidden = chosen().kind === "audio";
+    picture.src = `/media/preview?id=${chosen().content_id}`;
+    actual.value = chosen().taken;
+    /* The server applies the same rule. Beyond the listed files the number is not known here. */
+    const same = items.filter((item) => item.correction === chosen().correction).length;
+    reach.textContent = "This camera in this event" + (data.files > data.items.length ? "" : ` (${count(same, "file")})`)
+      + (same < items.length ? ", without files that have another correction" : "");
+    explain();
+  };
+  picture.addEventListener("error", () => { picture.hidden = true; });
+  file.addEventListener("change", choose);
+  actual.addEventListener("input", explain);
+  if (items.length) choose();
+  return [
+    el("p", {}, el("a", { href: eventLink(where.year, where.event) }, `Back to ${where.event}`)),
+    el("h2", { class: "path" }, `Fix the clock of ${camera}`),
+    el("p", { class: "note" }, "Choose a file whose real time you know. Your files are not changed, only where Iksha shows them."),
+    !items.length ? el("p", {}, "No file from this camera has a time of its own.") : el("form", {
+      class: "stack", onsubmit: async (event) => {
+        event.preventDefault();
+        try {
+          const saved = await api("/api/clock", {
+            ...where, content_id: chosen().content_id, actual: actual.value,
+            whole_camera: event.target.elements.scope.value === "camera",
+          });
+          location.hash = eventLink(saved.year, saved.event);
+        } catch (error) { status.textContent = error.message; }
+      },
+    },
+    el("label", { for: "clock-file" }, "File, with the time the camera wrote"), file, picture,
+    el("label", { for: "clock-actual" }, "Real date and time"), actual, result,
+    el("fieldset", {}, el("legend", {}, "Correct"),
+      scope("event", reach, true),
+      known && scope("camera", "Every file from this camera model", false)),
+    el("div", { class: "actions" }, el("button", { type: "submit" }, "Save correction"))),
   ];
 }
 
@@ -339,19 +419,23 @@ async function eventPage(year, name) {
     }, el("label", { for: "event-name" }, "Event name"), el("input", { id: "event-name", name: "name", value: data.event }),
     el("button", { type: "submit" }, "Save name")),
     data.files > data.items.length && el("p", {}, `Showing the first ${data.items.length} of ${data.files} files.`),
-    cameras.map((camera) => table(camera, [["Name"], ["Taken"], ["Date from"], ["Copies", "number"]],
+    cameras.flatMap((camera) => [data.items.some((item) => item.camera === camera && item.written) && el("p", { class: "clock-link" },
+      el("a", { href: `#clock/${year}/${name}/${encodeURIComponent(camera)}` }, `Fix clock of ${camera}`)),
+    table(camera, [["Name"], ["Taken"], ["Date from"], ["Copies", "number"]],
       data.items.filter((item) => item.camera === camera).map((item) => el("tr", {},
         el("td", { class: "path" }, el("a", { href: `#recording/${item.content_id}` }, item.name)),
         el("td", {}, item.taken ? `${item.taken.replace("T", " ")} ${item.time_zone || "(time zone unknown)"}` : "Unknown"),
-        el("td", {}, item.date_source || ""), el("td", { class: "number" }, item.copies))))),
+        el("td", {}, item.date_source || "", item.correction !== 0 && el("div", { class: "muted" },
+          `corrected, camera wrote ${clockTime(item.written)}`)),
+        el("td", { class: "number" }, item.copies))))]),
   ];
 }
 
 let page = {};
 const SECTION = {
-  library: "library", event: "library", duplicates: "duplicates", recordings: "recordings", recording: "recordings", clips: "clips",
+  library: "library", event: "library", clock: "library", duplicates: "duplicates", recordings: "recordings", recording: "recordings", clips: "clips",
 };
-const PAGES = { library, event: eventPage, duplicates, folder, recordings, recording, clips: clipList };
+const PAGES = { library, event: eventPage, clock, duplicates, folder, recordings, recording, clips: clipList };
 
 async function act(path, body, message) {
   try {
@@ -368,14 +452,14 @@ const focusKey = (node) => node.id || node.getAttribute("aria-label") || node.te
 async function render() {
   clearTimeout(timer);
   const mine = ++request;
-  const [name, id, extra] = location.hash.slice(1).split("/");
+  const [name, id, ...extra] = location.hash.slice(1).split("/");
   page.time = page.player && page.player.currentTime;
   for (const link of document.querySelectorAll("nav a")) {
     const current = link.hash === `#${SECTION[name] || "overview"}`;
     current ? link.setAttribute("aria-current", "page") : link.removeAttribute("aria-current");
   }
   try {
-    const content = await (PAGES[name] || overview)(id, extra);
+    const content = await (PAGES[name] || overview)(id, ...extra);
     if (mine !== request) return;
     status.textContent = "";
     const active = document.activeElement;

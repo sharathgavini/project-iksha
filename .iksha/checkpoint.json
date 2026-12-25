@@ -1,22 +1,21 @@
 {
  "schema_version": 1,
- "checkpoint": 8,
- "outcome": "Virtual Year / Event / Camera view, photo EXIF, and three known gaps closed, and a catalogue backup command",
+ "checkpoint": 9,
+ "outcome": "Camera clock correction with its own screen, and photo previews repaired",
  "branch": "claude/hopeful-ramanujan-e8auqz",
- "verified_base": "e051176",
+ "verified_base": "348d0bf",
  "task_ids": [
   "H01",
-  "R02.1",
-  "A01.1"
+  "R02.1"
  ],
  "commands": [
   "uv run pytest",
   "GitHub Actions workflow: tests"
  ],
  "results": [
-  "169 passed, 6 skipped as root on Python 3.12 and 3.13; 170 passed, 5 skipped as an unprivileged user",
-  "Browser check of the library and event pages at 1100 and 390 px: no script errors, no outside requests",
-  "Library view of 60,000 generated catalogue entries: 1.4 seconds"
+  "174 passed, 6 skipped as root on Python 3.12 and 3.13; 175 passed, 5 skipped as an unprivileged user",
+  "Correction since checkpoint 5: details and previews never worked for ordinary JPEG, PNG and similar photos, because FFmpeg chose a refused reader by file extension. Now tested with real pictures in eight formats.",
+  "Browser check of the clock screen at 1100 and 390 px: no script errors, no outside requests"
  ],
  "skipped_checks": [
   "Mapped drives and real SMB storage",
@@ -32,5 +31,5 @@
   "A different volume mounted at the same path is reconciled as if its files replaced the old ones; history is kept",
   "A bind mount of a folder nested inside a source is not recognised as overlapping the state folder"
  ],
- "next_step": "Owner review of docs/implementation-decisions.md; then a clock correction per camera (H01) or A03 embedding storage"
+ "next_step": "Owner review of docs/implementation-decisions.md; then reading camera serial numbers, or A03 embedding storage"
 }

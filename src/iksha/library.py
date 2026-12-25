@@ -15,6 +15,7 @@ from .db import transaction
 EVENT_GAP = timedelta(hours=6)
 UNKNOWN_CAMERA = "Unknown camera"
 UNDATED = "Unclassified"
+MAX_CORRECTION = timedelta(days=366 * 50)
 # Files of editing programs that store the paths of the media they use.
 EDITOR_FILES = {"prproj": "Premiere Pro", "fcpxml": "Final Cut Pro", "drp": "DaVinci Resolve", "drt": "DaVinci Resolve",
                 "aep": "After Effects", "lrcat": "Lightroom Classic", "kdenlive": "Kdenlive", "veg": "Vegas",
@@ -65,14 +66,39 @@ def _items(db: sqlite3.Connection) -> list[dict]:
         groups[(row["dir_id"], row["group_key"])].append(item)
     # A raw file, a Live Photo clip or a second lens often lacks what its companion records.
     for members in groups.values():
-        for wanted in ("taken", "camera"):
-            donor = next((m for m in members if m[wanted]), None)
-            for member in members:
-                if donor and member[wanted] is None:
-                    member[wanted] = donor[wanted]
-                    if wanted == "taken":
-                        member["source"], member["zone"] = f"companion file {paths.show(donor['name'])}", donor["zone"]
+        donor = next((m for m in members if m["camera"]), None)
+        for member in members:
+            member["camera"] = member["camera"] or donor and donor["camera"]
+    for item in items.values():
+        item["camera"] = item["camera"] or UNKNOWN_CAMERA
+    _correct(db, items.values())  # Before times are shared, so that a companion gets the corrected time once.
+    for members in groups.values():
+        donor = next((m for m in members if m["taken"]), None)
+        for member in members:
+            if donor and member["taken"] is None:
+                member["taken"], member["zone"] = donor["taken"], donor["zone"]
+                member["source"] = f"companion file {paths.show(donor['name'])}"
     return list(items.values())
+
+
+def _correct(db: sqlite3.Connection, items) -> None:
+    """Apply clock corrections. One for a period wins over one for the whole camera."""
+    known: dict[str, list] = defaultdict(list)
+    for row in db.execute("SELECT * FROM clock_corrections ORDER BY first IS NULL, correction_id DESC"):
+        known[row["camera"]].append(row)
+    for item in items:
+        item["written"], item["correction"] = item["taken"], 0
+        if item["taken"] is None:
+            continue
+        stamp = item["taken"].isoformat()
+        for row in known.get(item["camera"], ()):
+            if row["first"] is None or row["first"] <= stamp <= row["last"]:
+                try:
+                    item["taken"] += timedelta(seconds=row["seconds"])
+                    item["correction"] = row["seconds"]
+                except OverflowError:
+                    pass  # An impossible date in an untrusted file. Leave it as written.
+                break
 
 
 def _place(items: list[dict]) -> None:
@@ -87,7 +113,6 @@ def _place(items: list[dict]) -> None:
     for item in items:
         if not item["taken"]:
             item["year"], item["event"] = UNDATED, item["named"] or "No capture date"
-        item["camera"] = item["camera"] or UNKNOWN_CAMERA
 
 
 def _safe(name: str) -> str:
@@ -137,17 +162,63 @@ def overview(db: sqlite3.Connection, limit: int = 100) -> dict:
             "editor_projects": editors[:limit], "editor_project_count": len(editors),
         },
         "not_analysed": unread,
+        "corrections": [dict(r) for r in db.execute(
+            "SELECT correction_id, camera, first, last, seconds FROM clock_corrections ORDER BY camera, first")],
     }
 
 
-def event(db: sqlite3.Connection, year: str, name: str, limit: int = 500) -> dict:
-    found = [i for i in build(db) if (i["year"], i["event"]) == (year, name)]
+def event(db: sqlite3.Connection, year: str, name: str, camera: str | None = None, limit: int = 500) -> dict:
+    """The files of one event, or only those of one camera."""
+    found = [i for i in build(db) if (i["year"], i["event"]) == (year, name) and camera in (None, i["camera"])]
     if not found:
         raise LookupError("this event has changed; reload the library")
     return {"year": year, "event": name, "files": len(found), "items": [{
         "content_id": i["content_id"], "name": paths.show(i["name"]), "kind": i["kind"], "camera": i["camera"],
         "copies": i["copies"], "taken": i["taken"] and i["taken"].isoformat(), "date_source": i["source"],
+        "written": i["written"] and i["written"].isoformat(), "correction": i["correction"],
         "time_zone": i["zone"]} for i in found[:limit]]}
+
+
+def correct_clock(db: sqlite3.Connection, year: str, name: str, content_id: object, actual: object,
+                  whole_camera: bool, now=time.time) -> dict:
+    """Learn a camera's clock error from one file whose real time is known. Files stay unchanged."""
+    try:
+        real = datetime.fromisoformat(actual) if isinstance(actual, str) else None
+    except ValueError:
+        real = None
+    if real is None or real.tzinfo is not None:
+        raise ValueError("enter the real date and time")
+    with transaction(db):
+        members = [i for i in build(db) if (i["year"], i["event"]) == (year, name)]
+        chosen = next((i for i in members if i["content_id"] == content_id), None)
+        if chosen is None:
+            raise LookupError("this event has changed; reload the library")
+        if chosen["written"] is None:
+            raise ValueError("this file has no time of its own; choose another one")
+        camera, difference = chosen["camera"], real.replace(microsecond=0) - chosen["written"]
+        if abs(difference) > MAX_CORRECTION:
+            raise ValueError("the difference is more than 50 years; check the date")
+        if whole_camera and camera == UNKNOWN_CAMERA:
+            raise ValueError("files without a camera name may come from different cameras; correct one event at a time")
+        first = last = None
+        if whole_camera:
+            db.execute("DELETE FROM clock_corrections WHERE camera=? AND first IS NULL", (camera,))
+        else:
+            # Files that were corrected before may come from another day, so they are left alone.
+            written = [i["written"].isoformat() for i in members
+                       if i["camera"] == camera and i["written"] and i["correction"] == chosen["correction"]]
+            first, last = min(written), max(written)
+            db.execute("DELETE FROM clock_corrections WHERE camera=? AND first>=? AND last<=?", (camera, first, last))
+        db.execute("INSERT INTO clock_corrections(camera,first,last,seconds,made_at) VALUES(?,?,?,?,?)",
+                   (camera, first, last, int(difference.total_seconds()), now()))
+        moved = next(i for i in build(db) if i["content_id"] == content_id)
+    return {"camera": camera, "seconds": int(difference.total_seconds()), "year": moved["year"], "event": moved["event"]}
+
+
+def remove_correction(db: sqlite3.Connection, correction_id: object) -> None:
+    if type(correction_id) is not int or not db.execute(
+            "DELETE FROM clock_corrections WHERE correction_id=?", (correction_id,)).rowcount:
+        raise LookupError("this correction no longer exists")
 
 
 def rename(db: sqlite3.Connection, year: str, name: str, new: object, now=time.time) -> None:
