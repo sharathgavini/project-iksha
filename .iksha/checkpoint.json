@@ -31,5 +31,5 @@
   "A different volume mounted at the same path is reconciled as if its files replaced the old ones; history is kept",
   "A bind mount of a folder nested inside a source is not recognised as overlapping the state folder"
  ],
- "next_step": "Find out why the owner's potential excess fell from 138 GB to 86 MB, using the table on the Duplicates page"
+ "next_step": "Owner chooses which folders are the main ones; then show which folders share the most copies"
 }

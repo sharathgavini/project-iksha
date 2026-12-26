@@ -65,7 +65,7 @@ A copy counts as excess only if it is confirmed, reachable, not protected and no
 
 ### Every copy that is not counted has a reason
 The page shows all identical copies next to the potential excess, and lists why the rest is left out. Protected folders are listed with a button to release them.
-- **Why:** in an owner test the excess fell from 138 GB to 86 MB between two visits, and the page gave no explanation. The cause was not confirmed when this was written.
+- **Why:** in an owner test the excess fell from 138 GB to 86 MB between two visits, and the page gave no explanation. Later the same copies counted again, with nothing protected and no new scan. A short time in which the drive did not answer is the likely cause, but it was not observed directly.
 - **Whole sets:** RAW, JPEG and sidecars that were all copied together are named as such. They still do not count as excess, because removing one file of a set would break it.
 - **Copies out of reach:** the page tells apart copies that are gone, not reachable, changed, or only marked as changed by the drive. A button looks for them again. A failed look-up is remembered for one minute. Before, it was ten.
 
