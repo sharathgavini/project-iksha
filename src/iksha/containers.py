@@ -16,6 +16,7 @@ MAX_BOXES, MAX_META, MAX_PICTURE = 256, 2_000_000, 40_000_000
 HEIF_BRANDS = {b"heic", b"heix", b"hevc", b"heim", b"heis", b"mif1", b"msf1", b"MiHB", b"MiHE", b"MiPr"}
 CANON_INFO = bytes.fromhex("85c0b687820f11e08111f4ce462b6a48")
 CANON_PREVIEW = bytes.fromhex("eaf42b5e1c984b88b9fbb7dc406e4d16")
+INSTA360_END = b"8db42d694ccc418790edff439fe026bf"
 CLOCKWISE = {3: 180, 6: 90, 8: 270}  # EXIF orientation to the turn that puts the picture upright.
 
 
@@ -241,6 +242,94 @@ def sony_record(read: Read, size: int) -> dict | None:
             return found[1].decode("utf-8", "replace") if found else None
         return {"make": value(b"Device", b"manufacturer"), "model": value(b"Device", b"modelName"),
                 "created": value(b"CreationDate", b"value")}
+    return None
+
+
+def _fields(data: bytes) -> Iterator[tuple[int, bytes]]:
+    """Yield (number, content) for the text and nested fields of a protobuf message, and skip its numbers."""
+    at = 0
+
+    def number() -> int:
+        nonlocal at
+        value = 0
+        for shift in range(0, 70, 7):
+            if at >= len(data):
+                raise Broken("a field does not fit")
+            byte, at = data[at], at + 1
+            value |= (byte & 127) << shift
+            if byte < 128:
+                return value
+        raise Broken("a number is too long")
+
+    while at < len(data):
+        key = number()
+        if key & 7 == 0:
+            number()
+            continue
+        length = {1: 8, 5: 4}.get(key & 7) or (number() if key & 7 == 2 else None)
+        if length is None or at + length > len(data):
+            raise Broken("a field does not fit")
+        if key & 7 == 2:
+            yield key >> 3, data[at:at + length]
+        at += length
+
+
+def _label(value: bytes | None) -> str | None:
+    text = (value or b"").decode("ascii", "replace").strip("\0 ")
+    return text if 0 < len(text) <= 60 and text.isprintable() and "\ufffd" not in text else None
+
+
+def insta360_model(read: Read, size: int) -> str | None:
+    """The camera name in the block that Insta360 adds after the video. Its records are read from the end."""
+    if size < 78 or (tail := read(size - 78, 78))[-32:] != INSTA360_END:
+        return None
+    first = size - struct.unpack_from("<I", tail, 38)[0]
+    footer = size - 78  # Each record is followed by its type and length.
+    known, length = struct.unpack("<HI", tail[:6])
+    places = [(known, footer - length, length)]
+    if known == 0:  # A table of all records.
+        if length > MAX_META or footer - length < max(first, 0):
+            raise Broken("a record does not fit")
+        table = read(footer - length, length)
+        places = [(kind, first + at, count) for kind, count, at in struct.iter_unpack("<HII", table[:length // 10 * 10])]
+    else:
+        for _ in range(MAX_BOXES):
+            footer = places[-1][1] - 6
+            if footer < max(first, 0):
+                break
+            kind, length = struct.unpack("<HI", read(footer, 6))
+            places.append((kind, footer - length, length))
+    for kind, at, length in places:
+        if kind == 0x101 and max(first, 0) <= at and at + length <= size and length <= MAX_META:
+            return _label(next((value for number, value in _fields(read(at, length)) if number == 2), None))
+    return None
+
+
+def dji_model(read: Read, size: int) -> str | None:
+    """The camera name in the first entry of the data track that DJI cameras write next to the video."""
+    def inside(kind: bytes, a: int, b: int) -> Iterator[tuple[int, int]]:
+        return ((c, d) for name, c, d in boxes(read, a, b) if name == kind)
+
+    for moov in inside(b"moov", 0, size):
+        for track in inside(b"trak", *moov):
+            tables = {name: (c, d) for media in inside(b"mdia", *track) for info in inside(b"minf", *media)
+                      for table in inside(b"stbl", *info) for name, c, d in boxes(read, *table)}
+            if not {b"stsd", b"stsz"} <= tables.keys() or read(tables[b"stsd"][0] + 12, 4) != b"djmd":
+                continue
+            same, count, first = struct.unpack(">III", read(tables[b"stsz"][0] + 4, 12))
+            place = tables.get(b"stco") or tables.get(b"co64")
+            if place is None or not count or not 0 < (length := same or first) <= MAX_META:
+                return None
+            at = struct.unpack(">I", read(place[0] + 8, 4))[0] if b"stco" in tables else \
+                struct.unpack(">Q", read(place[0] + 8, 8))[0]
+            message = read(at, length)
+            for wanted in (1, 1):
+                message = next((value for number, value in _fields(message) if number == wanted), b"")
+            details = dict(_fields(message))
+            if name := _label(details.get(10)):
+                return name
+            layout = re.fullmatch(r"dvtm_(.+)\.proto", _label(details.get(1)) or "")
+            return layout[1] if layout else None
     return None
 
 

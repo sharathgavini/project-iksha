@@ -67,8 +67,47 @@ def test_dates_and_cameras(tmp_path):
         assert (found["captured_at"], found["time_zone"], found["camera_model"]) == ("2026-01-01T08:00:00", "+05:30", camera)
 
 
+@pytest.mark.parametrize("data,maker,model", [
+    (fixture.dji_mp4("DJI Test Camera"), "DJI", "DJI Test Camera"),
+    (fixture.dji_mp4("DJI Test Camera", wide=True), "DJI", "DJI Test Camera"),
+    (fixture.dji_mp4(None, "dvtm_PP-101.proto"), "DJI", "PP-101"),
+    (fixture.insta360_mp4("Insta360 Test"), "Insta360", "Insta360 Test"),
+    (fixture.insta360_mp4("Insta360 Test", table=False), "Insta360", "Insta360 Test"),
+])
+def test_action_cameras_are_named(tmp_path, data, maker, model):
+    found = exif_of(write(tmp_path / "a.mp4", data))
+    assert (found["camera_make"], found["camera_model"], found["captured_at"]) == (maker, model, None)
+
+
+@pytest.mark.parametrize("make,model,shown", [
+    ("DJI", "OW001", "DJI Osmo Nano"), ("DJI", "DJI OW001", "DJI Osmo Nano"), ("DJI", "PP-101", "DJI Osmo Pocket 3"),
+    ("DJI", "DJI New Thing", "DJI New Thing"), ("DJI", None, "DJI"), ("DJI", "Osmo X", "DJI Osmo X"),
+    ("Insta360", "Insta360 X9", "Insta360 X9"), ("SONY", "ILCE-7M4", "Sony ILCE-7M4"), (None, None, None)])
+def test_camera_names(make, model, shown):
+    assert library._camera(make, model) == shown
+
+
+def test_action_camera_videos_keep_the_time_in_their_name(tmp_path, db):
+    root = tmp_path.resolve() / "r"
+    write(root / "DJI_20260101083000_0001_D.MP4", fixture.dji_mp4("DJI Test Camera"))
+    analyse(db, root, [EXIF])
+    [item] = library.build(db)
+    assert (item["camera"], item["source"], item["taken"].hour) == ("DJI Test Camera", "file name", 8)
+
+
+def test_coverage_shows_how_names_are_built_but_no_words(tmp_path, db):
+    root = tmp_path.resolve() / "r"
+    for name in ("Anna WhatsApp Image 2026-01-02 at 10.20.30", "Bernd WhatsApp Image 2026-03-04 at 11.22.33", "Clara", "ЖЖ", "日本"):
+        write(root / f"{name}.jpeg", name.encode())
+    write(root / "only once 7.jpeg", b"1")
+    analyse(db, root, [EXIF])
+    assert library.coverage(db)["undated_names"] == [
+        {"shape": "x.jpeg", "files": 3}, {"shape": "x WhatsApp Image 9999-99-99 at 99.99.99.jpeg", "files": 2}]
+
+
 def test_damaged_containers_never_fail_or_hang(tmp_path):
-    for data in (fixture.cr3("Canon", "R", *TAKEN, b"\xff\xd8\xffx"), fixture.sony_mp4("2026-01-01T08:00:00+05:30"),
+    for data in (fixture.dji_mp4("DJI Test"), fixture.insta360_mp4("Insta360 T"), fixture.insta360_mp4("T", table=False),
+                 fixture.cr3("Canon", "R", *TAKEN, b"\xff\xd8\xffx"), fixture.sony_mp4("2026-01-01T08:00:00+05:30"),
                  fixture.heic(fixture.exif_block("Apple", "P", *TAKEN), b"\0\0\1\x40\1x", (100, 80)),
                  fixture.raw_with_preview("SONY", "X", b"\xff\xd8\xffx")):
         for cut in range(len(data)):
@@ -110,7 +149,7 @@ def test_name_time_wins_over_a_tag_that_may_be_utc(tmp_path, db):
                       ("DJI_20269901083000_0002_D.MP4", "2026-01-01T03:00:00.000000Z"),
                       ("IMG_0003.MOV", "2026-01-01T08:40:00+0530")):
         db.execute("INSERT INTO stage_results(content_id,stage,version,settings,inputs,context,state,attempts,output,finished_at) "
-                   "VALUES(?,'metadata','3','{}','[]','','done',1,json_object('captured_at',?),1)", (content(db, root / name), tag))
+                   "VALUES(?,'metadata','4','{}','[]','','done',1,json_object('captured_at',?),1)", (content(db, root / name), tag))
     found = {n: (i["taken"].isoformat()[11:16], i["source"], i["zone"]) for n, i in places(db).items()}
     assert found == {"DJI_20260101083000_0001_D.MP4": ("08:30", "file name", None),
                      "DJI_20269901083000_0002_D.MP4": ("03:00", "container tag", None),

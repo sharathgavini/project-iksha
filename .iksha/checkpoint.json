@@ -1,20 +1,20 @@
 {
  "schema_version": 1,
- "checkpoint": 12,
- "outcome": "Clear reporting of files that wait for analysis, an accurate plan, and a shareable coverage summary",
+ "checkpoint": 13,
+ "outcome": "Camera names from DJI, Insta360 and Android videos, and private hints about undated files",
  "branch": "claude/hopeful-ramanujan-e8auqz",
- "verified_base": "9f1fbe4",
+ "verified_base": "a81cbd1",
  "task_ids": [
-  "I05",
-  "H01"
+  "H01",
+  "I05"
  ],
  "commands": [
   "uv run pytest",
   "GitHub Actions workflow: tests"
  ],
  "results": [
-  "199 passed, 6 skipped as root on Python 3.12 and 3.13; 200 passed, 5 skipped as an unprivileged user",
-  "First real camera evidence: about 700 photos from one Canon camera read without failures; dates not yet checked by eye"
+  "215 passed, 6 skipped as root on Python 3.12 and 3.13; 216 passed, 5 skipped as an unprivileged user",
+  "Third owner run at a81cbd1 over about 1,400 media files: dates for nearly all videos, no camera name for any, one file failed, sources unchanged"
  ],
  "skipped_checks": [
   "Real camera files: dates, cameras and previews",
@@ -30,5 +30,5 @@
   "A different volume mounted at the same path is reconciled as if its files replaced the old ones; history is kept",
   "A bind mount of a folder nested inside a source is not recognised as overlapping the state folder"
  ],
- "next_step": "Owner runs analyze --dates on the whole library and shares iksha coverage"
+ "next_step": "Owner repeats analyze --dates and shares iksha coverage, to check the names on real DJI and Insta360 files"
 }

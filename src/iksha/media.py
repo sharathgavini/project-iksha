@@ -193,8 +193,8 @@ def parse_probe(raw: bytes) -> dict:
     out = {
         "duration": None if still else _float(container.get("duration")), "start_time": _float(container.get("start_time")),
         "format": _text(container.get("format_name")),
-        "camera_make": _text(tags.get("com.apple.quicktime.make") or tags.get("make")),
-        "camera_model": _text(tags.get("com.apple.quicktime.model") or tags.get("model")),
+        "camera_make": _text(tags.get("com.apple.quicktime.make") or tags.get("com.android.manufacturer") or tags.get("make")),
+        "camera_model": _text(tags.get("com.apple.quicktime.model") or tags.get("com.android.model") or tags.get("model")),
         # Many cameras write local time here and still mark it as UTC, so it is kept as written.
         "captured_at": _text(tags.get("com.apple.quicktime.creationdate") or tags.get("creation_time")),
         "captured_at_source": "container tag, time zone not verified",
@@ -229,7 +229,7 @@ def _probe(job: StageInput) -> dict:
 
 
 # Raw photos need another tool, so they are not probed.
-METADATA = Stage("metadata", "3", _probe, frozenset({"video", "audio", "photo"}))
+METADATA = Stage("metadata", "4", _probe, frozenset({"video", "audio", "photo"}))
 STAGES = [*BUILT_IN, METADATA, EXIF]
 
 

@@ -23,6 +23,9 @@ EDITOR_FILES = {"prproj": "Premiere Pro", "fcpxml": "Final Cut Pro", "drp": "DaV
                 "edl": "edit list", "otio": "OpenTimelineIO", "cocatalog": "Capture One"}
 
 
+# Codes that DJI writes in place of a product name, from product listings and the ExifTool documentation.
+_DJI = {"ow001": "Osmo Nano", "pp-101": "Osmo Pocket 3", "oq101": "Osmo 360", "ac203": "Osmo Action 4",
+        "ac204": "Osmo Action 5 Pro", "ac206": "Osmo Action 6", "ac006": "Osmo Action 6"}
 # Names that DJI, Insta360 and Android cameras give their files, with the local time.
 _NAME_TIME = re.compile(rb"(?:dji|vid|lrv|img|pro_vid|pro_img)_(\d{8})_?(\d{6})(?!\d)", re.IGNORECASE)
 
@@ -49,6 +52,9 @@ def _when(value: object) -> datetime | None:
 
 def _camera(make: str | None, model: str | None) -> str | None:
     make, model = " ".join((make or "").split()), " ".join((model or "").split())
+    if (make or model).casefold().startswith("dji"):
+        code = re.sub(r"^dji[ _]", "", model, flags=re.IGNORECASE)
+        return f"DJI {_DJI.get(code.casefold(), code)}".strip() if code.casefold() != "dji" else "DJI"
     if make.isupper() and len(make) > 3:  # Photos say SONY and videos say Sony.
         make = make.title()
     if model and make and not model.casefold().startswith(make.split()[0].casefold()):
@@ -192,6 +198,23 @@ def overview(db: sqlite3.Connection, limit: int = 100) -> dict:
     }
 
 
+_KNOWN_WORDS = {"whatsapp", "image", "video", "screenshot", "img", "vid", "dji", "dsc", "dscf", "dscn", "pxl", "signal", "wa",
+                "at", "am", "pm", "photo", "mvimg", "gopr", "gx", "gh", "mov", "pano", "lrv", "snapchat", "screen", "recording",
+                "copy", "edited", "burst", "hdr", "portrait", "collage", "download", "original", "scan", "mp", "c", "p"}
+
+
+def _top(shapes: Counter) -> list[dict]:
+    """Common shapes only, because a rare one says little."""
+    return [{"shape": shape, "files": count} for shape, count in shapes.most_common(12) if count > 1]
+
+
+def _shape(name: bytes) -> str:
+    """How a name is built, such as IMG-99999999-WA9999. Unknown words become x, so nothing private is left."""
+    stem = paths.show(name).rsplit(".", 1)[0]
+    words = re.sub(r"[^\W\d_]+", lambda w: w[0] if w[0].casefold() in _KNOWN_WORDS else "x", stem)
+    return re.sub(r"[^\w .()\-+@]", "?", re.sub(r"\d", "9", words))[:60]
+
+
 def coverage(db: sqlite3.Connection) -> dict:
     """How well each file type is understood. It holds no file names, folders, dates or places."""
     types: dict[str, dict] = {}
@@ -200,6 +223,7 @@ def coverage(db: sqlite3.Connection) -> dict:
         types[row["ext"]] = {"type": row["ext"], "files": row["n"], "analysed": 0, "with_date": 0, "with_camera": 0,
                              "with_time_zone": 0, "date_from": Counter()}
     cameras: dict[str, Counter] = defaultdict(Counter)
+    undated, nameless = Counter(), Counter()
     for item in build(db):
         row, copies = types.get(item["ext"]), item["copies"]
         if row is None:
@@ -211,9 +235,13 @@ def coverage(db: sqlite3.Connection) -> dict:
         source = item["source"] or "none"
         row["date_from"]["companion file" if source.startswith("companion file") else source] += copies
         cameras[item["camera"]][item["ext"]] += copies
+        shape = f"{_shape(item['name'])}.{item['ext']}"
+        undated[shape] += copies * (item["taken"] is None)
+        nameless[shape] += copies * (item["camera"] == UNKNOWN_CAMERA)
     return {"schema": report.SCHEMA,
             "types": [{**r, "date_from": dict(r["date_from"].most_common())}
                       for r in sorted(types.values(), key=lambda r: -r["files"])],
+            "undated_names": _top(undated), "names_without_camera": _top(nameless),
             "cameras": [{"camera": name, "files": sum(kinds.values()), "types": dict(kinds.most_common())}
                         for name, kinds in sorted(cameras.items(), key=lambda c: -sum(c[1].values()))]}
 

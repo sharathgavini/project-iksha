@@ -90,7 +90,15 @@ def _heif(read: Read, size: int) -> dict | None:
     return _tiff(exact(data[4 + struct.unpack(">I", data[:4])[0]:]))
 
 
-def _sony(read: Read, size: int) -> dict | None:
+def _video(read: Read, size: int) -> dict | None:
+    """What the camera itself wrote into a video. DJI and Insta360 record a name, but no time that can be trusted."""
+    for maker, find in (("Insta360", containers.insta360_model), ("DJI", containers.dji_model)):
+        try:
+            if model := find(read, size):
+                return {"captured_at": None, "time_zone": None, "camera_make": maker, "camera_model": model,
+                        "lens": None, "orientation": None, "has_location": False}
+        except (ValueError, struct.error):
+            pass  # A damaged block of one maker must not hide what another one wrote.
     found = containers.sony_record(read, size)
     if found is None:
         return None
@@ -135,7 +143,7 @@ def read_exif(job: StageInput) -> dict:
         elif kind in containers.HEIF_BRANDS:
             found = _heif(whole, job.size)
         elif kind is not None:
-            found, source = _sony(whole, job.size), "camera record"
+            found, source = _video(whole, job.size), "camera record"
         elif whole(0, 2) == b"\xff\xd8":
             found = _jpeg(whole)
         else:
@@ -145,4 +153,4 @@ def read_exif(job: StageInput) -> dict:
     return {"exif": found, "source": source if found else None, "note": None if found else "no readable EXIF"}
 
 
-EXIF = Stage("exif", "2", read_exif, frozenset({"photo", "raw", "video"}))
+EXIF = Stage("exif", "3", read_exif, frozenset({"photo", "raw", "video"}))

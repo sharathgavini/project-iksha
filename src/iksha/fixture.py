@@ -196,6 +196,35 @@ def heic(exif: bytes, thumbnail: bytes, size: tuple[int, int], turn: int = 0) ->
     return head + meta(len(head) + len(meta(0)) + 8) + box(b"mdat", picture, exif)
 
 
+def _message(*fields: tuple[int, bytes]) -> bytes:
+    """A protobuf message with short text fields."""
+    return b"".join(bytes([number << 3 | 2, len(value)]) + value for number, value in fields)
+
+
+def dji_mp4(model: str | None, layout: str = "dvtm_test.proto", wide: bool = False) -> bytes:
+    entry = _message((1, _message((1, _message((1, layout.encode()), *([(10, model.encode())] if model else []))))))
+    start = box(b"ftyp", b"isom", bytes(4)) + box(b"mdat", entry)
+    at = len(start) - len(entry)
+    place = full(b"co64", 0, 0, struct.pack(">IQ", 1, at)) if wide else full(b"stco", 0, 0, struct.pack(">II", 1, at))
+    tables = [full(b"stsd", 0, 0, struct.pack(">I", 1), box(b"djmd", bytes(8))),
+              full(b"stsz", 0, 0, struct.pack(">III", 0, 1, len(entry))), place]
+    other = box(b"trak", box(b"mdia", box(b"minf", box(b"stbl", full(b"stsd", 0, 0, struct.pack(">I", 1), box(b"hvc1"))))))
+    return start + box(b"moov", other, box(b"trak", box(b"mdia", box(b"minf", box(b"stbl", *tables)))))
+
+
+def insta360_mp4(model: str, table: bool = True) -> bytes:
+    records = [(0x200, b"picture"), (0x101, _message((1, b"serial"), (2, model.encode()), (3, b"v1")))]
+    body, places = b"", b""
+    for kind, data in records:
+        places += struct.pack("<HII", kind, len(data), len(body))
+        body += data + struct.pack("<HI", kind, len(data))
+    if table:
+        body += places + struct.pack("<HI", 0, len(places))
+    total = len(body) + 72
+    return box(b"ftyp", b"isom", bytes(4)) + box(b"mdat", b"video") + body + bytes(32) + \
+        struct.pack("<II", total, 3) + b"8db42d694ccc418790edff439fe026bf"
+
+
 def sony_mp4(created: str, inside_moov: bool = False) -> bytes:
     xml = (f'<?xml version="1.0"?><NonRealTimeMeta xmlns="urn:schemas-professionalDisc:nonRealTimeMeta:ver.2.00">'
            f'<CreationDate value="{created}"/><Device manufacturer="Sony" modelName="ILCE-TEST" serialNo="1"/>'

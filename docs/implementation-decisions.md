@@ -115,6 +115,16 @@ A few hundred lines read date, camera and lens from JPEG, HEIC, HIF, Canon CR3, 
 The library leaves them out and says how many are waiting. Otherwise they look like files without a date or camera.
 - **Checking support for your cameras:** `iksha coverage` lists each file type with how many files have a date, camera and time zone. It contains no file names, so it can be shared.
 
+### DJI and Insta360 videos are named from their own data
+Their MP4 files have no ordinary camera tag. DJI writes the name into a data track, and Insta360 adds it after the end of the video. Iksha reads only that part. The places are known from the ExifTool documentation. No code was copied.
+- **Alternative:** guess the camera from file names. A DJI name does not say which DJI camera it was, so two cameras would be mixed.
+- **Product names:** DJI writes codes such as OW001 for some models. A short list turns known codes into names. An unknown code is shown as it is.
+- **Limit:** tested with generated files only.
+
+### Hints about names contain no words
+`iksha coverage` also shows how names of undated files are built, such as `x WhatsApp Image 9999-99-99`. Every digit becomes 9 and every word outside a short fixed list becomes x.
+- **Not used as dates yet:** the time in a chat image name is when it was sent, not when it was taken. Whether to use it is an owner decision.
+
 ### Long work shows progress and can stop
 `verify`, `fingerprint` and `analyze` print an estimate every ten seconds. `--minutes` stops them between files, and `verify --plan` shows the amount beforehand. Progress lines contain no file names.
 - **Cost:** a very large file is finished before the time limit applies.
