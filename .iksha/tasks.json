@@ -279,7 +279,8 @@
     "Needs a second owner run for reading speed"
    ],
    "evidence": [
-    "Owner test, Windows 11 over a UNC path at commit ff9a370: two scans of more than 100,000 files at about 900 files per second, 0 errors, repeat scan equally fast, source sizes, dates and paths unchanged. Bytes per second, verify and analysis are not measured yet."
+    "Owner test 1, Windows 11 over a UNC path at commit ff9a370: two scans of more than 100,000 files at about 900 files per second, 0 errors, repeat scan equally fast, source sizes, dates and paths unchanged.",
+    "Owner test 2 at commit 9f1fbe4 on a folder of about 700 files: analyze --dates handled 28 files per second with 0 failures, source sizes, dates and paths unchanged. That folder held no unread duplicate candidates, so reading speed is still unknown."
    ]
   },
   {

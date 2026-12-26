@@ -69,6 +69,11 @@ def may_match(table: str) -> str:
             f"OR {other} AND o.sample={table}.sample))")
 
 
+# A file that was read in full needs a sample only to rule out another one that was not.
+_SAMPLED = ("EXISTS(SELECT 1 FROM locations o WHERE o.size=locations.size AND o.location_id<>locations.location_id "
+            f"AND ({unread('locations')} OR {unread('o')}))")
+
+
 class ContentReader:
     """Reads catalogued files only. Every method commits after each file, so work can be interrupted."""
 
@@ -92,7 +97,7 @@ class ContentReader:
         shared = "EXISTS(SELECT 1 FROM locations o WHERE o.size=locations.size AND o.location_id<>locations.location_id)"
         ruled_out = 0
         if not (every_file or full):
-            self._sample_all(f"{where} AND {shared}", values)
+            self._sample_all(f"{where} AND {_SAMPLED}", values)
             ruled_out = self.db.execute(
                 f"SELECT count(*) FROM locations WHERE state='present' AND size>0 AND {where} AND {shared} "
                 f"AND NOT {may_match('locations')}", values).fetchone()[0]
@@ -125,10 +130,25 @@ class ContentReader:
         """What verify would have to look at. Reads nothing from the sources."""
         where, values = scope_filter(folders)
         row = self.db.execute(
-            f"SELECT count(*) files, coalesce(sum(size),0) bytes, count(*) FILTER(WHERE sample IS NULL AND size>=?) samples "
-            f"FROM locations WHERE state='present' AND size>0 AND {where} AND {unread('locations')} "
-            f"AND {may_match('locations')}", (SAMPLE_FROM, *values)).fetchone()
-        return dict(row)
+            "SELECT count(*) files, coalesce(sum(size),0) bytes FROM locations "
+            f"WHERE state='present' AND size>0 AND {where} AND {unread('locations')} AND {may_match('locations')}",
+            values).fetchone()
+        samples = self.db.execute(
+            f"SELECT count(*) FROM locations WHERE state='present' AND size>=? AND sample IS NULL AND {where} AND {_SAMPLED}",
+            (SAMPLE_FROM, *values)).fetchone()[0]
+        pairs = self._pairs(folders)
+        return {**dict(row), "samples": samples, "sample_bytes": samples * 3 * SAMPLE,
+                "groups_to_compare": sum(size > 0 for size in pairs.values()), "compare_bytes": sum(pairs.values())}
+
+    def _pairs(self, folders: list[str] | None) -> dict[int, int]:
+        """Contents with several copies, and how many bytes are still to be compared. Hard links are not known here."""
+        where, values = scope_filter(folders)
+        return {r[0]: r[1] for r in self.db.execute(
+            "SELECT content_id, max(0, count(*) - 1 - (SELECT count(*) FROM comparisons JOIN locations f "
+            "ON f.location_id=first_id WHERE f.content_id=l.content_id)) * 2 * max(size) "
+            "FROM locations l WHERE state='present' AND content_id IN "
+            f"(SELECT content_id FROM locations WHERE state='present' AND content_id IS NOT NULL AND {where}) "
+            "GROUP BY content_id HAVING count(*)>1", values)}
 
     def _sample_all(self, where: str, values: list) -> None:
         ids = [r[0] for r in self.db.execute(
@@ -262,19 +282,11 @@ class ContentReader:
     def verify(self, folders: list[str] | None = None) -> dict:
         """Compare copies byte by byte. Copies outside the given folders are read as well."""
         self.bytes_read = 0
-        where, values = scope_filter(folders)
         counts = Counter(compared=0, already_verified=0, mismatched=0, failed=0)
-        wanted = [r[0] for r in self.db.execute(
-            f"SELECT DISTINCT content_id FROM locations WHERE content_id IS NOT NULL AND state='present' AND {where} "
-            "AND content_id IN (SELECT content_id FROM locations WHERE state='present' "
-            "GROUP BY content_id HAVING count(*)>1) ORDER BY content_id", values)]
         # Each comparison reads two files. Pairs that were compared before are not read again.
-        sizes = {r[0]: r[1] for r in self.db.execute(
-            "SELECT content_id, max(0, count(*) - 1 - (SELECT count(*) FROM comparisons JOIN locations f "
-            "ON f.location_id=first_id WHERE f.content_id=l.content_id)) * 2 * max(size) "
-            "FROM locations l WHERE state='present' AND content_id IS NOT NULL GROUP BY content_id HAVING count(*)>1")}
-        wanted.sort(key=lambda i: (-sizes.get(i, 0), i))
-        self.progress.start("Comparing copies", len(wanted), sum(sizes.get(i, 0) for i in wanted))
+        sizes = self._pairs(folders)
+        wanted = sorted(sizes, key=lambda i: (-sizes[i], i))
+        self.progress.start("Comparing copies", len(wanted), sum(sizes.values()))
         for content_id in wanted:
             if self.progress.expired():
                 break

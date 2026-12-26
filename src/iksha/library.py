@@ -58,9 +58,9 @@ def _camera(make: str | None, model: str | None) -> str | None:
 
 def _items(db: sqlite3.Connection) -> list[dict]:
     facts: dict[int, dict] = defaultdict(dict)
-    for row in db.execute("SELECT content_id, stage, output FROM stage_results WHERE state='done' "
-                          "AND stage IN ('metadata','exif') ORDER BY finished_at"):
-        facts[row["content_id"]][row["stage"]] = json.loads(row["output"])
+    for row in db.execute("SELECT content_id, stage, output FROM stage_results WHERE state IN ('done','failed') "
+                          "AND stage IN ('metadata','exif') ORDER BY state='done', finished_at"):
+        facts[row["content_id"]][row["stage"]] = json.loads(row["output"]) if row["output"] else None
     items, groups = {}, defaultdict(list)
     for row in db.execute(
         "SELECT l.*, e.name event_name FROM locations l LEFT JOIN content_events e USING(content_id) "
@@ -76,7 +76,8 @@ def _items(db: sqlite3.Connection) -> list[dict]:
                 taken, source, zone = _when(media.get("captured_at")), "container tag", _zone(media.get("captured_at"))
             item = items[row["content_id"]] = {
                 "content_id": row["content_id"], "name": row["path"].replace(b"\\", b"/").rsplit(b"/", 1)[-1],
-                "kind": row["kind"], "size": row["size"], "copies": 0, "taken": taken,
+                "kind": row["kind"], "ext": row["ext"], "analysed": bool(known),
+                "size": row["size"], "copies": 0, "taken": taken,
                 "source": source if taken else None, "zone": zone, "named": row["event_name"],
                 "camera": _camera(exif.get("camera_make") or media.get("camera_make"),
                                   exif.get("camera_model") or media.get("camera_model")),
@@ -144,7 +145,8 @@ def _safe(name: str) -> str:
 
 
 def build(db: sqlite3.Connection) -> list[dict]:
-    items = _items(db)
+    """All analysed files. Others would look as if their date or camera were missing."""
+    items = [i for i in _items(db) if i["analysed"]]
     _place(items)
     return sorted(items, key=lambda i: (i["year"], i["event"], i["camera"], i["taken"] or datetime.min, i["name"]))
 
@@ -169,8 +171,8 @@ def overview(db: sqlite3.Connection, limit: int = 100) -> dict:
     marks = ",".join("?" * len(EDITOR_FILES))
     editors = [{"path": paths.show(r["path"]), "program": EDITOR_FILES[r["ext"]]} for r in db.execute(
         f"SELECT path, ext FROM locations WHERE state='present' AND ext IN ({marks}) ORDER BY path", tuple(EDITOR_FILES))]
-    unread = db.execute("SELECT count(*) FROM locations WHERE state='present' AND size>0 AND content_id IS NULL "
-                        "AND kind IN ('photo','raw','video','audio')").fetchone()[0]
+    unread = db.execute("SELECT count(*) FROM locations WHERE state='present' AND size>0 "
+                        "AND kind IN ('photo','raw','video','audio')").fetchone()[0] - sum(i["copies"] for i in items)
     return {
         "schema": report.SCHEMA,
         "events": [{**e, "from": e["from"] and e["from"].isoformat(), "to": e["to"] and e["to"].isoformat(),
@@ -188,6 +190,32 @@ def overview(db: sqlite3.Connection, limit: int = 100) -> dict:
         "corrections": [dict(r) for r in db.execute(
             "SELECT correction_id, camera, first, last, seconds FROM clock_corrections ORDER BY camera, first")],
     }
+
+
+def coverage(db: sqlite3.Connection) -> dict:
+    """How well each file type is understood. It holds no file names, folders, dates or places."""
+    types: dict[str, dict] = {}
+    for row in db.execute("SELECT ext, count(*) n FROM locations WHERE state='present' AND size>0 "
+                          "AND kind IN ('photo','raw','video','audio') GROUP BY ext"):
+        types[row["ext"]] = {"type": row["ext"], "files": row["n"], "analysed": 0, "with_date": 0, "with_camera": 0,
+                             "with_time_zone": 0, "date_from": Counter()}
+    cameras: dict[str, Counter] = defaultdict(Counter)
+    for item in build(db):
+        row, copies = types.get(item["ext"]), item["copies"]
+        if row is None:
+            continue
+        row["analysed"] += copies
+        row["with_date"] += copies * (item["taken"] is not None)
+        row["with_camera"] += copies * (item["camera"] != UNKNOWN_CAMERA)
+        row["with_time_zone"] += copies * (item["zone"] is not None)
+        source = item["source"] or "none"
+        row["date_from"]["companion file" if source.startswith("companion file") else source] += copies
+        cameras[item["camera"]][item["ext"]] += copies
+    return {"schema": report.SCHEMA,
+            "types": [{**r, "date_from": dict(r["date_from"].most_common())}
+                      for r in sorted(types.values(), key=lambda r: -r["files"])],
+            "cameras": [{"camera": name, "files": sum(kinds.values()), "types": dict(kinds.most_common())}
+                        for name, kinds in sorted(cameras.items(), key=lambda c: -sum(c[1].values()))]}
 
 
 def event(db: sqlite3.Connection, year: str, name: str, camera: str | None = None, limit: int = 500) -> dict:

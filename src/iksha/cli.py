@@ -130,7 +130,18 @@ def print_library(data: dict) -> None:
     for item in plan["collisions"]:
         print(f"  {item['files']} files: {item['target']}")
     if data["not_analysed"]:
-        print(f"{data['not_analysed']} files are not identified yet; run: iksha analyze")
+        print(f"{data['not_analysed']} media files are not analysed yet and not shown; run: iksha analyze --dates")
+
+
+def print_coverage(data: dict) -> None:
+    print(f"{'Type':<8}{'Files':>9}{'Analysed':>10}{'Date':>9}{'Camera':>9}{'Zone':>9}  Date from")
+    for r in data["types"]:
+        sources = ", ".join(f"{name} {count}" for name, count in r["date_from"].items())
+        print(f"{r['type']:<8}{r['files']:>9}{r['analysed']:>10}{r['with_date']:>9}{r['with_camera']:>9}"
+              f"{r['with_time_zone']:>9}  {sources}")
+    print("\nCameras")
+    for r in data["cameras"]:
+        print(f"  {r['camera']}: {r['files']} ({', '.join(f'{name} {count}' for name, count in r['types'].items())})")
 
 
 def catalogued(db, folders: list[str]) -> list[str]:
@@ -148,10 +159,11 @@ def catalogued(db, folders: list[str]) -> list[str]:
 
 def print_plan(data: dict) -> None:
     plan = data["plan"]
-    print(f"{plan['files']:,} files may have a copy and were not read yet: {amount(plan['bytes'])}.")
-    if plan["samples"]:
-        print(f"Small samples of {plan['samples']:,} files come first and usually rule out most of them.")
-    print("Confirmed copies are read twice. Nothing was read now.")
+    print(f"Samples: {plan['samples']:,} files, {amount(plan['sample_bytes'])}")
+    print(f"Reading in full: at most {plan['files']:,} files, {amount(plan['bytes'])}. Samples usually rule out most of them.")
+    print(f"Comparing: {plan['groups_to_compare']:,} known groups of copies, {amount(plan['compare_bytes'])}, "
+          "and any copies that are found on the way.")
+    print("This is only a plan. Nothing was read now.")
 
 
 def ended(progress, code: int) -> int:
@@ -442,6 +454,8 @@ def parser() -> argparse.ArgumentParser:
         sub.add_argument("folders", nargs="*", metavar="FOLDER", help="default: everything in the catalogue")
     command("library", viewer(lambda db, _: library.overview(db), print_library),
             "show media by year, event and camera without moving anything")
+    command("coverage", viewer(lambda db, _: library.coverage(db), print_coverage),
+            "show which file types have dates and cameras, without any file names")
     saved = command("backup", viewer(lambda db, args: backup(db, args.folder), lambda r: print(
         f"Backup: {r['folder']} ({human(r['bytes'])})\nTo use it: iksha --state FOLDER summary. "
         "Provider settings are not included.")), "copy the catalogue and your decisions to a new folder")

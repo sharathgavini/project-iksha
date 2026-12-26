@@ -111,6 +111,10 @@ A few hundred lines read date, camera and lens from JPEG, HEIC, HIF, Canon CR3, 
 - **Cost:** until `iksha verify` has run, two copies appear as two items, and a file that is renamed loses its event name and clips.
 - **Exception:** AI tags still read files in full first, so that a copy is never sent to a model twice.
 
+### Files that were not analysed are not shown
+The library leaves them out and says how many are waiting. Otherwise they look like files without a date or camera.
+- **Checking support for your cameras:** `iksha coverage` lists each file type with how many files have a date, camera and time zone. It contains no file names, so it can be shared.
+
 ### Long work shows progress and can stop
 `verify`, `fingerprint` and `analyze` print an estimate every ten seconds. `--minutes` stops them between files, and `verify --plan` shows the amount beforehand. Progress lines contain no file names.
 - **Cost:** a very large file is finished before the time limit applies.
@@ -148,6 +152,6 @@ Iksha itself opens no outside connection in local mode. This was tested with the
 ## Not proven yet
 
 - Reading speed on a real NAS, and mapped drives. The first owner test scanned a share over SMB from Windows at about 900 files per second without errors. Sizes, dates and paths of the source files were unchanged afterwards. Reading contents was stopped early and has not been measured.
-- Files from real cameras, including HEVC, HDR and 360 video.
+- Files from most real cameras, including HEVC, HDR and 360 video. In an owner test, about 700 photos from one Canon camera gave dates and a camera name without errors, at about 28 files per second over the network. Whether the dates are right has not been checked by eye.
 - Any real model, its accuracy or GPU use.
 - Libraries beyond 60,000 files. The library view took 1.4 seconds with 60,000 generated catalogue entries. It recalculates each time it opens, so a much larger library will need saved events.

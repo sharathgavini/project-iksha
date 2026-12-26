@@ -38,13 +38,29 @@ def same_size(tmp_path):
 def test_samples_rule_out_files_without_reading_them(same_size, db):
     before = snapshot(same_size)
     scan(db, same_size)
-    assert reader(db).plan() == {"files": 5, "bytes": 5 * BIG, "samples": 5}
+    assert reader(db).plan() == {"files": 5, "bytes": 5 * BIG, "samples": 5, "sample_bytes": 15 * SAMPLE,
+                                 "groups_to_compare": 0, "compare_bytes": 0}
     counts = reader(db).fingerprint()
     assert (counts["read"], counts["ruled_out"], counts["bytes_read"]) == (4, 1, 4 * BIG + 5 * 3 * SAMPLE)
     assert reader(db).fingerprint()["bytes_read"] == 0
     assert duplicates.unresolved(db)["count"] == 0
     assert [g["size"] for g in duplicates.groups(db)] == [BIG]  # Equal samples alone never make a copy.
     assert snapshot(same_size) == before
+
+
+def test_plan_and_work_agree(same_size, db):
+    scan(db, same_size)
+    reader(db).fingerprint(every_file=True)  # Read in full, as an earlier version did, so without samples.
+    plan = reader(db).plan()
+    assert (plan["files"], plan["samples"], plan["groups_to_compare"], plan["compare_bytes"]) == (0, 0, 1, 2 * BIG)
+    assert reader(db).fingerprint()["bytes_read"] == 0
+    assert reader(db).verify()["bytes_read"] == 2 * BIG
+    assert reader(db).plan()["compare_bytes"] == 0
+    fixture.write(same_size / "new.mp4", "new", BIG)
+    scan(db, same_size)
+    assert reader(db).plan()["samples"] == 6
+    counts = reader(db).fingerprint()
+    assert (counts["read"], counts["bytes_read"]) == (0, 6 * 3 * SAMPLE)
 
 
 def test_sample_of_a_changed_file_is_not_used(same_size, db):
@@ -131,7 +147,7 @@ def test_changed_file_does_not_inherit_quick_results(tmp_path, db):
     Analyzer(db, [EXIF]).run()
     photo(root / "a.jpg", taken="2027:01:01 08:00:00", seed=b"new")
     reader(db).fingerprint(every_file=True)  # Before any scan has noticed the change.
-    assert library.build(db)[0]["taken"] is None
+    assert library.build(db) == []  # Not shown with the old date, nor as undated.
     assert Analyzer(db, [EXIF]).run()["exif"]["ran"] == 1
     assert library.build(db)[0]["taken"].year == 2027
 
@@ -142,3 +158,42 @@ def test_dates_only_needs_no_other_program(tmp_path, state, monkeypatch):
     monkeypatch.setattr("iksha.media.run_tool", None)
     assert main(["--state", str(state), "scan", str(root)]) == 0
     assert main(["--state", str(state), "analyze", "--dates"]) == 0
+
+
+def test_files_waiting_for_analysis_do_not_look_undated(tmp_path, db, state, capsys):
+    root = tmp_path.resolve() / "secret folder"
+    photo(root / "holiday.jpg")
+    scan(db, root)
+    reader(db).fingerprint(every_file=True)
+    photo(root / "later.jpg", taken="2026:01:02 08:00:00")
+    scan(db, root)
+    data = library.overview(db)
+    assert (data["events"], data["not_analysed"], data["if_moved"]["without_date"]) == ([], 2, 0)
+    Analyzer(db, [EXIF]).run()
+    data = library.overview(db)
+    assert (len(data["events"]), data["not_analysed"]) == (1, 1)
+    assert main(["--state", str(state), "coverage"]) == 0
+    out = capsys.readouterr().out
+    assert "Canon EOS R6: 1 (jpg 1)" in out and "EXIF 1" in out
+    assert not any(word in out for word in ("holiday", "later", "secret", "2026"))
+
+
+def test_photo_details_take_few_reads(tmp_path):
+    from iksha.exif import read_exif
+    from iksha.stages import StageInput
+
+    photo(tmp_path / "a.jpg", seed=b"x" * 500_000)
+
+    class Counting:
+        reads = 0
+
+        def __init__(self, handle):
+            self.seek, self._read = handle.seek, handle.read
+
+        def read(self, length):
+            Counting.reads += 1
+            return self._read(length)
+
+    with open(tmp_path / "a.jpg", "rb", buffering=0) as handle:
+        assert read_exif(StageInput(Counting(handle), "", 0, {}, ""))["exif"]["camera_model"] == "Canon EOS R6"
+    assert Counting.reads == 1

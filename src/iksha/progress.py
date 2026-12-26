@@ -10,7 +10,7 @@ EVERY = 10  # Seconds between lines.
 
 def span(seconds: float) -> str:
     minutes = round(seconds / 60)
-    return f"{minutes // 60} h {minutes % 60} min" if minutes >= 60 else f"{minutes} min" if minutes else "under a minute"
+    return f"about {minutes // 60} h {minutes % 60} min" if minutes >= 60 else f"about {minutes} min" if minutes else "less than a minute"
 
 
 def amount(count: float) -> str:
@@ -47,7 +47,7 @@ class Progress:
         if self.size:
             line += f", {amount(self.read)} of {amount(self.size)}, {amount(self.read / passed)}/s"
         if 0 < share <= 1:
-            line += f", about {span(passed / share - passed)} left"
+            line += f", {span(passed / share - passed)} left"
         print(line, file=self.out, flush=True)
 
     def expired(self) -> bool:

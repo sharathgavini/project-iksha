@@ -14,6 +14,7 @@ from .containers import Read, exact, tiff_order
 from .stages import Stage, StageInput
 
 _MAX_ENTRIES, _MAX_VALUE, _MAX_SEGMENTS, _MAX_BLOCK = 512, 256, 64, 2_000_000
+_BLOCK, _MAX_BLOCKS = 1 << 16, 16
 
 
 def _directory(read: Read, order: str, at: int) -> dict[int, object]:
@@ -104,11 +105,24 @@ def _sony(read: Read, size: int) -> dict | None:
 
 def read_exif(job: StageInput) -> dict:
     """Return known fields. A file without them is normal, so that is a result and not an error."""
+    # Every read crosses the network on a share, and most values are a few bytes close together.
+    blocks: dict[int, bytes] = {}
+
     def whole(at: int, length: int) -> bytes:
         if at < 0 or length > containers.MAX_PICTURE:
             raise ValueError("value lies outside the file")
-        job.file.seek(at)
-        data = job.file.read(length)
+        first, last = at // _BLOCK, (at + max(length, 1) - 1) // _BLOCK
+        if last - first > 1:
+            job.file.seek(at)
+            data = job.file.read(length)
+        else:
+            for number in range(first, last + 1):
+                if number not in blocks:
+                    if len(blocks) >= _MAX_BLOCKS:
+                        blocks.pop(next(iter(blocks)))
+                    job.file.seek(number * _BLOCK)
+                    blocks[number] = job.file.read(_BLOCK)
+            data = b"".join(blocks[n] for n in range(first, last + 1))[at - first * _BLOCK:][:length]
         if len(data) != length:
             raise ValueError("value lies outside the file")
         return data

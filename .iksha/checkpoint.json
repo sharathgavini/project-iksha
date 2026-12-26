@@ -1,9 +1,9 @@
 {
  "schema_version": 1,
- "checkpoint": 11,
- "outcome": "Usable on libraries of many terabytes: sampling, dates without full reading, progress, estimates and time limits",
+ "checkpoint": 12,
+ "outcome": "Clear reporting of files that wait for analysis, an accurate plan, and a shareable coverage summary",
  "branch": "claude/hopeful-ramanujan-e8auqz",
- "verified_base": "ff9a370",
+ "verified_base": "9f1fbe4",
  "task_ids": [
   "I05",
   "H01"
@@ -13,9 +13,8 @@
   "GitHub Actions workflow: tests"
  ],
  "results": [
-  "196 passed, 6 skipped as root on Python 3.12 and 3.13; 197 passed, 5 skipped as an unprivileged user",
-  "163,000 generated catalogue entries: plan 0.4 s, preparing analysis 4 s, library view 2.6 s",
-  "First owner test on a real SMB share: scanning worked, verify was stopped after an hour, which led to this checkpoint"
+  "199 passed, 6 skipped as root on Python 3.12 and 3.13; 200 passed, 5 skipped as an unprivileged user",
+  "First real camera evidence: about 700 photos from one Canon camera read without failures; dates not yet checked by eye"
  ],
  "skipped_checks": [
   "Real camera files: dates, cameras and previews",
@@ -31,5 +30,5 @@
   "A different volume mounted at the same path is reconciled as if its files replaced the old ones; history is kept",
   "A bind mount of a folder nested inside a source is not recognised as overlapping the state folder"
  ],
- "next_step": "Owner repeats the test with analyze --dates and verify --plan"
+ "next_step": "Owner runs analyze --dates on the whole library and shares iksha coverage"
 }

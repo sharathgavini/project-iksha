@@ -302,7 +302,7 @@ async function library() {
   return [
     el("h2", {}, "Library"),
     el("p", { class: "note" }, "A view by year, event and camera. Your files stay where they are."),
-    data.not_analysed > 0 && el("p", {}, `${count(data.not_analysed, "file")} not identified yet. Run: iksha analyze`),
+    data.not_analysed > 0 && el("p", {}, `${count(data.not_analysed, "media file")} not analysed yet and not shown. Run: iksha analyze --dates`),
     years.map((year) => table(year, [["Event"], ["Cameras"], ["Files", "number"], ["Size", "number"]],
       data.events.filter((event) => event.year === year).map((event) => el("tr", {},
         el("td", { class: "path" }, el("a", { href: eventLink(event.year, event.event) }, event.event)),
