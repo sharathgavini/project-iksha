@@ -178,3 +178,21 @@ def test_copies_can_be_looked_up_again(client, media):
     os.rename(f"{path}.away", path)
     client.post("/api/recheck", {})
     assert "gone" not in [r["reason"] for r in client.get("/api/duplicates")["not_counted"]]
+
+
+def test_main_folders_and_the_list_of_extra_copies(client, media):
+    before = snapshot(media[0])
+    pair = client.get("/api/duplicates")["shared_folders"][0]
+    client.post("/api/main", {"dir_id": pair["folders"][0]["dir_id"]})
+    data = client.get("/api/duplicates")
+    assert data["shared_folders"][0]["folders"][0]["main"] == 1 and data["decided_copies"] > 0
+    response, body = client.send("GET", "/extra-copies.csv")
+    assert response.status == 200 and "attachment" in response.getheader("Content-Disposition")
+    assert body.startswith(b"\xef\xbb\xbf") and body.count(b"\r\n") == data["decided_copies"] + 1
+    assert client.send("GET", "/extra-copies.csv", Cookie="x=1")[0].status == 403
+    client.post("/api/main/remove", {"id": data["main_folders"][0]["id"]})
+    assert client.get("/api/duplicates")["decided_copies"] == 0
+    client.post("/api/main/remove", {"id": "x"}, expect=404)
+    client.post("/api/main", {"dir_id": 10**9}, expect=404)
+    client.post("/api/main", {"dir_id": "x"}, expect=400)
+    assert snapshot(media[0]) == before

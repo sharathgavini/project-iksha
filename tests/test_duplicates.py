@@ -1,3 +1,5 @@
+import csv
+import io
 import json
 import os
 import shutil
@@ -563,3 +565,85 @@ def test_catalogue_from_the_previous_schema_is_upgraded(media, state, monkeypatc
     with pytest.raises(sqlite3.IntegrityError):
         db.execute("INSERT INTO comparisons VALUES(2,1,0)")
     db.close()
+
+
+# Main folders
+
+def listed(db):
+    rows = list(csv.reader(io.StringIO(duplicates.extra_copies(db))))
+    assert rows[0] == ["Extra copy", "Identical copy to keep", "Bytes"]
+    return {tuple(Path(p).relative_to(paths.text(db.execute("SELECT path FROM roots").fetchone()[0])).as_posix() for p in r[:2])
+            for r in rows[1:]}
+
+
+def folder_id(db, path):
+    return db.execute("SELECT dir_id FROM directories WHERE path=?", (paths.key(str(path)),)).fetchone()[0]
+
+
+def test_one_choice_settles_all_groups_of_a_folder(tmp_path, db):
+    root = tmp_path.resolve() / "r"
+    for number in range(3):
+        copies(root, f"iPhone/{number}.MOV", f"Rides/Rain/r{number}.MOV", seed=f"m{number}")
+    copies(root, "iPhone/9.MOV", "Dump/a/9.MOV", "Rides/9.MOV", seed="three")
+    copies(root, "Dump/a/x.MOV", "Dump/b/x.MOV", seed="inside")
+    copies(root, "Dump/a/y.MOV", "Dump/a/y copy.MOV", seed="beside")
+    confirm(db, root)
+    data = duplicates.summary(db)
+    pairs = {tuple(f["name"] for f in p["folders"]): p["files"] for p in data["shared_folders"]}
+    dump = [os.path.join("Dump", n) for n in "ab"]
+    assert pairs == {("Rides", "iPhone"): 4, ("Dump", "iPhone"): 1, ("Dump", "Rides"): 1, tuple(dump): 1}
+    assert data["decided_copies"] == 0 and listed(db) == set()
+    excess = data["excess_bytes"]
+
+    duplicates.add_main(db, folder_id(db, root / "Rides"))
+    data = duplicates.summary(db)
+    rides = {(f"iPhone/{n}.MOV", f"Rides/Rain/r{n}.MOV") for n in range(3)} | {
+        ("iPhone/9.MOV", "Rides/9.MOV"), ("Dump/a/9.MOV", "Rides/9.MOV")}
+    assert listed(db) == rides
+    assert (data["excess_bytes"], data["decided_copies"], data["decided_bytes"]) == (excess, 5, 5000)
+    assert {g["suggested_keeper"]["reason"] for g in data["groups"] if "Rides" in str(g["members"])} == {"in a main folder"}
+
+    duplicates.add_main(db, folder_id(db, root / "iPhone"))  # The first main folder still wins.
+    duplicates.add_main(db, folder_id(db, root / "Dump/b"))
+    assert listed(db) == rides | {("Dump/a/x.MOV", "Dump/b/x.MOV")}
+    [first, *_] = duplicates.main_folders(db)
+    duplicates.remove_main(db, first["id"])
+    assert ("Rides/9.MOV", "iPhone/9.MOV") in listed(db)
+    with pytest.raises(LookupError):
+        duplicates.remove_main(db, first["id"])
+    with pytest.raises(LookupError):
+        duplicates.add_main(db, 10**9)
+
+
+def test_the_list_never_holds_the_last_copy_or_a_copy_with_companions(tmp_path, db, state):
+    root = tmp_path.resolve() / "r"
+    names = [f"{folder}/{n}.MOV" for folder in ("a", "b", "c") for n in range(4)]
+    for name in names:
+        copies(root, name, seed=name[2:])
+    copies(root, "b/1.xmp", seed="edits", size=5)
+    confirm(db, root)
+    duplicates.add_main(db, folder_id(db, root / "b"))
+    for group in list(duplicates.groups(db)):
+        if "2.MOV" in group["members"][0]["path"]:  # Kept by hand, against the main folder.
+            duplicates.decide(db, group["content_id"], "keep", group["members"][0]["location_id"])
+        if "3.MOV" in group["members"][0]["path"]:
+            duplicates.decide(db, group["content_id"], "dismiss")
+    rows = listed(db)
+    assert {r for r in rows if "0" in r[0]} == {("a/0.MOV", "b/0.MOV"), ("c/0.MOV", "b/0.MOV")}
+    assert {r for r in rows if "1" in r[0]} == {("a/1.MOV", "b/1.MOV")}  # The kept copy has companions, so one more stays.
+    assert {r for r in rows if "2" in r[0]} == {("b/2.MOV", "a/2.MOV"), ("c/2.MOV", "a/2.MOV")}
+    assert not any("3" in r[0] for r in rows)
+    assert not {r[0] for r in rows} & {r[1] for r in rows}
+    for group in duplicates.groups(db):
+        assert len(group["extras"]) == group["excess_copies"]
+    main(["--state", str(state), "protect", str(root / "c")])
+    assert not any(r[0].startswith("c/") for r in listed(db))
+
+
+def test_folders_from_two_places_are_named_in_full(tmp_path, db):
+    one, two = tmp_path.resolve() / "one", tmp_path.resolve() / "two"
+    copies(one, "a/x.mp4")
+    copies(two, "b/x.mp4")
+    confirm(db, one, two)
+    [pair] = duplicates.summary(db)["shared_folders"]
+    assert [f["name"] for f in pair["folders"]] == [str(one), str(two)]

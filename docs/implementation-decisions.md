@@ -69,6 +69,13 @@ The page shows all identical copies next to the potential excess, and lists why 
 - **Whole sets:** RAW, JPEG and sidecars that were all copied together are named as such. They still do not count as excess, because removing one file of a set would break it.
 - **Copies out of reach:** the page tells apart copies that are gone, not reachable, changed, or only marked as changed by the drive. A button looks for them again. A failed look-up is remembered for one minute. Before, it was ten.
 
+### Main folders settle many groups at once
+The owner marks a folder as main. Iksha then suggests keeping the copy there, in every group. Several main folders have an order, and the first one wins. A table shows which folders share the most copies, and the extra copies can be saved as a list.
+- **Why:** nobody goes through thousands of groups one by one.
+- **Alternative:** guess the main folder from names or dates. A wrong guess would affect thousands of files, so the owner chooses.
+- **Limits:** a choice for a single file is stronger than a main folder. The list leaves out copies with companion files, parts of split recordings, protected folders and dismissed groups, and always leaves at least one confirmed copy.
+- **Risk:** the list shows how things were when it was saved. Files may change afterwards.
+
 ### Iksha never deletes
 It suggests a copy to keep and records your choice. Deleting stays with you and your file manager.
 

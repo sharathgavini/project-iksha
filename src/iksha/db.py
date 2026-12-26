@@ -214,6 +214,12 @@ MIGRATIONS: list[tuple[str, ...]] = [
             decision TEXT NOT NULL CHECK(decision IN ('keep','discard','unsure')),
             decided_at REAL NOT NULL)""",
     ),
+    (
+        # Where the owner wants to keep a file that has copies elsewhere. A lower position wins.
+        """CREATE TABLE main_folders(
+            path BLOB PRIMARY KEY,
+            position INTEGER NOT NULL UNIQUE)""",
+    ),
 ]
 
 

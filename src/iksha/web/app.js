@@ -303,6 +303,29 @@ function groupCard(group) {
       el("span", { class: "note" }, `${group.method}, ${group.algorithm} ${group.digest.slice(0, 12)}`)));
 }
 
+function sharedFolders(data) {
+  const folder = ({ dir_id: id, name, path, main: rank }) => el("td", { class: "path" }, name, " ",
+    rank ? el("strong", { class: "note" }, `main ${rank}`) : id && el("button", {
+      class: "small", "aria-label": `Make ${name} a main folder`, title: path,
+      onclick: () => act("/api/main", { dir_id: id }, `${name} is a main folder now. Iksha suggests to keep the copies there.`),
+    }, "Make main"));
+  const result = ([a, b]) => (a.main === b.main ? "Not decided" : `Keep ${(a.main || Infinity) < (b.main || Infinity) ? a.name : b.name}`);
+  return [
+    data.main_folders.length > 0 && table("Main folders. If a file is in several of them, the first one wins", [["Folder"], [""]],
+      data.main_folders.map((item) => el("tr", {}, el("td", { class: "path" }, item.path), el("td", {}, el("button", {
+        "aria-label": `Remove main folder ${item.path}`,
+        onclick: () => act("/api/main/remove", { id: item.id }, "Removed from the main folders."),
+      }, "Remove"))))),
+    data.shared_folders.length > 0 && el("p", {}, "The same files are in both folders of each row. Make the folder main in which you want to keep them. "
+      + "This settles all rows with that folder at once."),
+    data.shared_folders.length > 0 && table("Folders that share the most copies", [["Folder"], ["Folder"], ["Files", "number"], ["Size", "number"], ["Suggestion"]],
+      data.shared_folders.map((row) => el("tr", {}, ...row.folders.map(folder), el("td", { class: "number" }, row.files.toLocaleString()),
+        el("td", { class: "number" }, size(row.bytes)), el("td", { class: "path" }, result(row.folders))))),
+    data.decided_copies > 0 && el("p", {}, `You have decided what to keep for ${count(data.decided_copies, "extra copy", "extra copies")} (${size(data.decided_bytes)}). `,
+      el("a", { href: "/extra-copies.csv", download: "" }, "Save them as a list"), ". Iksha deletes nothing."),
+  ];
+}
+
 async function duplicates() {
   const data = await api(`/api/duplicates?view=${encodeURIComponent(view)}`);
   const picker = el("select", { id: "view", onchange: (event) => { view = event.target.value; render(); } },
@@ -327,6 +350,7 @@ async function duplicates() {
         onclick: () => act("/api/unprotect", { id: item.id }, "The folder is no longer protected."),
       }, "Stop protecting"))))),
     el("p", { class: "note" }, data.note),
+    ...sharedFolders(data),
     el("div", { class: "actions" }, el("label", { for: "view" }, "Show"), picker),
     waiting.count > 0 && el("p", {}, `${count(waiting.count, "file")} may match another file but could not be `
       + "confirmed. Press “Check duplicates” on the Overview page."),

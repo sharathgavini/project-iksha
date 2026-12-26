@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import csv
 import hashlib
 import heapq
+import io
 import os
 import sqlite3
 import time
@@ -138,7 +140,7 @@ def _exclusion(db: sqlite3.Connection, row: sqlite3.Row, protected: list[sqlite3
     return None
 
 
-def _group(db: sqlite3.Connection, content: sqlite3.Row, folders, files: LocalFiles, protected, places: dict) -> dict:
+def _group(db: sqlite3.Connection, content: sqlite3.Row, folders, files: LocalFiles, protected, places: dict, mains: list[str]) -> dict:
     rows = db.execute("SELECT * FROM locations WHERE content_id=? ORDER BY path", (content["content_id"],)).fetchall()
     linked = components(db, content["content_id"])
     decided = {r["location_id"]: r for r in db.execute(
@@ -158,7 +160,8 @@ def _group(db: sqlite3.Connection, content: sqlite3.Row, folders, files: LocalFi
         ).fetchone()[0]
         excluded = _exclusion(db, row, protected)
         members.append({
-            "_why": why, "_place": (row["dir_id"], row["group_key"]),
+            "_main": next((i for i, main in enumerate(mains) if paths.contains(main, path)), len(mains)),
+            "_text": path, "_why": why, "_place": (row["dir_id"], row["group_key"]),
             "_set": _whole_set(db, row, places) if excluded == "has companion files" else None,
             "location_id": row["location_id"], "path": paths.show(row["path"]), "kind": row["kind"],
             "availability": available, "alias_of": alias, "excluded_because": excluded,
@@ -179,11 +182,20 @@ def _group(db: sqlite3.Connection, content: sqlite3.Row, folders, files: LocalFi
     decision = decided.get(0)
     # New copies since the decision may change the owner's mind, so the group is counted again.
     outdated = decision is not None and decision["known_copies"] != len(rows)
+    keepers = [_keeper(copies) for copies in confirmed]
+    extras, shared = [], []
     removable, dismissed = 0, decision is not None and decision["decision"] == "dismiss" and not outdated
     if not dismissed:
-        for copies in confirmed:
+        for copies, (keeper, _) in zip(confirmed, keepers, strict=True):
             countable = [m for m in copies if not m["excluded_because"]]
-            removable += max(0, min(len(countable) - 1, sum(not m["kept"] for m in countable)))
+            number = max(0, min(len(countable) - 1, sum(not m["kept"] for m in countable)))
+            removable += number
+            if number:
+                shared.append([m["_text"] for m in countable])
+            # The copy to keep is never among the extra ones. Those from the least important folder come first.
+            rest = sorted((m for m in countable if not m["kept"] and m is not keeper), key=lambda m: -m["_main"])
+            extras += [{"path": m["path"], "keep": keeper["path"], "size": content["size"],
+                        "decided": keeper["kept"] or keeper["_main"] < m["_main"]} for m in rest[:number]]
 
     independent = sum(map(len, sets.values()))
     if confirmed:
@@ -196,38 +208,91 @@ def _group(db: sqlite3.Connection, content: sqlite3.Row, folders, files: LocalFi
         status = "aliases-only"
     else:
         status = "single-available-copy"
-    keeper = _keeper(max(confirmed, key=len)) if confirmed else None
+    keeper = None
+    if confirmed:
+        best, why = keepers[confirmed.index(max(confirmed, key=len))]
+        keeper = {"path": best["path"], "reason": why}
     left_out = Counter() if dismissed else _left_out(confirmed, members, removable, status, sets)
     for member in members:
         member["confirmed"] = any(member in copies for copies in confirmed)
-        for private in ("_verified", "_first_seen", "_mtime", "_set", "_place", "_why"):
+        for private in ("_verified", "_first_seen", "_mtime", "_set", "_place", "_why", "_main", "_text"):
             del member[private]
     return {
         "content_id": content["content_id"], "digest": content["digest"].hex(), "algorithm": content["algorithm"],
         "size": content["size"], "status": status, "method": "byte comparison" if confirmed else "full digest",
         "excess_copies": removable, "excess_bytes": removable * content["size"],
         "identical_copies": 0 if dismissed else sum(len(copies) - 1 for copies in confirmed),
-        "not_counted": dict(left_out), "suggested_keeper": keeper, "members": members,
+        "extras": extras, "_shared": shared, "not_counted": dict(left_out), "suggested_keeper": keeper, "members": members,
         "decision": decision and {"value": decision["decision"], "outdated": outdated,
                                   "decided_at": report.when(decision["decided_at"])},
     }
 
 
-def _keeper(copies: list[dict]) -> dict:
+def _keeper(copies: list[dict]) -> tuple[dict, str]:
+    """The copy to keep, and why. There is exactly one for each set of equal copies."""
     def rank(member: dict):
         reason = member["excluded_because"] or ""
-        return (not reason.startswith("protected"), not reason, member["_mtime"], member["_first_seen"], member["path"])
+        return (not reason.startswith("protected"), member["_main"], not reason, member["_mtime"], member["_first_seen"], member["path"])
 
     best = min(copies, key=rank)
     if kept := [m for m in copies if m["kept"]]:
-        return {"path": kept[0]["path"], "reason": "chosen by you"}
-    if best["excluded_because"]:
-        why = best["excluded_because"]
+        return kept[0], "chosen by you"
+    reason = best["excluded_because"] or ""
+    if not reason.startswith("protected") and best["_main"] < max(m["_main"] for m in copies):
+        why = "in a main folder"
+    elif reason:
+        why = reason
     elif len({m["_mtime"] for m in copies}) > 1:
         why = "oldest modification time"
     else:
         why = "seen first, then by path"
-    return {"path": best["path"], "reason": why}
+    return best, why
+
+
+def _sides(a: str, b: str, roots: list[str]) -> tuple[str, str] | None:
+    """The two folders in which the places of two copies first differ. None if they are in the same folder."""
+    root = next((r for r in roots if paths.contains(r, a) and paths.contains(r, b)), None)
+    if root is None:
+        first, second = (next((r for r in roots if paths.contains(r, p)), os.path.dirname(p)) for p in (a, b))
+        return first, second
+    one, two = (p[len(root):].strip(os.sep).split(os.sep)[:-1] for p in (a, b))
+    if one == two:
+        return None
+    same = 0
+    while same < min(len(one), len(two)) and one[same] == two[same]:
+        same += 1
+    return os.path.join(root, *one[:same + 1]), os.path.join(root, *two[:same + 1])
+
+
+class _Pairs:
+    """Which folders hold copies of the same files, so that one choice can settle many groups."""
+
+    def __init__(self, db: sqlite3.Connection, mains: list[str]):
+        self.db, self.mains = db, mains
+        self.roots = sorted((paths.text(r[0]) for r in db.execute("SELECT path FROM roots")), key=len)
+        self.files, self.bytes = Counter(), Counter()
+
+    def add(self, group: dict) -> None:
+        found = set()
+        for places in group["_shared"]:
+            for i, a in enumerate(places[:20]):  # A file with even more copies says little about folders.
+                found.update(tuple(sorted(s)) for b in places[i + 1:20] if (s := _sides(a, b, self.roots)))
+        self.files.update(found)
+        for pair in found:
+            self.bytes[pair] += group["size"]
+
+    def _folder(self, path: str) -> dict:
+        row = self.db.execute("SELECT dir_id FROM directories WHERE path=?", (paths.key(path),)).fetchone()
+        inside = [r for r in self.roots if paths.contains(r, path) and r != path]
+        name = path[len(inside[0]):].strip(os.sep) if len(self.roots) == 1 and inside else path
+        return {"dir_id": row and row[0], "path": paths.show(path), "name": paths.show(name), "main": self.rank(path)}
+
+    def rank(self, path: str) -> int | None:
+        return next((i + 1 for i, main in enumerate(self.mains) if paths.contains(main, path)), None)
+
+    def show(self, limit: int = 30) -> list[dict]:
+        top = sorted(self.files, key=lambda pair: (-self.bytes[pair], pair))[:limit]
+        return [{"folders": [self._folder(p) for p in pair], "files": self.files[pair], "bytes": self.bytes[pair]} for pair in top]
 
 
 def groups(db: sqlite3.Connection, folders: list[str] | None = None, files: LocalFiles | None = None) -> Iterator[dict]:
@@ -239,8 +304,9 @@ def groups(db: sqlite3.Connection, folders: list[str] | None = None, files: Loca
         f"SELECT * FROM contents WHERE size>0 AND content_id IN (SELECT content_id FROM locations WHERE {where}) "
         "AND (SELECT count(*) FROM locations l WHERE l.content_id=contents.content_id)>1", values).fetchall()
     places: dict = {}
+    mains = _mains(db)
     for content in wanted:
-        yield _group(db, content, folders, files, protected, places)
+        yield _group(db, content, folders, files, protected, places, mains)
 
 
 def unresolved(db: sqlite3.Connection, folders: list[str] | None = None, limit: int = 100) -> dict:
@@ -263,19 +329,54 @@ def unresolved(db: sqlite3.Connection, folders: list[str] | None = None, limit: 
     }
 
 
-def _protection_id(path: bytes) -> str:
+def _mains(db: sqlite3.Connection) -> list[str]:
+    return [paths.text(r[0]) for r in db.execute("SELECT path FROM main_folders ORDER BY position")]
+
+
+def main_folders(db: sqlite3.Connection) -> list[dict]:
+    return [{"id": _path_id(paths.key(p)), "path": paths.show(p)} for p in _mains(db)]
+
+
+def add_main(db: sqlite3.Connection, dir_id: int) -> None:
+    """Prefer copies in this folder. Folders that were added before it come first."""
+    with transaction(db):
+        row = db.execute("SELECT path FROM directories WHERE dir_id=?", (dir_id,)).fetchone()
+        if row is None:
+            raise LookupError("no such folder")
+        db.execute("INSERT OR IGNORE INTO main_folders SELECT ?, coalesce(max(position),0)+1 FROM main_folders", (row["path"],))
+
+
+def remove_main(db: sqlite3.Connection, folder: object) -> None:
+    for row in db.execute("SELECT path FROM main_folders").fetchall():
+        if _path_id(row["path"]) == folder:
+            db.execute("DELETE FROM main_folders WHERE path=?", (row["path"],))
+            return
+    raise LookupError("this folder is no longer a main folder")
+
+
+def extra_copies(db: sqlite3.Connection, files: LocalFiles | None = None) -> str:
+    """A table for a spreadsheet: extra copies for which the owner has decided what to keep."""
+    out = io.StringIO()
+    table = csv.writer(out)
+    table.writerow(["Extra copy", "Identical copy to keep", "Bytes"])
+    rows = [(e["path"], e["keep"], e["size"]) for g in groups(db, files=files) for e in g["extras"] if e["decided"]]
+    table.writerows(sorted(rows))
+    return out.getvalue()
+
+
+def _path_id(path: bytes) -> str:
     return hashlib.sha256(path).hexdigest()[:16]
 
 
 def protections(db: sqlite3.Connection) -> list[dict]:
     """Protected folders. The page names them by ID, so that no request has to contain a path."""
-    return [{"id": _protection_id(r["path"]), "path": paths.show(r["path"]), "reason": r["reason"]}
+    return [{"id": _path_id(r["path"]), "path": paths.show(r["path"]), "reason": r["reason"]}
             for r in db.execute("SELECT * FROM protections ORDER BY path")]
 
 
 def unprotect(db: sqlite3.Connection, protection: object) -> None:
     for row in db.execute("SELECT path FROM protections").fetchall():
-        if _protection_id(row["path"]) == protection:
+        if _path_id(row["path"]) == protection:
             db.execute("DELETE FROM protections WHERE path=?", (row["path"],))
             return
     raise LookupError("this folder is no longer protected")
@@ -305,7 +406,9 @@ VIEWS = {
 def summary(db: sqlite3.Connection, folders: list[str] | None = None, files: LocalFiles | None = None,
             limit: int = 100, view: str = "all") -> dict:
     """Groups ranked by excess bytes, with totals over all groups."""
-    totals, statuses = Counter(excess_bytes=0, excess_copies=0, groups_total=0, identical_copies=0, identical_bytes=0), Counter()
+    totals, statuses = Counter(excess_bytes=0, excess_copies=0, groups_total=0, identical_copies=0, identical_bytes=0,
+                               decided_copies=0, decided_bytes=0), Counter()
+    pairs = _Pairs(db, _mains(db))
     copies, size = Counter(), Counter()
 
     def counted():
@@ -315,6 +418,11 @@ def summary(db: sqlite3.Connection, folders: list[str] | None = None, files: Loc
             totals["excess_copies"] += group["excess_copies"]
             totals["identical_copies"] += group["identical_copies"]
             totals["identical_bytes"] += group["identical_copies"] * group["size"]
+            decided = sum(e["decided"] for e in group["extras"])
+            totals["decided_copies"] += decided
+            totals["decided_bytes"] += decided * group["size"]
+            pairs.add(group)
+            del group["_shared"]
             for reason, number_of in group["not_counted"].items():
                 copies[reason] += number_of
                 size[reason] += number_of * group["size"]
@@ -329,7 +437,7 @@ def summary(db: sqlite3.Connection, folders: list[str] | None = None, files: Loc
         **totals, "statuses": dict(sorted(statuses.items())),
         "not_counted": [{"reason": r, "text": text, "copies": copies[r], "bytes": size[r]}
                         for r, text in NOT_COUNTED.items() if copies[r]],
-        "protections": protections(db),
+        "protections": protections(db), "main_folders": main_folders(db), "shared_folders": pairs.show(),
         "away": sum(copies[r] for r in ("missing", "gone", "unreachable", "changed", "touched")),
         "note": "Logical estimate. Snapshots, shared blocks and compression can change what is physically recovered.",
         "groups": top[:limit], "unresolved": unresolved(db, folders),

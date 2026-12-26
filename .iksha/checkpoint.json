@@ -1,9 +1,9 @@
 {
  "schema_version": 1,
- "checkpoint": 21,
- "outcome": "The Duplicates page tells why copies are out of reach and can look for them again",
+ "checkpoint": 22,
+ "outcome": "Main folders suggest which copy to keep in many groups at once, and the extra copies can be saved as a list",
  "branch": "claude/hopeful-ramanujan-e8auqz",
- "verified_base": "8459b8f",
+ "verified_base": "8f9c381",
  "task_ids": [
   "C03",
   "C04"
@@ -13,8 +13,9 @@
   "GitHub Actions workflow: tests"
  ],
  "results": [
-  "276 passed, 8 skipped as root on Python 3.12 and 3.13; 277 passed, 7 skipped as an unprivileged user",
-  "Browser check: a disconnected folder is named as the reason, and its copies count again after it returns"
+  "281 passed, 8 skipped as root on Python 3.12 and 3.13; 282 passed, 7 skipped as an unprivileged user",
+  "4,500 generated groups among 150,000 contents: 0.9 s",
+  "Browser check with 1,500 generated groups: one main folder settles 1,000 of them and the saved list matches"
  ],
  "skipped_checks": [
   "Real footage: whether the hints are right, and speed on the NAS",
@@ -31,5 +32,5 @@
   "A different volume mounted at the same path is reconciled as if its files replaced the old ones; history is kept",
   "A bind mount of a folder nested inside a source is not recognised as overlapping the state folder"
  ],
- "next_step": "Owner chooses which folders are the main ones; then show which folders share the most copies"
+ "next_step": "Owner marks the main folder and checks a sample of the saved list by eye"
 }

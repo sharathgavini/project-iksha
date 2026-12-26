@@ -159,6 +159,16 @@ def protect(server, db, body) -> dict:
     return {}
 
 
+def add_main(server, db, body) -> dict:
+    duplicates.add_main(db, _number(body, "dir_id"))
+    return {}
+
+
+def remove_main(server, db, body) -> dict:
+    duplicates.remove_main(db, body.get("id"))
+    return {}
+
+
 def recheck(server, db, body) -> dict:
     server.files.forget()
     return {}
@@ -247,7 +257,8 @@ READ: dict[str, Callable] = {"/api/plan": plan, "/api/overview": overview, "/api
                              "/api/library": library_overview, "/api/library/event": library_event,
                              "/api/suggestions": suggestions, "/api/look/places": look_places}
 WRITE: dict[str, Callable] = {
-    "/api/judge": judge, "/api/decision": decide, "/api/protect": protect, "/api/unprotect": unprotect, "/api/recheck": recheck, "/api/scan": rescan, "/api/pause": stop_scan,
+    "/api/judge": judge, "/api/decision": decide, "/api/protect": protect, "/api/unprotect": unprotect, "/api/recheck": recheck,
+    "/api/main": add_main, "/api/main/remove": remove_main, "/api/scan": rescan, "/api/pause": stop_scan,
     "/api/folder/add": add_folder, "/api/folder/choose": choose_folder,
     "/api/job/start": start_job, "/api/job/stop": stop_job,
     "/api/library/name": name_event, "/api/clock": fix_clock,
@@ -479,6 +490,11 @@ class Handler(BaseHTTPRequestHandler):
         if url.path in ASSETS:
             name, kind = ASSETS[url.path]
             return self._reply(HTTPStatus.OK, resources.files(__package__).joinpath(name).read_bytes(), kind)
+        if url.path == "/extra-copies.csv":
+            # The mark at the start tells spreadsheet programs that names may have letters such as é.
+            return self._run(lambda db: self._reply(
+                HTTPStatus.OK, duplicates.extra_copies(db, self.server.files).encode("utf-8-sig"), "text/csv; charset=utf-8",
+                {"Content-Disposition": 'attachment; filename="iksha-extra-copies.csv"'}))
         if url.path in ("/media/preview", "/media/play"):
             send = self._preview if url.path == "/media/preview" else self._play
             return self._run(lambda db: send(db, query))
