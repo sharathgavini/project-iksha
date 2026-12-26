@@ -197,3 +197,50 @@ def test_photo_details_take_few_reads(tmp_path):
     with open(tmp_path / "a.jpg", "rb", buffering=0) as handle:
         assert read_exif(StageInput(Counting(handle), "", 0, {}, ""))["exif"]["camera_model"] == "Canon EOS R6"
     assert Counting.reads == 1
+
+
+def test_mac_helper_files_are_not_media(tmp_path, db):
+    root = tmp_path.resolve() / "r"
+    photo(root / "a.jpg")
+    for name in ("._a.jpg", "._b.mpg", "sub/._c.CR3"):
+        fixture.write(root / name, "helper", 4096)
+    before = snapshot(root)
+    scan(db, root)
+    assert reader(db).plan()["files"] == 0
+    assert reader(db).fingerprint(every_file=True)["read"] == 1
+    assert reader(db).verify()["compared"] == 0
+    assert duplicates.unresolved(db)["count"] == 0 and list(duplicates.groups(db)) == []
+    Analyzer(db, [EXIF]).run()
+    data = library.overview(db)
+    assert (sum(e["files"] for e in data["events"]), data["not_analysed"]) == (1, 0)
+    assert [t["type"] for t in library.coverage(db)["types"]] == ["jpg"]
+    assert snapshot(root) == before
+
+
+def test_rescan_puts_helper_files_right(tmp_path, db):
+    """A catalogue from an earlier version has them as photos that were already read."""
+    root = tmp_path.resolve() / "r"
+    for name in ("._a.jpg", "._b.jpg"):
+        fixture.write(root / name, "helper", 4096)
+    scan(db, root)
+    db.execute("UPDATE locations SET kind='photo'")
+    reader(db).fingerprint()
+    assert len(list(duplicates.groups(db))) == 1
+    scan(db, root)
+    assert list(duplicates.groups(db)) == [] and library.coverage(db)["types"] == []
+
+
+def test_coverage_counts_copies_under_their_own_type(tmp_path, db):
+    root = tmp_path.resolve() / "r"
+    fixture.write(root / "a.mpg", "same", 5000)
+    fixture.write(root / "b.mp4", "same", 5000)
+    fixture.write(root / "DJI_19700101000000_0001_D.mp4", "clock", 5000)
+    scan(db, root)
+    reader(db).fingerprint(every_file=True)
+    Analyzer(db, [EXIF]).run()
+    db.execute("INSERT INTO stage_results(content_id,stage,version,settings,inputs,context,state,attempts,error,finished_at) "
+               "SELECT content_id,'metadata','4','{}','[]','','failed',3,'secret name.mpg: odd',1 FROM locations WHERE ext='mpg'")
+    data = library.coverage(db)
+    assert {t["type"]: (t["files"], t["analysed"], t["date_from"]) for t in data["types"]} == {
+        "mp4": (2, 2, {"none": 1, "clock was not set": 1}), "mpg": (1, 1, {"none": 1})}
+    assert {p["reason"] for p in data["problems"]} == {"another error"} and "secret" not in str(data)

@@ -142,6 +142,10 @@ def print_coverage(data: dict) -> None:
     print("\nCameras")
     for r in data["cameras"]:
         print(f"  {r['camera']}: {r['files']} ({', '.join(f'{name} {count}' for name, count in r['types'].items())})")
+    if data["problems"]:
+        print("\nFiles that could not be read completely")
+        for r in data["problems"]:
+            print(f"  {r['files']:>7}  {r['type']}, {r['stage']}: {r['reason']}")
     for title, shapes in (("without a date", data["undated_names"]), ("without a camera", data["names_without_camera"])):
         if shapes:
             print(f"\nHow names of files {title} are built (9 is any digit, x is any other word)")

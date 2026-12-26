@@ -83,12 +83,13 @@ def _items(db: sqlite3.Connection) -> list[dict]:
             item = items[row["content_id"]] = {
                 "content_id": row["content_id"], "name": row["path"].replace(b"\\", b"/").rsplit(b"/", 1)[-1],
                 "kind": row["kind"], "ext": row["ext"], "analysed": bool(known),
-                "size": row["size"], "copies": 0, "taken": taken,
+                "size": row["size"], "copies": 0, "names": [], "taken": taken,
                 "source": source if taken else None, "zone": zone, "named": row["event_name"],
                 "camera": _camera(exif.get("camera_make") or media.get("camera_make"),
                                   exif.get("camera_model") or media.get("camera_model")),
             }
         item["copies"] += 1
+        item["names"].append((row["path"].replace(b"\\", b"/").rsplit(b"/", 1)[-1], row["ext"]))
         # Many cameras write UTC into videos without saying so, but use local time in the name.
         if item["source"] in (None, "container tag") and item["zone"] is None:
             if named := _named_time(paths.key(paths.text(row["path"])).replace(b"\\", b"/").rsplit(b"/", 1)[-1]):
@@ -203,6 +204,12 @@ _KNOWN_WORDS = {"whatsapp", "image", "video", "screenshot", "img", "vid", "dji",
                 "copy", "edited", "burst", "hdr", "portrait", "collage", "download", "original", "scan", "mp", "c", "p"}
 
 
+# Only these texts are shown, because an error from another program could contain a name.
+_REASONS = ("moov atom not found", "Invalid data found when processing input", "Permission denied", "took longer than",
+            "the picture has no size", "no picture or sound found", "unexpected data", "cannot read the file",
+            "changed", "End of file")
+
+
 def _top(shapes: Counter) -> list[dict]:
     """Common shapes only, because a rare one says little."""
     return [{"shape": shape, "files": count} for shape, count in shapes.most_common(12) if count > 1]
@@ -225,20 +232,29 @@ def coverage(db: sqlite3.Connection) -> dict:
     cameras: dict[str, Counter] = defaultdict(Counter)
     undated, nameless = Counter(), Counter()
     for item in build(db):
-        row, copies = types.get(item["ext"]), item["copies"]
-        if row is None:
-            continue
-        row["analysed"] += copies
-        row["with_date"] += copies * (item["taken"] is not None)
-        row["with_camera"] += copies * (item["camera"] != UNKNOWN_CAMERA)
-        row["with_time_zone"] += copies * (item["zone"] is not None)
-        source = item["source"] or "none"
-        row["date_from"]["companion file" if source.startswith("companion file") else source] += copies
-        cameras[item["camera"]][item["ext"]] += copies
-        shape = f"{_shape(item['name'])}.{item['ext']}"
-        undated[shape] += copies * (item["taken"] is None)
-        nameless[shape] += copies * (item["camera"] == UNKNOWN_CAMERA)
+        for name, ext in item["names"]:  # Copies can have different names and types.
+            row, source = types[ext], item["source"] or "none"
+            if source == "none" and _NAME_TIME.match(name):
+                source = "clock was not set"
+            row["analysed"] += 1
+            row["with_date"] += item["taken"] is not None
+            row["with_camera"] += item["camera"] != UNKNOWN_CAMERA
+            row["with_time_zone"] += item["zone"] is not None
+            row["date_from"]["companion file" if source.startswith("companion file") else source] += 1
+            cameras[item["camera"]][ext] += 1
+            shape = f"{_shape(name)}.{ext}"
+            undated[shape] += item["taken"] is None
+            nameless[shape] += item["camera"] == UNKNOWN_CAMERA
+    problems = Counter()
+    for row in db.execute("SELECT l.ext, r.stage, r.error FROM stage_results r JOIN locations l USING(content_id) "
+                          "WHERE r.state='failed' AND l.state='present' AND l.kind IN ('photo','raw','video','audio') "
+                          "AND NOT EXISTS(SELECT 1 FROM stage_results n WHERE n.content_id=r.content_id AND n.stage=r.stage "
+                          "AND n.result_id>r.result_id)"):
+        reason = next((r for r in _REASONS if r.casefold() in (row["error"] or "").casefold()), "another error")
+        problems[(row["ext"], row["stage"], reason)] += 1
     return {"schema": report.SCHEMA,
+            "problems": [{"type": ext, "stage": stage, "reason": reason, "files": count}
+                         for (ext, stage, reason), count in problems.most_common()],
             "types": [{**r, "date_from": dict(r["date_from"].most_common())}
                       for r in sorted(types.values(), key=lambda r: -r["files"])],
             "undated_names": _top(undated), "names_without_camera": _top(nameless),

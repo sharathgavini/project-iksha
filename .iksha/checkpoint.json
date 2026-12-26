@@ -1,9 +1,9 @@
 {
  "schema_version": 1,
- "checkpoint": 13,
- "outcome": "Camera names from DJI, Insta360 and Android videos, and private hints about undated files",
+ "checkpoint": 14,
+ "outcome": "Helper files of a Mac are no longer treated as media, and coverage counts copies under their own type",
  "branch": "claude/hopeful-ramanujan-e8auqz",
- "verified_base": "a81cbd1",
+ "verified_base": "5150ed9",
  "task_ids": [
   "H01",
   "I05"
@@ -13,11 +13,12 @@
   "GitHub Actions workflow: tests"
  ],
  "results": [
-  "215 passed, 6 skipped as root on Python 3.12 and 3.13; 216 passed, 5 skipped as an unprivileged user",
-  "Third owner run at a81cbd1 over about 1,400 media files: dates for nearly all videos, no camera name for any, one file failed, sources unchanged"
+  "Fourth owner run at 5150ed9: dates and camera names on real JPEG, CR3, ARW, HEIC, MOV, MP4 and INSV files, sources unchanged, dates not yet checked by eye",
+  "It also showed thousands of helper files counted as videos, which led to this checkpoint"
  ],
  "skipped_checks": [
-  "Real camera files: dates, cameras and previews",
+  "Dates and previews of real files checked by eye",
+  "DNG, CR2, NEF and MTS on real files",
   "Reading speed on a real share",
   "Real models, weights, GPU and accuracy",
   "HDR and 360 video"
@@ -30,5 +31,5 @@
   "A different volume mounted at the same path is reconciled as if its files replaced the old ones; history is kept",
   "A bind mount of a folder nested inside a source is not recognised as overlapping the state folder"
  ],
- "next_step": "Owner repeats analyze --dates and shares iksha coverage, to check the names on real DJI and Insta360 files"
+ "next_step": "Owner rescans, runs analyze --dates on the whole library and shares iksha coverage"
 }

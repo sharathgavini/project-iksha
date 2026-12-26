@@ -119,11 +119,16 @@ The library leaves them out and says how many are waiting. Otherwise they look l
 Their MP4 files have no ordinary camera tag. DJI writes the name into a data track, and Insta360 adds it after the end of the video. Iksha reads only that part. The places are known from the ExifTool documentation. No code was copied.
 - **Alternative:** guess the camera from file names. A DJI name does not say which DJI camera it was, so two cameras would be mixed.
 - **Product names:** DJI writes codes such as OW001 for some models. A short list turns known codes into names. An unknown code is shown as it is.
-- **Limit:** tested with generated files only.
+- **Checked:** in an owner test, about 600 DJI and 12 Insta360 videos showed a camera name. Other models are tested with generated files only.
 
 ### Hints about names contain no words
 `iksha coverage` also shows how names of undated files are built, such as `x WhatsApp Image 9999-99-99`. Every digit becomes 9 and every word outside a short fixed list becomes x.
 - **Not used as dates yet:** the time in a chat image name is when it was sent, not when it was taken. Whether to use it is an owner decision.
+
+### Files that a Mac leaves behind are not media
+A Mac writes `._IMG_1.JPG` next to `IMG_1.JPG` on network shares. Such files stay in the catalogue as "helper", but they are not read, analysed or reported as duplicates.
+- **Alternative:** treat them by their extension, which was the first version. An owner test then showed thousands of them as videos without a date.
+- **Limit:** only the name is checked, so a real photo whose name starts with `._` is also left out. `iksha summary` shows how many there are.
 
 ### Long work shows progress and can stop
 `verify`, `fingerprint` and `analyze` print an estimate every ten seconds. `--minutes` stops them between files, and `verify --plan` shows the amount beforehand. Progress lines contain no file names.
@@ -162,6 +167,6 @@ Iksha itself opens no outside connection in local mode. This was tested with the
 ## Not proven yet
 
 - Reading speed on a real NAS, and mapped drives. The first owner test scanned a share over SMB from Windows at about 900 files per second without errors. Sizes, dates and paths of the source files were unchanged afterwards. Reading contents was stopped early and has not been measured.
-- Files from most real cameras, including HEVC, HDR and 360 video. In an owner test, about 700 photos from one Canon camera gave dates and a camera name without errors, at about 28 files per second over the network. Whether the dates are right has not been checked by eye.
+- Whether dates are right on real files, which nobody has checked by eye. In owner tests, JPEG, CR3, ARW, HEIC, MOV, MP4 and INSV files from Canon, Sony, Apple, DJI, Insta360 and Google cameras gave dates and camera names. HDR and 360 previews were not checked.
 - Any real model, its accuracy or GPU use.
 - Libraries beyond 60,000 files. The library view took 1.4 seconds with 60,000 generated catalogue entries. It recalculates each time it opens, so a much larger library will need saved events.

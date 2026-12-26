@@ -11,10 +11,13 @@ _KINDS = {
     "audio": "wav mp3 aac m4a flac ogg opus aif aiff wma",
     "sidecar": "xmp xml thm lrv lrf srt vtt aae gpx fit cube json pp3 dop",
 }
+HELPER = "helper"
 KIND_BY_EXTENSION = {ext: kind for kind, exts in _KINDS.items() for ext in exts.split()}
 
 
 def classify(name: str) -> tuple[str, str]:
     """Return (kind, lower-case extension without the dot)."""
     ext = os.path.splitext(name)[1][1:].lower()
+    if name.startswith("._"):  # A Mac keeps extra details of IMG_1.JPG in ._IMG_1.JPG. It is not a photo.
+        return HELPER, ext
     return KIND_BY_EXTENSION.get(ext, "unknown"), ext

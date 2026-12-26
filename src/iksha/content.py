@@ -14,6 +14,7 @@ from typing import BinaryIO
 
 from . import paths
 from .db import transaction
+from .classify import HELPER
 from .enumerate import LocalFiles, error_code, signature
 from .progress import Progress
 
@@ -46,14 +47,15 @@ def chunks(handle: BinaryIO) -> Iterator[bytes]:
 
 
 def scope_filter(folders: list[str] | None, column: str = "path") -> tuple[str, list[bytes]]:
-    """SQL condition limiting rows to the given files or folders."""
+    """SQL condition limiting rows to the given files or folders, without the helper files that a Mac leaves."""
+    useful = f"{column.removesuffix('path')}kind<>'{HELPER}'"
     if not folders:
-        return "1", []
+        return useful, []
     parts, values = [], []
     for folder in folders:
         parts.append(f"({column}=? OR ({column}>=? AND {column}<?))")
         values += [paths.key(folder), *paths.prefix_range(folder)]
-    return "(" + " OR ".join(parts) + ")", values
+    return f"({useful} AND (" + " OR ".join(parts) + "))", values
 
 
 def unread(table: str) -> str:

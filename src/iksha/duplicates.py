@@ -170,7 +170,7 @@ def unresolved(db: sqlite3.Connection, folders: list[str] | None = None, limit: 
     # A file here may match one elsewhere that was never read.
     other = db.execute(
         "SELECT count(*) FROM locations b WHERE b.state='present' AND b.size>0 "
-        f"AND {unread('b')} AND {may_match('b')} AND NOT {scope_filter(folders, 'b.path')[0]} "
+        f"AND {scope_filter(None, 'b.path')[0]} AND {unread('b')} AND {may_match('b')} AND NOT {scope_filter(folders, 'b.path')[0]} "
         f"AND EXISTS(SELECT 1 FROM locations a WHERE a.size=b.size AND {where})", (*values, *values),
     ).fetchone()[0] if folders else 0
     return {
