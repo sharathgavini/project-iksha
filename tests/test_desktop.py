@@ -124,7 +124,8 @@ def test_icon_starts_iksha_on_windows(tmp_path):
     icon = desktop.make_icon(str(state), folder)
     assert desktop.desktop_folder().name
     icon.write_bytes(icon.read_bytes().replace(b" start\r\n", b" summary\r\n"))
-    done = subprocess.run(["cmd", "/c", str(icon)], cwd=folder, capture_output=True, timeout=60, stdin=subprocess.DEVNULL)
+    # Explorer also adds a second pair of quotes, because cmd removes the first one.
+    done = subprocess.run(f'cmd /s /c ""{icon}""', cwd=folder, capture_output=True, timeout=60, stdin=subprocess.DEVNULL)
     assert done.returncode == 0 and b"Catalogue: 1 files" in done.stdout, done
 
 
