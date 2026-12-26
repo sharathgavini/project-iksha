@@ -165,3 +165,16 @@ def test_protected_folders_are_listed_and_can_be_released(client):
     assert (after["protections"], after["excess_bytes"]) == ([], group["excess_bytes"])
     for wrong in (item["id"], None, 5, item["path"]):
         client.post("/api/unprotect", {"id": wrong}, expect=404)
+
+
+def test_copies_can_be_looked_up_again(client, media):
+    root, _ = media
+    before = client.get("/api/duplicates")
+    path = before["groups"][0]["members"][0]["path"]
+    os.rename(path, f"{path}.away")
+    client.post("/api/recheck", {})
+    data = client.get("/api/duplicates")
+    assert data["away"] == 1 and data["excess_bytes"] < before["excess_bytes"]
+    os.rename(f"{path}.away", path)
+    client.post("/api/recheck", {})
+    assert "gone" not in [r["reason"] for r in client.get("/api/duplicates")["not_counted"]]

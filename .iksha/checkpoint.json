@@ -1,11 +1,10 @@
 {
  "schema_version": 1,
- "checkpoint": 20,
- "outcome": "The Duplicates page explains every identical copy that is not counted, and lists protected folders",
+ "checkpoint": 21,
+ "outcome": "The Duplicates page tells why copies are out of reach and can look for them again",
  "branch": "claude/hopeful-ramanujan-e8auqz",
- "verified_base": "de1820d",
+ "verified_base": "8459b8f",
  "task_ids": [
-  "C02",
   "C03",
   "C04"
  ],
@@ -14,9 +13,8 @@
   "GitHub Actions workflow: tests"
  ],
  "results": [
-  "274 passed, 8 skipped as root on Python 3.12 and 3.13; 275 passed, 7 skipped as an unprivileged user",
-  "4,500 generated groups among 150,000 contents: 1.1 s",
-  "Browser check: protecting one folder takes its copies out of the excess, and releasing it brings them back"
+  "276 passed, 8 skipped as root on Python 3.12 and 3.13; 277 passed, 7 skipped as an unprivileged user",
+  "Browser check: a disconnected folder is named as the reason, and its copies count again after it returns"
  ],
  "skipped_checks": [
   "Real footage: whether the hints are right, and speed on the NAS",
@@ -33,5 +31,5 @@
   "A different volume mounted at the same path is reconciled as if its files replaced the old ones; history is kept",
   "A bind mount of a folder nested inside a source is not recognised as overlapping the state folder"
  ],
- "next_step": "Owner opens Duplicates and reports the table of copies that are not counted"
+ "next_step": "Find out why the owner's potential excess fell from 138 GB to 86 MB, using the table on the Duplicates page"
 }

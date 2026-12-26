@@ -315,9 +315,12 @@ async function duplicates() {
       ["Potential excess", size(data.excess_bytes)], ["Groups", data.groups_total.toLocaleString()]]),
     el("p", {}, "Potential excess counts only copies that stand on their own. "
       + (data.not_counted.length ? "The table shows why the others are left out. Being left out does not mean that a copy is needed." : "")),
-    data.not_counted.length > 0 && table("Identical copies that are not counted", [["Reason"], ["Copies", "number"], ["Size", "number"]],
+    data.not_counted.length > 0 && table("Copies that are not counted", [["Reason"], ["Copies", "number"], ["Size", "number"]],
       data.not_counted.map((row) => el("tr", {}, el("td", {}, `${row.text[0].toUpperCase()}${row.text.slice(1)}`),
         el("td", { class: "number" }, row.copies.toLocaleString()), el("td", { class: "number" }, size(row.bytes))))),
+    data.away > 0 && el("p", { class: "actions" }, el("button", {
+      onclick: () => act("/api/recheck", {}, "All copies were looked up again."),
+    }, "Look for these copies again"), "Do this first if the drive was disconnected or asleep."),
     data.protections.length > 0 && table("Protected folders, including everything inside them", [["Folder"], [""]],
       data.protections.map((item) => el("tr", {}, el("td", { class: "path" }, item.path), el("td", {}, el("button", {
         "aria-label": `Stop protecting ${item.path}`,

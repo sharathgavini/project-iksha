@@ -159,6 +159,11 @@ def protect(server, db, body) -> dict:
     return {}
 
 
+def recheck(server, db, body) -> dict:
+    server.files.forget()
+    return {}
+
+
 def unprotect(server, db, body) -> dict:
     duplicates.unprotect(db, body.get("id"))
     return {}
@@ -242,7 +247,7 @@ READ: dict[str, Callable] = {"/api/plan": plan, "/api/overview": overview, "/api
                              "/api/library": library_overview, "/api/library/event": library_event,
                              "/api/suggestions": suggestions, "/api/look/places": look_places}
 WRITE: dict[str, Callable] = {
-    "/api/judge": judge, "/api/decision": decide, "/api/protect": protect, "/api/unprotect": unprotect, "/api/scan": rescan, "/api/pause": stop_scan,
+    "/api/judge": judge, "/api/decision": decide, "/api/protect": protect, "/api/unprotect": unprotect, "/api/recheck": recheck, "/api/scan": rescan, "/api/pause": stop_scan,
     "/api/folder/add": add_folder, "/api/folder/choose": choose_folder,
     "/api/job/start": start_job, "/api/job/stop": stop_job,
     "/api/library/name": name_event, "/api/clock": fix_clock,

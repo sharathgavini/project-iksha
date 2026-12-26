@@ -4,6 +4,7 @@ import shutil
 import sqlite3
 import threading
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -217,7 +218,7 @@ def left_out(db):
     data = duplicates.summary(db)
     reasons = {r["reason"]: r["copies"] for r in data["not_counted"]}
     assert data["identical_copies"] == data["excess_copies"] + sum(
-        n for r, n in reasons.items() if r not in ("unreachable", "not compared"))
+        n for r, n in reasons.items() if r not in ("missing", "gone", "unreachable", "changed", "touched", "not compared"))
     return data["identical_copies"], data["excess_copies"], reasons
 
 
@@ -240,7 +241,42 @@ def test_every_copy_that_is_not_counted_has_a_reason(tmp_path, db, state):
     assert left_out(db) == (5, 0, {"protected": 5})
     main(["--state", str(state), "protect", str(root), "--remove"])
     os.rename(root / "b", tmp_path / "gone")
-    assert left_out(db)[2]["unreachable"] == 2
+    assert left_out(db)[2]["gone"] == 2
+    scan(db, root)
+    assert left_out(db)[2]["missing"] == 2
+
+
+def test_reasons_tell_a_change_from_a_drive_that_does_not_answer(tmp_path, db):
+    root = tmp_path.resolve() / "r"
+    copies(root, "a/x.mp4", "b/y.mp4")
+    confirm(db, root)
+    y = root / "b/y.mp4"
+    info = y.stat()
+
+    class Away(LocalFiles):
+        answer = OSError("the network name is no longer available")
+
+        def lstat(self, path):
+            if path.endswith("y.mp4"):
+                if isinstance(self.answer, Exception):
+                    raise self.answer
+                return self.answer
+            return super().lstat(path)
+
+    def seen(answer):
+        files = Away()
+        files.answer = answer
+        data = duplicates.summary(db, files=files)
+        assert (data["excess_bytes"], data["groups_total"], data["away"]) == (0, 1, 1)
+        return [r["reason"] for r in data["not_counted"]]
+    known = LocalFiles().lstat(str(y))
+
+    def like(**other):
+        return SimpleNamespace(**{n: getattr(known, n) for n in ("st_size", "st_mtime_ns", "st_ctime_ns", "st_mode")} | other)
+    assert seen(OSError("x")) == ["unreachable"]
+    assert seen(like(st_ctime_ns=0)) == ["unreachable"]
+    assert seen(like(st_ctime_ns=known.st_ctime_ns + 1)) == ["touched"]
+    assert seen(like(st_mtime_ns=info.st_mtime_ns + 10**9)) == ["changed"]
 
 
 def test_two_copies_beside_each_other_are_not_a_set_of_their_own(tmp_path, db):

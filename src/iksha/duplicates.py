@@ -17,19 +17,24 @@ from .db import transaction
 from .enumerate import LocalFiles, signature
 
 
-def _availability(files: LocalFiles, row: sqlite3.Row, allowed: bool) -> str:
-    """Check whether a copy is reachable now, without reading its content."""
+def _availability(files: LocalFiles, row: sqlite3.Row, allowed: bool) -> tuple[str, str]:
+    """Whether a copy is reachable now, without reading its content, and otherwise the reason."""
     if not allowed:
-        return "not-checked"
+        return "not-checked", ""
     if row["state"] == "missing":
-        return "missing"
+        return "missing", "missing"
     try:
         info = files.lstat(paths.text(row["path"]))
-    except FileNotFoundError:
-        return "unavailable"
-    except OSError:
-        return "unavailable"
-    return "available" if signature(info) == (row["size"], row["mtime_ns"], row["ctime_ns"]) else "changed"
+    except OSError as error:
+        # Windows also reports an unknown server as a file that was not found.
+        gone = isinstance(error, FileNotFoundError) and getattr(error, "winerror", None) in (None, 2, 3)
+        return "unavailable", "gone" if gone else "unreachable"
+    if signature(info) == (row["size"], row["mtime_ns"], row["ctime_ns"]):
+        return "available", ""
+    if (info.st_size, info.st_mtime_ns) != (row["size"], row["mtime_ns"]):
+        return "changed", "changed"
+    # Windows gives no change time if the file could not be opened for a moment.
+    return ("changed", "touched") if info.st_ctime_ns else ("unavailable", "unreachable")
 
 
 # Why an identical copy is not part of the potential excess. The order is the order of the list.
@@ -43,7 +48,11 @@ NOT_COUNTED = {
     "linked": "the same file under several names",
     "kept": "chosen by you to keep",
     "unknown": "its folder was not listed completely",
-    "unreachable": "cannot be reached now, or changed since the check",
+    "missing": "a copy was no longer there at the last scan",
+    "gone": "a copy is not at its place now: moved, deleted, or the drive is disconnected",
+    "unreachable": "a copy cannot be reached now",
+    "changed": "a copy has a new size or date since the last scan",
+    "touched": "a copy has the same size and date, but the drive reports a change, such as new permissions",
     "not compared": "same fingerprint, but not compared yet",
 }
 _REASON = {"has companion files": "companions", "multipart recording: completeness unknown": "multipart",
@@ -74,7 +83,10 @@ def _whole_set(db: sqlite3.Connection, row: sqlite3.Row, known: dict) -> frozens
 
 
 def _left_out(confirmed: list[list[dict]], members: list[dict], removable: int, status: str, sets: dict) -> Counter:
-    """How many identical copies are not part of the excess, by the first reason that applies."""
+    """How many copies are not part of the excess, by the first reason that applies.
+
+    Copies that are not reachable as they were are listed as well, although they do not count as identical now.
+    """
     out = Counter()
     rest = sum(len(copies) - 1 for copies in confirmed) - removable
     for copies in confirmed:
@@ -89,8 +101,7 @@ def _left_out(confirmed: list[list[dict]], members: list[dict], removable: int, 
             out[category] += 1
             rest -= 1
     out["kept"] += rest
-    known = Counter(m["_verified"] for m in members)
-    out["unreachable"] += sum(known[m["_verified"]] > 1 and m["availability"] in ("unavailable", "changed") for m in members)
+    out.update(m["_why"] for m in members if m["_why"])
     if status == "same-digest":
         out["not compared"] += len(sets) - 1
     return +out
@@ -136,7 +147,7 @@ def _group(db: sqlite3.Connection, content: sqlite3.Row, folders, files: LocalFi
     for row in rows:
         path = paths.text(row["path"])
         allowed = not folders or any(paths.contains(folder, path) for folder in folders)
-        available = _availability(files, row, allowed)
+        available, why = _availability(files, row, allowed)
         identity = (row["dev"], row["ino"])
         alias = None
         if available == "available" and row["ino"] != "0":
@@ -147,7 +158,7 @@ def _group(db: sqlite3.Connection, content: sqlite3.Row, folders, files: LocalFi
         ).fetchone()[0]
         excluded = _exclusion(db, row, protected)
         members.append({
-            "_place": (row["dir_id"], row["group_key"]),
+            "_why": why, "_place": (row["dir_id"], row["group_key"]),
             "_set": _whole_set(db, row, places) if excluded == "has companion files" else None,
             "location_id": row["location_id"], "path": paths.show(row["path"]), "kind": row["kind"],
             "availability": available, "alias_of": alias, "excluded_because": excluded,
@@ -189,7 +200,7 @@ def _group(db: sqlite3.Connection, content: sqlite3.Row, folders, files: LocalFi
     left_out = Counter() if dismissed else _left_out(confirmed, members, removable, status, sets)
     for member in members:
         member["confirmed"] = any(member in copies for copies in confirmed)
-        for private in ("_verified", "_first_seen", "_mtime", "_set", "_place"):
+        for private in ("_verified", "_first_seen", "_mtime", "_set", "_place", "_why"):
             del member[private]
     return {
         "content_id": content["content_id"], "digest": content["digest"].hex(), "algorithm": content["algorithm"],
@@ -319,6 +330,7 @@ def summary(db: sqlite3.Connection, folders: list[str] | None = None, files: Loc
         "not_counted": [{"reason": r, "text": text, "copies": copies[r], "bytes": size[r]}
                         for r, text in NOT_COUNTED.items() if copies[r]],
         "protections": protections(db),
+        "away": sum(copies[r] for r in ("missing", "gone", "unreachable", "changed", "touched")),
         "note": "Logical estimate. Snapshots, shared blocks and compression can change what is physically recovered.",
         "groups": top, "unresolved": unresolved(db, folders),
     }
