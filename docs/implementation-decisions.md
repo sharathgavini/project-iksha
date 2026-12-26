@@ -145,6 +145,17 @@ The review page has buttons for reading dates and checking duplicates, with prog
 - **One at a time:** a lock file next to the catalogue stops two windows from reading the same files twice. The system frees it if a program is killed.
 - **Stopping:** Stop also works in the middle of a large file, which is then read again from its start.
 
+### Folders can be added on the page
+The page has an "Add folder" button with a path field and a window of the system to choose a folder.
+- **What changed:** until now no request could name a path. This one route can, because the user has to say where the photos are. It needs the session and the page's own address like every other write.
+- **Checks:** the folder must exist, must not overlap the state folder and must not already be part of a selected folder.
+
+### A small file starts Iksha with a double-click
+`iksha shortcut` puts `Iksha.cmd` on the Windows desktop. It opens a small window and the browser. Closing the window stops Iksha.
+- **Alternative:** an installer or a packaged program. That is ticket O03, and needs signing and a clean Windows test.
+- **Limit:** the icon points at the folder where Iksha is now. After moving that folder, run `iksha shortcut` again.
+- **Browser:** it opens on its own only on Windows. On shared Linux computers other users could read the private address in the process list.
+
 ### Long work shows progress and can stop
 `verify`, `fingerprint` and `analyze` print an estimate every ten seconds. `--minutes` stops them between files, and `verify --plan` shows the amount beforehand. Progress lines contain no file names.
 - **Cost:** a very large file is finished before the time limit applies.

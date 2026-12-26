@@ -72,3 +72,4 @@ input[type=radio] { min-height: 0; accent-color: var(--accent); }
 #job span { flex: 1 1 16rem; font-variant-numeric: tabular-nums; }
 progress { accent-color: var(--accent); width: 12rem; }
 @media (max-width: 68rem) { #job { margin-inline: 1rem; } }
+#folder-path { flex: 1 1 20rem; min-width: 0; }

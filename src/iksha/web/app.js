@@ -8,6 +8,7 @@ let request = 0;
 let jobTimer = 0;
 let jobRunning = false;
 let plan = null;
+let adding = false;
 
 /* Text from the catalogue is only ever added as text, never as markup. */
 function el(tag, props = {}, ...children) {
@@ -161,6 +162,36 @@ function planCard() {
       el("button", { onclick: () => { plan = null; render(); } }, "Cancel")));
 }
 
+function addCard() {
+  const input = el("input", { id: "folder-path", autocomplete: "off", spellcheck: "false", required: true });
+  const say = (text) => { status.textContent = text; };
+  const browse = el("button", { type: "button", onclick: async () => {
+    browse.disabled = true;
+    say("Choose a folder in the window that opens. It may appear behind the browser.");
+    try {
+      const { path } = await api("/api/folder/choose", {});
+      if (path) input.value = path;
+      say("");
+    } catch (error) { say(error.message); }
+    browse.disabled = false;
+    input.focus();
+  } }, "Browse…");
+  return el("article", { "aria-label": "Add a folder" }, el("h3", {}, "Add a folder"),
+    el("p", {}, "Iksha lists its photos and videos. They are only read, and stay where they are."),
+    el("form", { class: "actions", onsubmit: async (event) => {
+      event.preventDefault();
+      say("Opening the folder…");
+      try {
+        await api("/api/folder/add", { path: input.value });
+        adding = false;
+        await render();
+        say("The folder is being scanned. After that, press “Read dates”.");
+      } catch (error) { say(error.message); }
+    } },
+    el("label", { for: input.id }, "Folder"), input, browse, el("button", { type: "submit" }, "Add and scan"),
+    el("button", { type: "button", onclick: () => { adding = false; render(); } }, "Cancel")));
+}
+
 async function overview() {
   const data = await api("/api/overview");
   const running = data.scans.find((scan) => scan.status === "running" || scan.status === "pending");
@@ -178,13 +209,19 @@ async function overview() {
           disabled: !data.roots.length || jobRunning,
           onclick: () => act("/api/scan", { dir_ids: data.roots.map((root) => root.dir_id) }, "Scan started"),
         }, "Scan all folders again"),
+      el("button", { disabled: Boolean(running) || jobRunning, onclick: async () => {
+        adding = true;
+        await render();
+        document.getElementById("folder-path").focus();
+      } }, "Add folder"),
       el("button", { disabled: !data.roots.length || Boolean(running) || jobRunning, onclick: () => startJob("dates") }, "Read dates"),
       el("button", { disabled: !data.roots.length || Boolean(running) || jobRunning, onclick: askDuplicates }, "Check duplicates"),
       running && el("span", {}, `${count(running.folders_done, "folder")} done, ${running.folders_waiting} waiting`)),
+    adding && !running && !jobRunning && addCard(),
     plan && !jobRunning && planCard(),
     data.roots.length
       ? table("Selected folders", FOLDER_HEADS, folderRows(data.roots))
-      : el("p", {}, "No folders yet. Add one with: iksha scan FOLDER"),
+      : el("p", {}, "No folders yet. Press “Add folder” to choose where your photos and videos are."),
     scan && el("h3", {}, `Last scan: ${scan.status}`),
     scan && el("p", {}, `${count(scan.errors, "error")}, ${count(scan.skipped, "item")} skipped.`),
     issues.length > 0 && table("Problems", [["Path"], ["Reason"]], issues.map((issue) => el("tr", {},

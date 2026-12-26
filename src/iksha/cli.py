@@ -8,9 +8,10 @@ import os
 import sys
 import tempfile
 import time
+import webbrowser
 from pathlib import Path
 
-from . import duplicates, fixture, library, paths, providers, report, web
+from . import desktop, duplicates, fixture, library, paths, providers, report, web
 from .backup import backup
 from .content import ContentReader
 from .progress import amount, console
@@ -269,11 +270,31 @@ def do_protect(args) -> int:
     return 0
 
 
+def do_shortcut(args) -> int:
+    open_catalogue(args.state).close()  # A typing mistake must not lead to an icon with an empty library.
+    print(f"Made {desktop.make_icon(args.state, Path(args.folder) if args.folder else desktop.desktop_folder())}")
+    print("Double-click it to start Iksha.")
+    return 0
+
+
+def do_start(args) -> int:
+    """Like review, but it also works before the first scan and opens the browser."""
+    open_catalogue(args.state, create=True).close()
+    return serve(args.state, 0, browser=os.name == "nt")  # Elsewhere other users could see the address in the process list.
+
+
 def do_review(args) -> int:
     open_catalogue(args.state).close()
-    server = web.serve(args.state, args.port)
+    return serve(args.state, args.port)
+
+
+def serve(state: str, port: int, browser: bool = False) -> int:
+    server = web.serve(state, port)
     print(f"Review interface, reachable from this computer only: {server.address}")
-    print("Press Ctrl-C to stop.")
+    if browser and webbrowser.open(server.address):
+        print("Iksha is open in your browser. Keep this window open. Close it to stop Iksha.")
+    else:
+        print("Open this address in your browser. Press Ctrl-C to stop.")
     try:
         server.serve_forever()
     except KeyboardInterrupt:
@@ -473,6 +494,9 @@ def parser() -> argparse.ArgumentParser:
     protect.add_argument("--remove", action="store_true")
     command("review", do_review, "open the local review interface", as_json=False).add_argument(
         "--port", type=int, default=0, help="default: any free port")
+    command("start", do_start, "open Iksha in the browser, also before the first scan", as_json=False)
+    command("shortcut", do_shortcut, "make a desktop icon that starts Iksha (Windows)", as_json=False).add_argument(
+        "--folder", help="where to put it (default: the desktop)")
     made = command("fixture", do_fixture, "generate a synthetic media tree", as_json=False)
     made.add_argument("folder")
     made.add_argument("--video", action="store_true", help="add playable test clips, using ffmpeg")
@@ -491,7 +515,7 @@ def main(argv: list[str] | None = None) -> int:
             with exclusive(args.state):
                 return args.run(args)
         return args.run(args)
-    except (paths.PathError, CatalogueError, ScanBusy, JobBusy, StageError, ToolMissing, providers.Unavailable,
+    except (paths.PathError, CatalogueError, ScanBusy, JobBusy, desktop.DesktopError, StageError, ToolMissing, providers.Unavailable,
             providers.ConfigError, LookupError, FileExistsError) as error:
         print(f"iksha: {error}", file=sys.stderr)
         return 1

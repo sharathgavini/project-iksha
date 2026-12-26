@@ -1,24 +1,24 @@
 {
  "schema_version": 1,
- "checkpoint": 16,
- "outcome": "Read dates and Check duplicates can be started, watched and stopped on the review page",
+ "checkpoint": 17,
+ "outcome": "Folders can be added on the page, and a desktop icon starts Iksha on Windows",
  "branch": "claude/hopeful-ramanujan-e8auqz",
- "verified_base": "7750953",
+ "verified_base": "00796f6",
  "task_ids": [
   "C04",
-  "I05"
+  "O03"
  ],
  "commands": [
   "uv run pytest",
   "GitHub Actions workflow: tests"
  ],
  "results": [
-  "237 passed, 6 skipped as root on Python 3.12 and 3.13; 238 passed, 5 skipped as an unprivileged user",
-  "Browser check with 4.8 GB of generated files: start, progress, stop, continue, photo preview, no errors or outside requests"
+  "251 passed, 8 skipped as root on Python 3.12 and 3.13; 252 passed, 7 skipped as an unprivileged user",
+  "Browser check from an empty catalogue: add a folder, scan, read dates, no errors or outside requests"
  ],
  "skipped_checks": [
+  "The folder window and the icon on a real desktop with a person clicking",
   "Dates and previews of real files checked by eye",
-  "Inventory comparison after the full run",
   "Reading speed on a real share",
   "Real models, weights, GPU and accuracy",
   "HDR and 360 video"
@@ -31,5 +31,5 @@
   "A different volume mounted at the same path is reconciled as if its files replaced the old ones; history is kept",
   "A bind mount of a folder nested inside a source is not recognised as overlapping the state folder"
  ],
- "next_step": "Owner updates, opens the review page and runs Check duplicates on the whole library"
+ "next_step": "Owner makes the icon, starts Iksha with it and runs Check duplicates on the whole library"
 }

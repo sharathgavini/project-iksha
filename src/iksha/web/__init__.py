@@ -1,7 +1,8 @@
 """Review interface on the loopback address.
 
 Requests name catalogue rows by number and never by path, so no request can point Iksha at
-another file. Every request needs the session cookie that the printed address sets.
+another file. The one exception adds a folder, which the user typed or chose. Every request
+needs the session cookie that the printed address sets.
 """
 
 from __future__ import annotations
@@ -23,6 +24,7 @@ from urllib.parse import parse_qs, urlsplit
 from .. import clips, duplicates, library, paths, report
 from ..db import CatalogueError, open_catalogue
 from ..content import ContentReader
+from ..desktop import DesktopError, FolderDialog
 from ..enumerate import LocalFiles, signature
 from ..jobs import KINDS, Job, JobBusy
 from ..media import Previews, StageError, ToolMissing
@@ -178,6 +180,15 @@ def remove_clock(server, db, body) -> dict:
     return {}
 
 
+def add_folder(server, db, body) -> dict:
+    return {"path": paths.show(server.add_folder(body.get("path")))}
+
+
+def choose_folder(server, db, body) -> dict:
+    chosen = server.dialog.ask()
+    return {"path": chosen and paths.show(chosen)}
+
+
 def start_job(server, db, body) -> dict:
     server.start_job(body.get("kind"))
     return {}
@@ -194,6 +205,7 @@ READ: dict[str, Callable] = {"/api/plan": plan, "/api/overview": overview, "/api
                              "/api/library": library_overview, "/api/library/event": library_event}
 WRITE: dict[str, Callable] = {
     "/api/decision": decide, "/api/protect": protect, "/api/scan": rescan, "/api/pause": stop_scan,
+    "/api/folder/add": add_folder, "/api/folder/choose": choose_folder,
     "/api/job/start": start_job, "/api/job/stop": stop_job,
     "/api/library/name": name_event, "/api/clock": fix_clock,
     "/api/clock/remove": remove_clock, "/api/clip": save_clip, "/api/clip/remove": remove_clip, "/api/clip/relink": relink_clip,
@@ -207,6 +219,7 @@ class ReviewServer(ThreadingHTTPServer):
         self.state, self.token = state, secrets.token_urlsafe(32)
         self._scan: threading.Thread | None = None
         self.job: Job | None = None
+        self.dialog = FolderDialog()
         self._lock = threading.Lock()
         self.previews = Previews(state)
         super().__init__((HOST, port), Handler)
@@ -224,15 +237,44 @@ class ReviewServer(ThreadingHTTPServer):
                 raise JobBusy("a scan is running; wait until it ends or pause it")
             self.job = Job(self.state, kind)
 
+    def add_folder(self, raw: object) -> str:
+        """Add one folder and scan it. This is the only route that takes a path, and it needs the session like all others."""
+        if not isinstance(raw, str) or not raw.strip() or len(raw) > 4000 or "\0" in raw:
+            raise BadRequest("enter a folder")
+        raw = raw.strip().removeprefix('"').removesuffix('"')  # Windows adds quotes with "Copy as path".
+        if not os.path.isabs(raw):
+            raise BadRequest("enter the full path of the folder, such as D:\\Photos or \\\\NAS\\Photos")
+        path = paths.resolve_root(raw)  # A drive that is switched off can take a while, so nothing is locked yet.
+        paths.check_state_outside(self.state, [path])
+        with self._lock:
+            self._check_idle()
+            db = open_catalogue(self.state)
+            try:
+                for row in db.execute("SELECT path FROM roots").fetchall():
+                    if paths.contains(paths.text(row[0]), path):
+                        raise paths.PathError(f"this folder is already part of {paths.show(row[0])}")
+                scan_id = Scanner(db).start([Scope(path)])
+            finally:
+                db.close()
+            self._launch([scan_id])
+        return path
+
+    def _check_idle(self) -> None:
+        if self._scan and self._scan.is_alive():
+            raise ScanBusy("a scan is already running")
+        if self.job and self.job.running:
+            raise JobBusy("Iksha is reading files; stop that first or wait until it ends")
+
+    def _launch(self, scan_ids: list[int]) -> None:
+        self._scan = threading.Thread(target=self._run_scans, args=(scan_ids,), daemon=True)
+        self._scan.start()
+
     def start_scan(self, dir_ids: object) -> None:
         """Scan folders again that were selected before. New folders are added on the command line."""
         if not isinstance(dir_ids, list) or not dir_ids or not all(type(i) is int for i in dir_ids):
             raise BadRequest("select at least one folder")
         with self._lock:
-            if self._scan and self._scan.is_alive():
-                raise ScanBusy("a scan is already running")
-            if self.job and self.job.running:
-                raise JobBusy("Iksha is reading files; stop that first or wait until it ends")
+            self._check_idle()
             db = open_catalogue(self.state)
             try:
                 known = {r["dir_id"]: r["path"] for r in db.execute(
@@ -253,8 +295,7 @@ class ReviewServer(ThreadingHTTPServer):
                     for excludes, scopes in batches.items()]
             finally:
                 db.close()
-            self._scan = threading.Thread(target=self._run_scans, args=(scan_ids,), daemon=True)
-            self._scan.start()
+            self._launch(scan_ids)
 
     def _run_scans(self, scan_ids: list[int]) -> None:
         db = open_catalogue(self.state)  # Connections belong to one thread.
@@ -269,6 +310,7 @@ class ReviewServer(ThreadingHTTPServer):
 
     def close(self) -> None:
         """Pause a running scan, so that it can be resumed, stop a running job and stop listening."""
+        self.dialog.close()
         if self.job and self.job.running:
             self.job.stop()
             self.job.join(timeout=10)
@@ -436,7 +478,7 @@ class Handler(BaseHTTPRequestHandler):
             self._json(HTTPStatus.BAD_REQUEST, {"error": str(error)})
         except LookupError as error:
             self._json(HTTPStatus.NOT_FOUND, {"error": str(error.args[0] if error.args else error)})
-        except (ScanBusy, JobBusy, paths.PathError, CatalogueError, StageError, ToolMissing) as error:
+        except (ScanBusy, JobBusy, DesktopError, paths.PathError, CatalogueError, StageError, ToolMissing) as error:
             self._json(HTTPStatus.CONFLICT, {"error": str(error)})
         else:
             if data is not None:  # Media routes have already answered.
