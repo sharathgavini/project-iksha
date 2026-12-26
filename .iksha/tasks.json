@@ -273,14 +273,13 @@
    ],
    "size": "M",
    "verification_environment": "owner LAN with SMB share",
-   "status": "active",
+   "status": "review",
    "owner_acceptance": "pending",
-   "blockers": [
-    "Needs a second owner run for reading speed"
-   ],
+   "blockers": [],
    "evidence": [
     "Owner test 1, Windows 11 over a UNC path at commit ff9a370: two scans of more than 100,000 files at about 900 files per second, 0 errors, repeat scan equally fast, source sizes, dates and paths unchanged.",
-    "Owner test 2 at commit 9f1fbe4 on a folder of about 700 files: analyze --dates handled 28 files per second with 0 failures, source sizes, dates and paths unchanged. That folder held no unread duplicate candidates, so reading speed is still unknown."
+    "Owner test 2 at commit 9f1fbe4 on a folder of about 700 files: analyze --dates handled 28 files per second with 0 failures, source sizes, dates and paths unchanged. That folder held no unread duplicate candidates, so reading speed is still unknown.",
+    "Owner test 3 on the whole library over SMB: the duplicate check read 134 GB for digests and 486 GB for byte comparisons, the latter at 189 MB/s on average, starting at about 250 MB/s with the largest files. 8,550 files read, 5,027 comparisons, 0 failures, 0 mismatches. Figures as printed by the owner's run; the source inventory was not compared afterwards."
    ]
   },
   {

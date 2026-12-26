@@ -210,7 +210,7 @@ Iksha itself opens no outside connection in local mode. This was tested with the
 
 ## Not proven yet
 
-- Reading speed on a real NAS, and mapped drives. The first owner test scanned a share over SMB from Windows at about 900 files per second without errors. Sizes, dates and paths of the source files were unchanged afterwards. Reading contents was stopped early and has not been measured.
+- Mapped drives, and how fast videos are looked at on a real NAS. Owner tests over SMB from Windows listed about 900 files per second and compared copies at 189 MB/s on average, without errors.
 - Whether dates are right on real files, which nobody has checked by eye. In owner tests, JPEG, CR3, ARW, HEIC, MOV, MP4 and INSV files from Canon, Sony, Apple, DJI, Insta360 and Google cameras gave dates and camera names. HDR and 360 previews were not checked.
 - Any real model, its accuracy or GPU use.
-- Libraries beyond 60,000 files. The library view took 1.4 seconds with 60,000 generated catalogue entries. It recalculates each time it opens, so a much larger library will need saved events.
+- Libraries beyond about 160,000 files. The library view took about six seconds to build with 163,000 generated entries.
