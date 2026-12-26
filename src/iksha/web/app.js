@@ -1,0 +1,480 @@
+"use strict";
+
+const main = document.getElementById("main");
+const status = document.getElementById("status");
+let view = "open";
+let timer = 0;
+let request = 0;
+
+/* Text from the catalogue is only ever added as text, never as markup. */
+function el(tag, props = {}, ...children) {
+  const node = document.createElement(tag);
+  for (const [name, value] of Object.entries(props)) {
+    if (name.startsWith("on")) node.addEventListener(name.slice(2), value);
+    else if (value === true) node.setAttribute(name, "");
+    else if (value !== false && value != null) node.setAttribute(name, value);
+  }
+  node.append(...children.flat().filter((child) => child != null && child !== false));
+  return node;
+}
+
+function size(bytes) {
+  const units = ["B", "KB", "MB", "GB", "TB"];
+  let unit = 0;
+  while (bytes >= 1000 && unit < units.length - 1) { bytes /= 1000; unit += 1; }
+  return `${unit ? bytes.toFixed(1) : bytes} ${units[unit]}`;
+}
+
+function count(number, one, many = `${one}s`) {
+  return `${number.toLocaleString()} ${number === 1 ? one : many}`;
+}
+
+const time = (stamp) => (stamp ? new Date(stamp).toLocaleString() : "never");
+
+async function api(path, body) {
+  const options = body === undefined ? {} : {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+  };
+  let response;
+  try {
+    response = await fetch(path, options);
+  } catch {
+    throw new Error("Iksha is not running. Start it again with: iksha review");
+  }
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.error);
+  return data;
+}
+
+function table(caption, heads, rows) {
+  return el("div", { class: "scroll", tabindex: "0", role: "region", "aria-label": caption }, el("table", {},
+    el("caption", { class: "muted" }, caption),
+    el("thead", {}, el("tr", {}, heads.map(([text, kind]) => el("th", { scope: "col", class: kind }, text)))),
+    el("tbody", {}, rows)));
+}
+
+function figures(items) {
+  return el("dl", { class: "figures" }, items.map(([name, value]) => el("div", {}, el("dt", {}, name), el("dd", {}, value))));
+}
+
+function folderRows(items) {
+  return items.map((item) => {
+    const analysis = Object.values(item.analysis).reduce((sum, stage) => sum + stage.outstanding, 0);
+    return el("tr", {},
+      el("td", { class: "path" }, el("a", { href: `#folder/${item.dir_id}` }, item.path)),
+      el("td", {}, el("span", { class: `state ${item.state}` }, item.state)),
+      el("td", { class: "number" }, item.files.toLocaleString()),
+      el("td", { class: "number" }, size(item.logical_bytes)),
+      el("td", { class: "number" }, `${item.folders_complete} of ${item.folders}`),
+      el("td", { class: "number" }, analysis.toLocaleString()),
+      el("td", {}, time(item.complete_as_of)));
+  });
+}
+
+const FOLDER_HEADS = [["Folder"], ["State"], ["Files", "number"], ["Size", "number"], ["Folders listed", "number"],
+  ["Waiting for analysis", "number"], ["Complete as of"]];
+
+async function overview() {
+  const data = await api("/api/overview");
+  const running = data.scans.find((scan) => scan.status === "running" || scan.status === "pending");
+  const scan = data.last_scan;
+  if (running) timer = setTimeout(render, 1500);
+  const issues = scan ? scan.issues.filter((issue) => issue.severity === "error") : [];
+  return [
+    el("h2", {}, "Overview"),
+    figures([["Files", data.inventory.files.toLocaleString()], ["Size", size(data.inventory.logical_bytes)],
+      ["Missing files", data.inventory.missing_files.toLocaleString()]]),
+    el("div", { class: "actions" },
+      running
+        ? el("button", { onclick: () => act("/api/pause", { scan_id: running.scan_id }, "Pausing") }, "Pause scan")
+        : el("button", {
+          disabled: !data.roots.length,
+          onclick: () => act("/api/scan", { dir_ids: data.roots.map((root) => root.dir_id) }, "Scan started"),
+        }, "Scan all folders again"),
+      running && el("span", {}, `${count(running.folders_done, "folder")} done, ${running.folders_waiting} waiting`)),
+    data.roots.length
+      ? table("Selected folders", FOLDER_HEADS, folderRows(data.roots))
+      : el("p", {}, "No folders yet. Add one with: iksha scan FOLDER"),
+    scan && el("h3", {}, `Last scan: ${scan.status}`),
+    scan && el("p", {}, `${count(scan.errors, "error")}, ${count(scan.skipped, "item")} skipped.`),
+    issues.length > 0 && table("Problems", [["Path"], ["Reason"]], issues.map((issue) => el("tr", {},
+      el("td", { class: "path" }, issue.path), el("td", {}, `${issue.code}: ${issue.detail}`)))),
+    data.changes && el("ul", {}, data.changes.scopes.map((scope) => el("li", { class: "path" },
+      `${scope.path}: ${Object.entries(scope.counts).map(([name, n]) => `${n} ${name}`).join(", ") || "no changes"}`))),
+  ];
+}
+
+async function folder(id) {
+  const data = await api(`/api/folder?id=${encodeURIComponent(id)}`);
+  return [
+    el("p", {}, el("a", { href: "#overview" }, "All folders")),
+    el("h2", { class: "path" }, data.folder.path),
+    table("This folder", FOLDER_HEADS, folderRows([data.folder])),
+    data.children.length ? table("Folders inside", FOLDER_HEADS, folderRows(data.children))
+      : el("p", {}, "No folders inside."),
+  ];
+}
+
+const STATUS = {
+  "confirmed": "Confirmed copies", "same-digest": "Same digest, not compared yet", "historical": "Seen before, not checked",
+  "aliases-only": "Same file under several names", "single-available-copy": "Only one copy is reachable",
+};
+
+function copy(group, member) {
+  const notes = [
+    member.alias_of && `Another name for ${member.alias_of}`,
+    member.compared_at ? `Compared ${time(member.compared_at)}` : "Not compared byte by byte",
+    member.excluded_because && `Not counted: ${member.excluded_because}`,
+  ].filter(Boolean).join(". ");
+  const isProtected = (member.excluded_because || "").startsWith("protected");
+  return el("li", {},
+    el("div", { class: "path" }, member.path, el("br"),
+      el("span", { class: `state note ${member.availability}` }, member.availability),
+      el("span", { class: "note" }, `. ${notes}`)),
+    el("div", { class: "actions" },
+      el("button", {
+        "aria-pressed": String(member.kept), "aria-label": `Keep ${member.path}`,
+        onclick: () => act("/api/decision", {
+          content_id: group.content_id, location_id: member.location_id, decision: member.kept ? null : "keep",
+        }, "Saved"),
+      }, "Keep"),
+      el("button", {
+        "aria-pressed": String(isProtected), "aria-label": `Protect the folder of ${member.path}`,
+        onclick: () => act("/api/protect", { location_id: member.location_id, protect: !isProtected }, "Saved"),
+      }, "Protect folder")));
+}
+
+function groupCard(group) {
+  const name = group.members[0].path;
+  const chosen = group.decision && group.decision.value;
+  const button = (value, label) => el("button", {
+    "aria-pressed": String(chosen === value), "aria-label": `${label}: ${name}`,
+    onclick: () => act("/api/decision", { content_id: group.content_id, decision: chosen === value ? null : value }, "Saved"),
+  }, label);
+  return el("article", { "aria-label": `${STATUS[group.status]}, ${size(group.size)}` },
+    el("header", {},
+      el("h3", {}, `${STATUS[group.status]} · ${size(group.size)} each`),
+      el("strong", {}, `${size(group.excess_bytes)} excess`)),
+    group.decision && group.decision.outdated && el("p", { class: "state changed" }, "Copies changed since your decision."),
+    group.suggested_keeper && el("p", { class: "path" },
+      `Suggested keeper: ${group.suggested_keeper.path} (${group.suggested_keeper.reason})`),
+    el("ul", { class: "copies" }, group.members.map((member) => copy(group, member))),
+    el("div", { class: "actions" }, button("dismiss", "Dismiss"), button("revisit", "Revisit later"),
+      el("span", { class: "note" }, `${group.method}, ${group.algorithm} ${group.digest.slice(0, 12)}`)));
+}
+
+async function duplicates() {
+  const data = await api(`/api/duplicates?view=${encodeURIComponent(view)}`);
+  const picker = el("select", { id: "view", onchange: (event) => { view = event.target.value; render(); } },
+    [["open", "To review"], ["revisit", "Revisit later"], ["dismissed", "Dismissed"], ["all", "All"]].map(
+      ([value, label]) => el("option", { value, selected: value === view }, label)));
+  const waiting = data.unresolved;
+  return [
+    el("h2", {}, "Duplicates"),
+    figures([["Potential excess", size(data.excess_bytes)], ["Extra copies", data.excess_copies.toLocaleString()],
+      ["Groups", data.groups_total.toLocaleString()]]),
+    el("p", { class: "note" }, data.note),
+    el("div", { class: "actions" }, el("label", { for: "view" }, "Show"), picker),
+    waiting.count > 0 && el("p", {}, `${count(waiting.count, "file")} may match another file but could not be `
+      + "confirmed. Run: iksha verify"),
+    data.groups.length ? data.groups.map(groupCard) : el("p", {}, "No groups in this view."),
+  ];
+}
+
+const seconds = (value) => `${Math.floor(value / 60)}:${(value % 60).toFixed(2).padStart(5, "0")}`;
+const fileName = (path) => path.split(/[\\/]/).pop();
+
+function describe(item) {
+  if (!item.metadata) return item.problem ? `Could not be read: ${item.problem}` : "Not analysed yet. Run: iksha analyze";
+  const { video, audio, duration } = item.metadata;
+  return [duration && seconds(duration), video && `${video.width}×${video.height}`, video && video.codec, video && video.hdr,
+    audio && `${audio.codec} sound`].filter(Boolean).join(", ");
+}
+
+async function recordings(after) {
+  const data = await api(`/api/recordings?after=${encodeURIComponent(after || 0)}`);
+  return [
+    el("h2", {}, "Recordings"),
+    data.items.length ? table("Identified media", [["Name"], ["Details"], ["Size", "number"], ["Copies", "number"], ["Clips", "number"]],
+      data.items.map((item) => el("tr", {},
+        el("td", { class: "path" }, el("a", { href: `#recording/${item.content_id}` }, fileName(item.paths[0]))),
+        el("td", {}, describe(item)), el("td", { class: "number" }, size(item.size)),
+        el("td", { class: "number" }, item.paths.length), el("td", { class: "number" }, item.clips))))
+      : el("p", {}, "Nothing here yet. Run: iksha analyze"),
+    data.next && el("a", { href: `#recordings/${data.next}` }, "Next page"),
+  ];
+}
+
+function clipForm(item, player, clip) {
+  const field = (name, label, value, extra = {}) => {
+    const input = el("input", { id: `${name}-${clip ? clip.clip_id : "new"}`, name, value, ...extra });
+    return [el("label", { for: input.id }, label), input];
+  };
+  const number = { type: "number", step: "0.001", min: "0", max: item.metadata.duration, required: true };
+  const mark = (name, label) => player && el("button", {
+    type: "button", onclick: () => { form.elements[name].value = player.currentTime.toFixed(3); },
+  }, label);
+  const form = el("form", {
+    class: "clip", "aria-label": clip ? `Clip at ${seconds(clip.start)}` : "New clip",
+    onsubmit: (event) => {
+      event.preventDefault();
+      const values = form.elements;
+      act("/api/clip", {
+        clip_id: clip ? clip.clip_id : null, content_id: item.content_id, start: Number(values.start.value),
+        end: Number(values.end.value), labels: values.labels.value.split(","), note: clip ? clip.note : "",
+      }, "Clip saved");
+    },
+  },
+  field("start", "Start (s)", clip ? clip.start : 0, number), mark("start", "Set start here"),
+  field("end", "End (s)", clip ? clip.end : "", number), mark("end", "Set end here"),
+  field("labels", "Labels, separated by commas", clip ? clip.labels.join(", ") : ""),
+  el("button", { type: "submit" }, clip ? "Save" : "Add clip"),
+  clip && player && el("button", { type: "button", onclick: () => playRange(player, clip) }, "Play clip"),
+  clip && el("button", { type: "button", onclick: () => act("/api/clip/remove", { clip_id: clip.clip_id }, "Clip removed") }, "Remove clip"));
+  return form;
+}
+
+function playRange(player, clip) {
+  const stop = () => {
+    if (player.paused) return;
+    if (player.currentTime >= clip.end) player.pause();
+    else requestAnimationFrame(stop); // Checked for every frame, because timeupdate is too coarse.
+  };
+  player.currentTime = clip.start;
+  player.play().then(stop, (error) => { status.textContent = `Playback failed: ${error.message}`; });
+}
+
+async function recording(id) {
+  const item = await api(`/api/recording?id=${encodeURIComponent(id)}`);
+  const src = `/media/play?id=${item.location_id}`;
+  const failed = () => { status.textContent = "Your browser cannot play this format. Clips can still be edited."; };
+  const timed = item.metadata && item.metadata.duration;
+  const preview = `/media/preview?id=${item.content_id}`;
+  const player = !timed ? null : item.metadata.video
+    ? el("video", { src, controls: true, preload: "metadata", poster: preview, onerror: failed })
+    : el("audio", { src, controls: true, preload: "metadata", onerror: failed });
+  if (player && page.time && page.id === id) player.currentTime = page.time;
+  page = { id, player };
+  return [
+    el("h2", { class: "path" }, fileName(item.paths[0])),
+    el("p", {}, describe(item)),
+    player || ((item.metadata || item.kind === "raw") && el("img", {
+      src: preview, alt: "", onerror: (event) => { event.target.hidden = true; },
+    })),
+    item.metadata && item.metadata.captured_at && el("p", { class: "note" },
+      `Captured ${item.metadata.captured_at} (${item.metadata.captured_at_source})`),
+    el("h3", {}, "Locations"), el("ul", {}, item.paths.map((path) => el("li", { class: "path" }, path))),
+    timed && el("h3", {}, "Clips"),
+    timed && item.items.map((clip) => clipForm(item, player, clip)),
+    timed && clipForm(item, player, null),
+  ];
+}
+
+const SOURCE = {
+  missing: "The recording is missing", unidentified: "The file changed. Run: iksha analyze",
+  replaced: "The file was replaced. Check it before you link this clip to the new version",
+};
+
+async function clipList(label) {
+  const data = await api(`/api/clips${label ? `?label=${encodeURIComponent(decodeURIComponent(label))}` : ""}`);
+  return [
+    el("h2", {}, label ? `Clips labelled ${decodeURIComponent(label)}` : "Clips"),
+    el("p", { class: "actions" }, el("a", { href: "#clips" }, "All"), data.labels.map((entry) => el("a", {
+      href: `#clips/${encodeURIComponent(entry.label)}`,
+    }, `${entry.label} (${entry.clips})`))),
+    data.items.length ? table("Saved clips", [["Recording"], ["Range"], ["Labels"], ["Source"]], data.items.map((clip) => el("tr", {},
+      el("td", { class: "path" }, clip.source.state === "ready"
+        ? el("a", { href: `#recording/${clip.content_id}` }, fileName(clip.source.path)) : fileName(clip.source.path)),
+      el("td", { class: "number" }, `${seconds(clip.start)} – ${seconds(clip.end)}`),
+      el("td", {}, clip.labels.join(", ")),
+      el("td", {}, SOURCE[clip.source.state] || "Ready", clip.source.state === "replaced" && el("button", {
+        onclick: () => act("/api/clip/relink", { clip_id: clip.clip_id }, "Clip linked to the new version"),
+      }, "Link to new version")))))
+      : el("p", {}, "No clips here. Open a recording to add one."),
+  ];
+}
+
+async function library() {
+  const data = await api("/api/library");
+  const plan = data.if_moved;
+  const years = [...new Set(data.events.map((event) => event.year))]
+    .sort((a, b) => (a === "Unclassified") - (b === "Unclassified") || b.localeCompare(a));
+  return [
+    el("h2", {}, "Library"),
+    el("p", { class: "note" }, "A view by year, event and camera. Your files stay where they are."),
+    data.not_analysed > 0 && el("p", {}, `${count(data.not_analysed, "media file")} not analysed yet and not shown. Run: iksha analyze --dates`),
+    years.map((year) => table(year, [["Event"], ["Cameras"], ["Files", "number"], ["Size", "number"]],
+      data.events.filter((event) => event.year === year).map((event) => el("tr", {},
+        el("td", { class: "path" }, el("a", { href: eventLink(event.year, event.event) }, event.event)),
+        el("td", {}, Object.entries(event.cameras).map(([name, n]) => `${name} (${n})`).join(", ")),
+        el("td", { class: "number" }, event.files.toLocaleString()), el("td", { class: "number" }, size(event.bytes)))))),
+    data.corrections.length > 0 && table("Corrected camera clocks", [["Camera"], ["Applies to"], ["Times shown"], [""]],
+      data.corrections.map((item) => el("tr", {},
+        el("td", { class: "path" }, item.camera),
+        el("td", {}, item.first ? `Camera times ${clockTime(item.first)} to ${clockTime(item.last)}` : "Every file"),
+        el("td", {}, item.seconds ? difference(item.seconds) : "as written"),
+        el("td", {}, el("button", {
+          "aria-label": `Remove correction ${item.correction_id} of ${item.camera}`,
+          onclick: () => act("/api/clock/remove", { correction_id: item.correction_id }, "Correction removed"),
+        }, "Remove"))))),
+    el("h3", {}, "If you moved files into this layout"),
+    el("ul", {},
+      el("li", {}, `${count(plan.name_collisions, "name")} would be used by more than one file`),
+      el("li", {}, `${count(plan.without_date, "file")} without a capture date, ${plan.without_camera} without a camera`),
+      el("li", {}, `${count(plan.time_zone_unknown, "file")} with an unknown time zone`),
+      el("li", {}, `${count(plan.editor_project_count, "editing project")} could lose track of media`)),
+    plan.collisions.length > 0 && table("Names used more than once", [["Virtual path"], ["Files", "number"]],
+      plan.collisions.map((item) => el("tr", {}, el("td", { class: "path" }, item.target), el("td", { class: "number" }, item.files)))),
+    plan.editor_projects.length > 0 && table("Editing projects", [["File"], ["Program"]], plan.editor_projects.map(
+      (item) => el("tr", {}, el("td", { class: "path" }, item.path), el("td", {}, item.program)))),
+  ];
+}
+
+function difference(seconds) {
+  let rest = Math.abs(seconds);
+  const parts = [[86400, "day"], [3600, "hour"], [60, "minute"], [1, "second"]].map(([length, unit]) => {
+    const number = Math.floor(rest / length);
+    rest %= length;
+    return number ? count(number, unit) : "";
+  }).filter(Boolean);
+  return parts.length ? `${parts.join(" ")} ${seconds > 0 ? "later" : "earlier"}` : "no change";
+}
+
+const clockTime = (stamp) => stamp.replace("T", " ");
+const eventLink = (year, event) => `#event/${encodeURIComponent(year)}/${encodeURIComponent(event)}`;
+
+async function clock(year, name, camera) {
+  const where = { year: decodeURIComponent(year), event: decodeURIComponent(name) };
+  camera = decodeURIComponent(camera);
+  const data = await api(`/api/library/event?${new URLSearchParams({ ...where, camera })}`);
+  const items = data.items.filter((item) => item.written);
+  const known = camera !== "Unknown camera";
+  const file = el("select", { id: "clock-file" }, items.map((item) => el("option", { value: item.content_id },
+    `${item.name}, ${clockTime(item.written)}`)));
+  const actual = el("input", { id: "clock-actual", type: "datetime-local", step: "1", required: true });
+  const picture = el("img", { alt: "Preview of the chosen file" });
+  const result = el("p", { id: "clock-result", role: "status" });
+  const scope = (value, text, checked) => el("label", {},
+    el("input", { type: "radio", name: "scope", value, checked }), " ", text);
+  const reach = el("span", {});
+  const chosen = () => items.find((item) => String(item.content_id) === file.value);
+  /* Both times are plain clock times. Reading them as UTC avoids daylight saving gaps on this computer. */
+  const shift = () => (Date.parse(`${actual.value}Z`) - Date.parse(`${chosen().written}Z`)) / 1000;
+  const explain = () => {
+    result.textContent = actual.value ? `The camera's times will be shown ${difference(shift())}.`.replace("shown no change", "shown as written") : "";
+  };
+  const choose = () => {
+    picture.hidden = chosen().kind === "audio";
+    picture.src = `/media/preview?id=${chosen().content_id}`;
+    actual.value = chosen().taken;
+    /* The server applies the same rule. Beyond the listed files the number is not known here. */
+    const same = items.filter((item) => item.correction === chosen().correction).length;
+    reach.textContent = "This camera in this event" + (data.files > data.items.length ? "" : ` (${count(same, "file")})`)
+      + (same < items.length ? ", without files that have another correction" : "");
+    explain();
+  };
+  picture.addEventListener("error", () => { picture.hidden = true; });
+  file.addEventListener("change", choose);
+  actual.addEventListener("input", explain);
+  if (items.length) choose();
+  return [
+    el("p", {}, el("a", { href: eventLink(where.year, where.event) }, `Back to ${where.event}`)),
+    el("h2", { class: "path" }, `Fix the clock of ${camera}`),
+    el("p", { class: "note" }, "Choose a file whose real time you know. Your files are not changed, only where Iksha shows them."),
+    !items.length ? el("p", {}, "No file from this camera has a time of its own.") : el("form", {
+      class: "stack", onsubmit: async (event) => {
+        event.preventDefault();
+        try {
+          const saved = await api("/api/clock", {
+            ...where, content_id: chosen().content_id, actual: actual.value,
+            whole_camera: event.target.elements.scope.value === "camera",
+          });
+          location.hash = eventLink(saved.year, saved.event);
+        } catch (error) { status.textContent = error.message; }
+      },
+    },
+    el("label", { for: "clock-file" }, "File, with the time the camera wrote"), file, picture,
+    el("label", { for: "clock-actual" }, "Real date and time"), actual, result,
+    el("fieldset", {}, el("legend", {}, "Correct"),
+      scope("event", reach, true),
+      known && scope("camera", "Every file from this camera model", false)),
+    el("div", { class: "actions" }, el("button", { type: "submit" }, "Save correction"))),
+  ];
+}
+
+async function eventPage(year, name) {
+  const where = { year: decodeURIComponent(year), event: decodeURIComponent(name) };
+  const data = await api(`/api/library/event?${new URLSearchParams(where)}`);
+  const cameras = [...new Set(data.items.map((item) => item.camera))];
+  return [
+    el("p", {}, el("a", { href: "#library" }, "Library")),
+    el("h2", { class: "path" }, `${data.year}: ${data.event}`),
+    el("form", {
+      class: "clip", onsubmit: async (event) => {
+        event.preventDefault();
+        const wanted = event.target.elements.name.value;
+        try {
+          await api("/api/library/name", { ...where, name: wanted });
+          location.hash = "#library";
+        } catch (error) { status.textContent = error.message; }
+      },
+    }, el("label", { for: "event-name" }, "Event name"), el("input", { id: "event-name", name: "name", value: data.event }),
+    el("button", { type: "submit" }, "Save name")),
+    data.files > data.items.length && el("p", {}, `Showing the first ${data.items.length} of ${data.files} files.`),
+    cameras.flatMap((camera) => [data.items.some((item) => item.camera === camera && item.written) && el("p", { class: "clock-link" },
+      el("a", { href: `#clock/${year}/${name}/${encodeURIComponent(camera)}` }, `Fix clock of ${camera}`)),
+    table(camera, [["Name"], ["Taken"], ["Date from"], ["Copies", "number"]],
+      data.items.filter((item) => item.camera === camera).map((item) => el("tr", {},
+        el("td", { class: "path" }, el("a", { href: `#recording/${item.content_id}` }, item.name)),
+        el("td", {}, item.taken ? `${item.taken.replace("T", " ")} ${item.time_zone || "(time zone unknown)"}` : "Unknown"),
+        el("td", {}, item.date_source || "", item.correction !== 0 && el("div", { class: "muted" },
+          `corrected, camera wrote ${clockTime(item.written)}`)),
+        el("td", { class: "number" }, item.copies))))]),
+  ];
+}
+
+let page = {};
+const SECTION = {
+  library: "library", event: "library", clock: "library", duplicates: "duplicates", recordings: "recordings", recording: "recordings", clips: "clips",
+};
+const PAGES = { library, event: eventPage, clock, duplicates, folder, recordings, recording, clips: clipList };
+
+async function act(path, body, message) {
+  try {
+    await api(path, body);
+    await render();
+    status.textContent = message;
+  } catch (error) {
+    status.textContent = error.message;
+  }
+}
+
+const focusKey = (node) => node.id || node.getAttribute("aria-label") || node.textContent;
+
+async function render() {
+  clearTimeout(timer);
+  const mine = ++request;
+  const [name, id, ...extra] = location.hash.slice(1).split("/");
+  page.time = page.player && page.player.currentTime;
+  for (const link of document.querySelectorAll("nav a")) {
+    const current = link.hash === `#${SECTION[name] || "overview"}`;
+    current ? link.setAttribute("aria-current", "page") : link.removeAttribute("aria-current");
+  }
+  try {
+    const content = await (PAGES[name] || overview)(id, ...extra);
+    if (mine !== request) return;
+    status.textContent = "";
+    const active = document.activeElement;
+    const key = main !== active && main.contains(active) ? focusKey(active) : null;
+    main.replaceChildren(...content.flat().filter(Boolean));
+    if (key) ([...main.querySelectorAll("a, button, select")].find((node) => focusKey(node) === key) || main).focus();
+  } catch (error) {
+    if (mine === request) {
+      status.textContent = error.message;
+      main.replaceChildren(el("p", {}, "This page could not be loaded."), el("button", { onclick: () => render() }, "Try again"));
+    }
+  }
+}
+
+addEventListener("hashchange", async () => { await render(); main.focus(); });
+render();
