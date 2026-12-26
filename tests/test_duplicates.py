@@ -212,6 +212,60 @@ def test_companion_files_block_cleanup(tmp_path, db, companion):
     assert by_name(group)["x.JPG"]["excluded_because"] == "has companion files"
 
 
+def left_out(db):
+    """The reasons on the page, after checking that every identical copy is accounted for."""
+    data = duplicates.summary(db)
+    reasons = {r["reason"]: r["copies"] for r in data["not_counted"]}
+    assert data["identical_copies"] == data["excess_copies"] + sum(
+        n for r, n in reasons.items() if r not in ("unreachable", "not compared"))
+    return data["identical_copies"], data["excess_copies"], reasons
+
+
+def test_every_copy_that_is_not_counted_has_a_reason(tmp_path, db, state):
+    root = tmp_path.resolve() / "r"
+    for folder in ("a", "b", "c"):  # A photo in RAW and JPEG, copied twice as a whole.
+        copies(root, f"{folder}/1/x.JPG")
+        copies(root, f"{folder}/1/x.CR3", seed="raw")
+    confirm(db, root)
+    assert left_out(db) == (4, 0, {"set": 4})
+    assert duplicates.summary(db)["identical_bytes"] == 4000
+    copies(root, "c/1/x.xmp", seed="edits", size=5)  # Now one of the sets has something that the others lack.
+    confirm(db, root)
+    assert left_out(db) == (4, 0, {"set": 2, "companions": 2})
+    copies(root, "d/x.JPG")
+    confirm(db, root)
+    assert left_out(db)[:2] == (5, 0)
+
+    main(["--state", str(state), "protect", str(root)])
+    assert left_out(db) == (5, 0, {"protected": 5})
+    main(["--state", str(state), "protect", str(root), "--remove"])
+    os.rename(root / "b", tmp_path / "gone")
+    assert left_out(db)[2]["unreachable"] == 2
+
+
+def test_two_copies_beside_each_other_are_not_a_set_of_their_own(tmp_path, db):
+    root = tmp_path.resolve() / "r"
+    copies(root, "a/x.JPG", "a/x.jpeg")
+    confirm(db, root)
+    assert left_out(db) == (1, 0, {"companions": 1})
+
+
+def test_kept_dismissed_and_uncompared_copies(tmp_path, db):
+    root = tmp_path.resolve() / "r"
+    copies(root, "a/x.mp4", "b/y.mp4")
+    scan(db, root)
+    quiet(db).fingerprint()
+    assert left_out(db) == (0, 0, {"not compared": 1})
+    quiet(db).verify()
+    assert left_out(db) == (1, 1, {})
+    group = only(db)
+    for member in group["members"]:
+        duplicates.decide(db, group["content_id"], "keep", member["location_id"])
+    assert left_out(db) == (1, 0, {"kept": 1})
+    duplicates.decide(db, group["content_id"], "dismiss")
+    assert left_out(db) == (0, 0, {})
+
+
 def test_multipart_recordings_are_never_counted(tmp_path, db):
     root = tmp_path.resolve() / "r"
     copies(root, "a/VID_20260101_080000_00_001.insv", "b/VID_20260101_080000_00_001.insv", "c/GX010042.MP4")

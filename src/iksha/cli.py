@@ -98,6 +98,9 @@ def print_suggestions(data: dict) -> None:
 def print_duplicates(data: dict) -> None:
     print(f"{data['groups_total']} groups. Potential excess: {human(data['excess_bytes'])} in "
           f"{data['excess_copies']} confirmed extra copies. {data['note']}")
+    print(f"All identical copies: {human(data['identical_bytes'])} in {data['identical_copies']} files.")
+    for row in data["not_counted"]:
+        print(f"  Not counted: {row['copies']} copies, {human(row['bytes'])}: {row['text']}")
     for group in data["groups"]:
         print(f"\n{group['status']}  {human(group['size'])} each, excess {human(group['excess_bytes'])}  "
               f"({group['method']}, {group['digest'][:12]})")

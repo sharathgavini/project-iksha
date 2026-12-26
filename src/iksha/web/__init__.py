@@ -159,6 +159,11 @@ def protect(server, db, body) -> dict:
     return {}
 
 
+def unprotect(server, db, body) -> dict:
+    duplicates.unprotect(db, body.get("id"))
+    return {}
+
+
 def rescan(server, db, body) -> dict:
     server.start_scan(body.get("dir_ids"))
     return {}
@@ -237,7 +242,7 @@ READ: dict[str, Callable] = {"/api/plan": plan, "/api/overview": overview, "/api
                              "/api/library": library_overview, "/api/library/event": library_event,
                              "/api/suggestions": suggestions, "/api/look/places": look_places}
 WRITE: dict[str, Callable] = {
-    "/api/judge": judge, "/api/decision": decide, "/api/protect": protect, "/api/scan": rescan, "/api/pause": stop_scan,
+    "/api/judge": judge, "/api/decision": decide, "/api/protect": protect, "/api/unprotect": unprotect, "/api/scan": rescan, "/api/pause": stop_scan,
     "/api/folder/add": add_folder, "/api/folder/choose": choose_folder,
     "/api/job/start": start_job, "/api/job/stop": stop_job,
     "/api/library/name": name_event, "/api/clock": fix_clock,
@@ -248,16 +253,17 @@ WRITE: dict[str, Callable] = {
 class RememberedFiles(LocalFiles):
     """Remembers for some minutes which copies are reachable. Asking a network drive for thousands takes long."""
 
-    def __init__(self, keep: float = 600, now=time.monotonic):
+    def __init__(self, keep: float = 600, keep_failure: float = 60, now=time.monotonic):
         self._known: dict[str, tuple[float, object]] = {}
-        self.keep, self.now = keep, now
+        self.keep, self.keep_failure, self.now = keep, keep_failure, now
 
     def forget(self) -> None:
         self._known = {}
 
     def lstat(self, path: str) -> os.stat_result:
         when, answer = self._known.get(path, (None, None))
-        if when is None or self.now() - when > self.keep:
+        if when is None or self.now() - when > (
+                self.keep_failure if isinstance(answer, OSError) else self.keep):  # A short interruption must not last.
             try:
                 answer = super().lstat(path)
             except OSError as error:

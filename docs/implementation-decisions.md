@@ -63,6 +63,12 @@ A copy counts as excess only if it is confirmed, reachable, not protected and no
 - **Cost:** the number is often too low. One backup and one ordinary copy show zero excess (see D03).
 - **RAW in nearby folders:** a JPEG also counts as part of a group when a RAW file with the same name is in the folder above, below or beside it. Camera names repeat, so this sometimes protects an unrelated file. That mistake is safer than the opposite one. Pairs further apart are not recognised.
 
+### Every copy that is not counted has a reason
+The page shows all identical copies next to the potential excess, and lists why the rest is left out. Protected folders are listed with a button to release them.
+- **Why:** in an owner test the excess fell from 138 GB to 86 MB between two visits, and the page gave no explanation. The cause was not confirmed when this was written.
+- **Whole sets:** RAW, JPEG and sidecars that were all copied together are named as such. They still do not count as excess, because removing one file of a set would break it.
+- **Short interruptions:** a copy that could not be reached is asked for again after one minute. Before, it stayed out of the count for ten.
+
 ### Iksha never deletes
 It suggests a copy to keep and records your choice. Deleting stays with you and your file manager.
 

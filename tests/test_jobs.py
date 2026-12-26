@@ -159,9 +159,10 @@ def test_reachable_copies_are_remembered_for_a_while(tmp_path):
     path.write_bytes(b"x")
     with pytest.raises(FileNotFoundError):
         files.lstat(str(path))
-    clock[0] = 601
+    clock[0] = 61  # A short interruption of the network must not hide copies for long.
     assert files.lstat(str(path)).st_size == 1
     path.unlink()
+    clock[0] = 600
     assert files.lstat(str(path)).st_size == 1
     files.forget()
     with pytest.raises(FileNotFoundError):

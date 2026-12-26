@@ -150,3 +150,18 @@ def test_rescan_from_the_page_keeps_the_folder_settings(client, db, media):
     assert data["inventory"]["files"] == manifest["files"] + 1
     children = client.get(f"/api/folder?id={folder['dir_id']}")["children"]
     assert len(children) == 2
+
+
+def test_protected_folders_are_listed_and_can_be_released(client):
+    group = client.get("/api/duplicates")["groups"][0]
+    assert client.get("/api/duplicates")["protections"] == []
+    client.post("/api/protect", {"location_id": group["members"][1]["location_id"], "protect": True})
+    data = client.get("/api/duplicates")
+    assert "protected" in [r["reason"] for r in data["not_counted"]]
+    [item] = data["protections"]
+    assert item["path"] == os.path.dirname(group["members"][1]["path"])
+    client.post("/api/unprotect", {"id": item["id"]})
+    after = client.get("/api/duplicates")
+    assert (after["protections"], after["excess_bytes"]) == ([], group["excess_bytes"])
+    for wrong in (item["id"], None, 5, item["path"]):
+        client.post("/api/unprotect", {"id": wrong}, expect=404)

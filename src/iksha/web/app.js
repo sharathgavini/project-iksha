@@ -279,7 +279,8 @@ function copy(group, member) {
       }, "Keep"),
       el("button", {
         "aria-pressed": String(isProtected), "aria-label": `Protect the folder of ${member.path}`,
-        onclick: () => act("/api/protect", { location_id: member.location_id, protect: !isProtected }, "Saved"),
+        onclick: () => act("/api/protect", { location_id: member.location_id, protect: !isProtected },
+          isProtected ? "The folder is no longer protected." : "The whole folder is protected now, with all folders inside it. Its copies no longer count as excess."),
       }, "Protect folder")));
 }
 
@@ -310,8 +311,18 @@ async function duplicates() {
   const waiting = data.unresolved;
   return [
     el("h2", {}, "Duplicates"),
-    figures([["Potential excess", size(data.excess_bytes)], ["Extra copies", data.excess_copies.toLocaleString()],
-      ["Groups", data.groups_total.toLocaleString()]]),
+    figures([["All identical copies", size(data.identical_bytes)], ["Number of copies", data.identical_copies.toLocaleString()],
+      ["Potential excess", size(data.excess_bytes)], ["Groups", data.groups_total.toLocaleString()]]),
+    el("p", {}, "Potential excess counts only copies that stand on their own. "
+      + (data.not_counted.length ? "The table shows why the others are left out. Being left out does not mean that a copy is needed." : "")),
+    data.not_counted.length > 0 && table("Identical copies that are not counted", [["Reason"], ["Copies", "number"], ["Size", "number"]],
+      data.not_counted.map((row) => el("tr", {}, el("td", {}, `${row.text[0].toUpperCase()}${row.text.slice(1)}`),
+        el("td", { class: "number" }, row.copies.toLocaleString()), el("td", { class: "number" }, size(row.bytes))))),
+    data.protections.length > 0 && table("Protected folders, including everything inside them", [["Folder"], [""]],
+      data.protections.map((item) => el("tr", {}, el("td", { class: "path" }, item.path), el("td", {}, el("button", {
+        "aria-label": `Stop protecting ${item.path}`,
+        onclick: () => act("/api/unprotect", { id: item.id }, "The folder is no longer protected."),
+      }, "Stop protecting"))))),
     el("p", { class: "note" }, data.note),
     el("div", { class: "actions" }, el("label", { for: "view" }, "Show"), picker),
     waiting.count > 0 && el("p", {}, `${count(waiting.count, "file")} may match another file but could not be `
