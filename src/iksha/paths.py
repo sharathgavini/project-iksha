@@ -31,6 +31,8 @@ def text(raw: bytes) -> str:
 def show(path: str | bytes) -> str:
     """Printable form. Undecodable bytes and control characters are escaped."""
     value = text(path) if isinstance(path, bytes) else path
+    if value.isprintable():
+        return value
     return "".join(
         c if c.isprintable() else c.encode("unicode_escape", "surrogatepass").decode("ascii") for c in value
     )

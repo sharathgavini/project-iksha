@@ -255,8 +255,8 @@ def outstanding(db: sqlite3.Connection, folder: str, stages: list[Stage]) -> dic
         kinds = sorted(stage.kinds)
         marks = ",".join("?" * len(kinds))
         row = db.execute(
-            f"SELECT count(*) total, count(*) FILTER(WHERE EXISTS(SELECT 1 FROM stage_results r "
-            "WHERE r.content_id=locations.content_id AND r.stage=? AND r.version=? AND r.settings=? AND r.state='done')) "
+            f"SELECT count(*) total, count(*) FILTER(WHERE content_id IN (SELECT content_id FROM stage_results "
+            "WHERE stage=? AND version=? AND settings=? AND state='done')) "
             f"done FROM locations WHERE state='present' AND size>0 AND kind IN ({marks}) AND {where}",
             (stage.name, stage.version, canonical(stage.settings), *kinds, *values)).fetchone()
         out[stage.name] = {"done": row["done"], "outstanding": row["total"] - row["done"]}
@@ -269,9 +269,9 @@ def waiting(db: sqlite3.Connection, folder: str, stages: list[Stage]) -> int:
     parts, needed = [], []
     for stage in stages:
         kinds = sorted(stage.kinds)
-        parts.append(f"(kind IN ({','.join('?' * len(kinds))}) AND NOT EXISTS(SELECT 1 FROM stage_results r "
-                     "WHERE r.content_id=locations.content_id AND r.stage=? AND r.version=? AND r.settings=? "
-                     "AND r.state IN ('done','failed')))")
+        parts.append(f"(kind IN ({','.join('?' * len(kinds))}) AND (content_id IS NULL OR content_id NOT IN "
+                     "(SELECT content_id FROM stage_results WHERE stage=? AND version=? AND settings=? "
+                     "AND state IN ('done','failed'))))")
         needed += [*kinds, stage.name, stage.version, canonical(stage.settings)]
     return db.execute(f"SELECT count(*) FROM locations WHERE state='present' AND size>0 AND {where} AND ({' OR '.join(parts)})",
                       (*values, *needed)).fetchone()[0]

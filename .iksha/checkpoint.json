@@ -1,20 +1,21 @@
 {
  "schema_version": 1,
- "checkpoint": 17,
- "outcome": "Folders can be added on the page, and a desktop icon starts Iksha on Windows",
+ "checkpoint": 18,
+ "outcome": "The review page works with a large library: no error on early clicks, and faster pages",
  "branch": "claude/hopeful-ramanujan-e8auqz",
- "verified_base": "00796f6",
+ "verified_base": "358d995",
  "task_ids": [
   "C04",
-  "O03"
+  "I05"
  ],
  "commands": [
   "uv run pytest",
   "GitHub Actions workflow: tests"
  ],
  "results": [
-  "251 passed, 8 skipped as root on Python 3.12 and 3.13; 252 passed, 7 skipped as an unprivileged user",
-  "Browser check from an empty catalogue: add a folder, scan, read dates, no errors or outside requests"
+  "253 passed, 8 skipped as root on Python 3.12 and 3.13; 254 passed, 7 skipped as an unprivileged user",
+  "Browser check with 163,000 generated entries: overview 0.9 s, library 5.9 s and then 0.07 s, no errors on double clicks",
+  "The desktop icon was started by the owner on Windows 11 and opened the page"
  ],
  "skipped_checks": [
   "The folder window and the icon on a real desktop with a person clicking",
@@ -31,5 +32,5 @@
   "A different volume mounted at the same path is reconciled as if its files replaced the old ones; history is kept",
   "A bind mount of a folder nested inside a source is not recognised as overlapping the state folder"
  ],
- "next_step": "Owner makes the icon, starts Iksha with it and runs Check duplicates on the whole library"
+ "next_step": "Owner updates and runs Check duplicates on the whole library"
 }

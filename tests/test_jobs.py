@@ -9,7 +9,9 @@ from iksha import fixture, library, web
 from iksha.cli import main
 from iksha.content import ContentReader
 from iksha.jobs import JobBusy, exclusive
+from iksha.media import DATE_STAGES
 from iksha.progress import Progress, StopWork
+from iksha.stages import Analyzer
 from test_library import photo
 from test_review import client  # noqa: F401
 
@@ -117,3 +119,50 @@ def test_stop_comes_in_the_middle_of_a_file():
     with pytest.raises(StopWork):
         progress.add(10)
     assert progress.expired() and progress.read == 10
+
+
+def test_library_is_built_once_and_again_after_any_change(client, db, media, monkeypatch):
+    root, _ = media
+    photo(root / "a.jpg")
+    scan(db, root)
+    ContentReader(db).identify_unread()
+    Analyzer(db, DATE_STAGES).run()
+    built = []
+    build = library.build
+    monkeypatch.setattr(library, "build", lambda db: built.append(1) or build(db))
+    named = lambda: [e["event"] for e in client.get("/api/library")["events"]]  # noqa: E731
+    [event] = [e for e in client.get("/api/library")["events"] if "Canon EOS R6" in e["cameras"]]
+    path = f"/api/library/event?year={event['year']}&event={event['event'].replace(' ', '%20')}"
+    client.get(path)
+    client.get(path)
+    assert len(built) == 1
+    client.post("/api/library/name", {"year": event["year"], "event": event["event"], "name": "Ride"})
+    assert "Ride" in named()
+    library.rename(db, event["year"], "Ride", "Tour")  # Another window.
+    assert "Tour" in named()
+
+    monkeypatch.setattr(web.ReviewServer, "busy", True)  # A job writes all the time, but an edit shows at once.
+    db.execute("UPDATE locations SET last_seen_at=last_seen_at+1")
+    before = len(built)
+    named()
+    assert len(built) == before
+    client.post("/api/library/name", {"year": event["year"], "event": "Tour", "name": "Trip"})
+    assert "Trip" in named()
+
+
+def test_reachable_copies_are_remembered_for_a_while(tmp_path):
+    clock = [0.0]
+    files = web.RememberedFiles(now=lambda: clock[0])
+    path = tmp_path / "a"
+    with pytest.raises(FileNotFoundError):
+        files.lstat(str(path))
+    path.write_bytes(b"x")
+    with pytest.raises(FileNotFoundError):
+        files.lstat(str(path))
+    clock[0] = 601
+    assert files.lstat(str(path)).st_size == 1
+    path.unlink()
+    assert files.lstat(str(path)).st_size == 1
+    files.forget()
+    with pytest.raises(FileNotFoundError):
+        files.lstat(str(path))

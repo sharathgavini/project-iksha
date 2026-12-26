@@ -151,7 +151,7 @@ def changes(db: sqlite3.Connection, scan_id: int, limit: int = 100) -> dict:
     return {"scan_id": scan_id, "scopes": out}
 
 
-def _folder(db: sqlite3.Connection, raw: bytes) -> dict:
+def _folder(db: sqlite3.Connection, raw: bytes, stages: bool = True) -> dict:
     below = paths.prefix_range(paths.text(raw))
     files = db.execute(
         "SELECT count(*) FILTER(WHERE state='present') files, "
@@ -182,7 +182,7 @@ def _folder(db: sqlite3.Connection, raw: bytes) -> dict:
     return {
         "dir_id": own["dir_id"], "path": paths.show(raw), "state": state, "files": files["files"], "logical_bytes": files["bytes"],
         "missing_files": files["missing"], "folders": tree["total"], "folders_complete": tree["complete"],
-        "analysis": outstanding(db, paths.text(raw), STAGES),
+        **({"analysis": outstanding(db, paths.text(raw), STAGES)} if stages else {}),
         "without_dates_read": waiting(db, paths.text(raw), DATE_STAGES),
         "last_attempt_at": when(tree["attempt"]),
         # The whole tree was last known complete at the time of its least recently listed folder.
@@ -197,13 +197,13 @@ def online(db: sqlite3.Connection, raw: bytes) -> bool:
     return bool(max(holding, key=lambda r: r["last_attempt_at"])["online"]) if holding else True
 
 
-def folders(db: sqlite3.Connection, path: str | None = None) -> dict:
-    """The selected folders, or the direct children of one catalogued folder."""
+def folders(db: sqlite3.Connection, path: str | None = None, stages: bool = True) -> dict:
+    """The selected folders, or the direct children of one catalogued folder. Without stages it is faster."""
     if path is None:
         rows = db.execute("SELECT path FROM roots ORDER BY path").fetchall()
-        return {"schema": SCHEMA, "folder": None, "children": [_folder(db, r["path"]) for r in rows]}
+        return {"schema": SCHEMA, "folder": None, "children": [_folder(db, r["path"], stages) for r in rows]}
     own = db.execute("SELECT * FROM directories WHERE path=?", (paths.key(path),)).fetchone()
     if own is None:
         raise LookupError(f"folder is not in the catalogue: {paths.show(path)}")
     rows = db.execute("SELECT path FROM directories WHERE parent_id=? ORDER BY path", (own["dir_id"],)).fetchall()
-    return {"schema": SCHEMA, "folder": _folder(db, own["path"]), "children": [_folder(db, r["path"]) for r in rows]}
+    return {"schema": SCHEMA, "folder": _folder(db, own["path"], stages), "children": [_folder(db, r["path"], stages) for r in rows]}

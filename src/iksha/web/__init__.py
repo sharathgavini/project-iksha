@@ -64,48 +64,49 @@ def _number(data: dict, name: str, default: int | None = None) -> int:
     return value
 
 
-# Read routes: (db, query) -> data
+# Read routes: (server, db, query) -> data
 
-def overview(db, query) -> dict:
-    return {**report.summary(db), "roots": report.folders(db)["children"], "scans": report.scans(db, 10)["scans"]}
+def overview(server, db, query) -> dict:
+    return {**report.summary(db), "roots": report.folders(db, stages=False)["children"], "scans": report.scans(db, 10)["scans"]}
 
 
-def folder(db, query) -> dict:
+def folder(server, db, query) -> dict:
     row = db.execute("SELECT path FROM directories WHERE dir_id=?", (_number(query, "id"),)).fetchone()
     if row is None:
         raise LookupError("no such folder")
-    return report.folders(db, paths.text(row[0]))
+    return report.folders(db, paths.text(row[0]), stages=False)
 
 
-def groups(db, query) -> dict:
+def groups(server, db, query) -> dict:
     view = query.get("view", "open")
     if view not in duplicates.VIEWS:
         raise BadRequest("unknown view")
-    return duplicates.summary(db, limit=min(_number(query, "limit", 50), 500), view=view)
+    return duplicates.summary(db, files=server.files, limit=min(_number(query, "limit", 50), 500), view=view)
 
 
-def recordings(db, query) -> dict:
+def recordings(server, db, query) -> dict:
     return clips.recordings(db, _number(query, "after", 0))
 
 
-def recording(db, query) -> dict:
+def recording(server, db, query) -> dict:
     content_id = _number(query, "id")
     return {**clips.recording(db, content_id), "items": clips.listing(db, content_id=content_id)}
 
 
-def all_clips(db, query) -> dict:
+def all_clips(server, db, query) -> dict:
     return {"items": clips.listing(db, label=query.get("label")), "labels": clips.labels(db)}
 
 
-def library_overview(db, query) -> dict:
-    return library.overview(db)
+def library_overview(server, db, query) -> dict:
+    return server.library(db)["overview"]
 
 
-def library_event(db, query) -> dict:
-    return library.event(db, query.get("year", ""), query.get("event", ""), query.get("camera"))
+def library_event(server, db, query) -> dict:
+    return library.event(db, query.get("year", ""), query.get("event", ""), query.get("camera"),
+                         items=server.library(db)["items"])
 
 
-def plan(db, query) -> dict:
+def plan(server, db, query) -> dict:
     return ContentReader(db).plan()
 
 
@@ -212,6 +213,29 @@ WRITE: dict[str, Callable] = {
 }
 
 
+class RememberedFiles(LocalFiles):
+    """Remembers for some minutes which copies are reachable. Asking a network drive for thousands takes long."""
+
+    def __init__(self, keep: float = 600, now=time.monotonic):
+        self._known: dict[str, tuple[float, object]] = {}
+        self.keep, self.now = keep, now
+
+    def forget(self) -> None:
+        self._known = {}
+
+    def lstat(self, path: str) -> os.stat_result:
+        when, answer = self._known.get(path, (None, None))
+        if when is None or self.now() - when > self.keep:
+            try:
+                answer = super().lstat(path)
+            except OSError as error:
+                answer = error
+            self._known[path] = (self.now(), answer)
+        if isinstance(answer, OSError):
+            raise answer
+        return answer
+
+
 class ReviewServer(ThreadingHTTPServer):
     daemon_threads = True
 
@@ -220,6 +244,10 @@ class ReviewServer(ThreadingHTTPServer):
         self._scan: threading.Thread | None = None
         self.job: Job | None = None
         self.dialog = FolderDialog()
+        self.files = RememberedFiles()
+        self._library_lock, self._library, self._library_key, self._library_made = threading.Lock(), None, None, 0.0
+        self._watch = None  # A connection that notices when any other one changed the catalogue.
+        self.edits = 0
         self._lock = threading.Lock()
         self.previews = Previews(state)
         super().__init__((HOST, port), Handler)
@@ -235,7 +263,28 @@ class ReviewServer(ThreadingHTTPServer):
                 raise JobBusy("Iksha is already working. Stop that first, or wait until it ends.")
             if self._scan and self._scan.is_alive():
                 raise JobBusy("a scan is running; wait until it ends or pause it")
+            self.files.forget()
             self.job = Job(self.state, kind)
+
+    @property
+    def busy(self) -> bool:
+        return bool(self.job and self.job.running or self._scan and self._scan.is_alive())
+
+    def library(self, db) -> dict:
+        """The library view, built again only after a change. It takes seconds for a large catalogue."""
+        with self._library_lock:  # A second request waits for the first result instead of doing the same work.
+            if self._watch is None:
+                self._watch = open_catalogue(self.state, shared=True)
+            key = (self.edits, self._watch.execute("PRAGMA data_version").fetchone()[0])
+            # A running job changes the catalogue all the time, so its results may show up to a minute late.
+            fresh = key == self._library_key or (
+                self.busy and self._library and key[0] == self._library_key[0]
+                and time.monotonic() - self._library_made < 60)
+            if not fresh:
+                items = library.build(db)
+                self._library = {"items": items, "overview": library.overview(db, items=items)}
+                self._library_key, self._library_made = key, time.monotonic()
+            return self._library
 
     def add_folder(self, raw: object) -> str:
         """Add one folder and scan it. This is the only route that takes a path, and it needs the session like all others."""
@@ -307,6 +356,7 @@ class ReviewServer(ThreadingHTTPServer):
             pass
         finally:
             db.close()
+            self.files.forget()
 
     def close(self) -> None:
         """Pause a running scan, so that it can be resumed, stop a running job and stop listening."""
@@ -322,6 +372,10 @@ class ReviewServer(ThreadingHTTPServer):
             finally:
                 db.close()
             self._scan.join(timeout=10)
+        with self._library_lock:
+            if self._watch:
+                self._watch.close()
+                self._watch = None
         self.server_close()
 
 
@@ -387,7 +441,7 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(HTTPStatus.OK, {"job": job and job.show()})
         if url.path not in READ:
             return self._refuse(HTTPStatus.NOT_FOUND, "not found")
-        self._run(lambda db: READ[url.path](db, query))
+        self._run(lambda db: READ[url.path](self.server, db, query))
 
     def do_POST(self) -> None:
         origin = self.headers.get("Origin")
@@ -408,7 +462,9 @@ class Handler(BaseHTTPRequestHandler):
             return self._refuse(HTTPStatus.BAD_REQUEST, "invalid JSON")
         if not isinstance(body, dict):
             return self._refuse(HTTPStatus.BAD_REQUEST, "expected an object")
+        self.server.edits += 1  # Before the answer, because the page asks for the new view right after it.
         self._run(lambda db: WRITE[self.path](self.server, db, body))
+        self.server.edits += 1  # A view that was built during the change may be old.
 
     def _location(self, db, location_id: int):
         """A present, catalogued file below a selected folder."""

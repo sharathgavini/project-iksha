@@ -236,7 +236,7 @@ def _migrate(db: sqlite3.Connection) -> None:
         db.execute(f"PRAGMA application_id = {APPLICATION_ID}")
 
 
-def open_catalogue(state_dir: str | Path, *, create: bool = False) -> sqlite3.Connection:
+def open_catalogue(state_dir: str | Path, *, create: bool = False, shared: bool = False) -> sqlite3.Connection:
     """Open the catalogue. Check the folder with ``paths.check_state_outside`` before creating it."""
     state = Path(state_dir)
     path = state / FILE_NAME
@@ -246,7 +246,7 @@ def open_catalogue(state_dir: str | Path, *, create: bool = False) -> sqlite3.Co
         state.mkdir(parents=True, exist_ok=True, mode=0o700)
         if os.name == "posix" and not path.exists():
             os.close(os.open(path, os.O_CREAT | os.O_WRONLY, 0o600))
-    db = sqlite3.connect(path, timeout=30, isolation_level=None)
+    db = sqlite3.connect(path, timeout=30, isolation_level=None, check_same_thread=not shared)
     try:
         db.row_factory = sqlite3.Row
         version = db.execute("PRAGMA user_version").fetchone()[0]

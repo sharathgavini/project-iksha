@@ -139,14 +139,27 @@ async function startJob(kind) {
   showJob();
 }
 
-async function askDuplicates() {
+/* Cards open in a place of their own, because loading the whole page again takes seconds for a large library. */
+function showCard(card, focus) {
+  const slot = document.getElementById("card");
+  if (!slot) return; // Another page was opened in the meantime.
+  slot.replaceChildren(...(card ? [card] : []));
+  if (card) document.getElementById(focus).focus();
+}
+
+async function askDuplicates(event) {
+  const button = event.currentTarget;
+  button.disabled = true;
+  adding = false;
+  status.textContent = "Working out how much there is to read…";
   try {
     plan = await api("/api/plan");
-    await render();
-    document.getElementById("start-check").focus();
+    status.textContent = "";
+    showCard(planCard(), "start-check");
   } catch (error) {
     status.textContent = error.message;
   }
+  button.disabled = false;
 }
 
 function planCard() {
@@ -159,7 +172,7 @@ function planCard() {
     el("p", { class: "note" }, "Files are only read. Nothing is deleted or changed."),
     el("div", { class: "actions" },
       el("button", { id: "start-check", onclick: () => startJob("duplicates") }, nothing ? "Check again" : "Start checking"),
-      el("button", { onclick: () => { plan = null; render(); } }, "Cancel")));
+      el("button", { onclick: () => { plan = null; showCard(null); } }, "Cancel")));
 }
 
 function addCard() {
@@ -189,7 +202,7 @@ function addCard() {
       } catch (error) { say(error.message); }
     } },
     el("label", { for: input.id }, "Folder"), input, browse, el("button", { type: "submit" }, "Add and scan"),
-    el("button", { type: "button", onclick: () => { adding = false; render(); } }, "Cancel")));
+    el("button", { type: "button", onclick: () => { adding = false; showCard(null); } }, "Cancel")));
 }
 
 async function overview() {
@@ -209,16 +222,15 @@ async function overview() {
           disabled: !data.roots.length || jobRunning,
           onclick: () => act("/api/scan", { dir_ids: data.roots.map((root) => root.dir_id) }, "Scan started"),
         }, "Scan all folders again"),
-      el("button", { disabled: Boolean(running) || jobRunning, onclick: async () => {
+      el("button", { disabled: Boolean(running) || jobRunning, onclick: () => {
         adding = true;
-        await render();
-        document.getElementById("folder-path").focus();
+        plan = null;
+        showCard(addCard(), "folder-path");
       } }, "Add folder"),
       el("button", { disabled: !data.roots.length || Boolean(running) || jobRunning, onclick: () => startJob("dates") }, "Read dates"),
       el("button", { disabled: !data.roots.length || Boolean(running) || jobRunning, onclick: askDuplicates }, "Check duplicates"),
       running && el("span", {}, `${count(running.folders_done, "folder")} done, ${running.folders_waiting} waiting`)),
-    adding && !running && !jobRunning && addCard(),
-    plan && !jobRunning && planCard(),
+    el("div", { id: "card" }, running || jobRunning ? null : adding ? addCard() : plan && planCard()),
     data.roots.length
       ? table("Selected folders", FOLDER_HEADS, folderRows(data.roots))
       : el("p", {}, "No folders yet. Press “Add folder” to choose where your photos and videos are."),
@@ -587,6 +599,7 @@ async function render() {
     const current = link.hash === `#${SECTION[name] || "overview"}`;
     current ? link.setAttribute("aria-current", "page") : link.removeAttribute("aria-current");
   }
+  const slow = setTimeout(() => { if (mine === request) status.textContent = "Loading…"; }, 400);
   try {
     const content = await (PAGES[name] || overview)(id, ...extra);
     if (mine !== request) return;
@@ -600,6 +613,8 @@ async function render() {
       status.textContent = error.message;
       main.replaceChildren(el("p", {}, "This page could not be loaded."), el("button", { onclick: () => render() }, "Try again"));
     }
+  } finally {
+    clearTimeout(slow);
   }
 }
 

@@ -10,6 +10,7 @@ import unicodedata
 from bisect import bisect_left
 from collections import Counter, defaultdict
 from datetime import datetime, timedelta
+from functools import lru_cache
 
 from . import paths, report
 from .db import transaction
@@ -104,6 +105,7 @@ def _tidy(name: str | None) -> str | None:
     return f"{first.capitalize() if first.islower() else first}{space}{rest}"
 
 
+@lru_cache(4096)
 def _camera(make: str | None, model: str | None) -> str | None:
     return _tidy(_full_name(make, model))
 
@@ -208,7 +210,7 @@ def _place(items: list[dict]) -> None:
 
 def _safe(name: str) -> str:
     """How the name would compare on file systems that ignore letter case and accent encoding."""
-    return unicodedata.normalize("NFC", name).casefold()
+    return name.lower() if name.isascii() else unicodedata.normalize("NFC", name).casefold()
 
 
 def build(db: sqlite3.Connection) -> list[dict]:
@@ -218,15 +220,17 @@ def build(db: sqlite3.Connection) -> list[dict]:
     return sorted(items, key=lambda i: (i["year"], i["event"], i["camera"], i["taken"] or datetime.min, i["name"]))
 
 
-def overview(db: sqlite3.Connection, limit: int = 100) -> dict:
+def overview(db: sqlite3.Connection, limit: int = 100, items: list[dict] | None = None) -> dict:
     """The tree, plus what would go wrong if the same layout were applied to real files."""
-    items = build(db)
+    items = build(db) if items is None else items
     events: dict[tuple[str, str], dict] = {}
     targets: dict[tuple, list[dict]] = defaultdict(list)
     for item in items:
-        event = events.setdefault((item["year"], item["event"]), {
-            "year": item["year"], "event": item["event"], "named": bool(item["named"]), "files": 0, "bytes": 0,
-            "from": item["taken"], "to": item["taken"], "cameras": Counter()})
+        event = events.get((item["year"], item["event"]))
+        if event is None:
+            event = events[(item["year"], item["event"])] = {
+                "year": item["year"], "event": item["event"], "named": bool(item["named"]), "files": 0, "bytes": 0,
+                "from": item["taken"], "to": item["taken"], "cameras": Counter()}
         event["files"] += 1
         event["bytes"] += item["size"]
         event["cameras"][item["camera"]] += 1
@@ -322,9 +326,10 @@ def coverage(db: sqlite3.Connection) -> dict:
                         for name, kinds in sorted(cameras.items(), key=lambda c: -sum(c[1].values()))]}
 
 
-def event(db: sqlite3.Connection, year: str, name: str, camera: str | None = None, limit: int = 500) -> dict:
+def event(db: sqlite3.Connection, year: str, name: str, camera: str | None = None, limit: int = 500,
+          items: list[dict] | None = None) -> dict:
     """The files of one event, or only those of one camera."""
-    found = [i for i in build(db) if (i["year"], i["event"]) == (year, name) and camera in (None, i["camera"])]
+    found = [i for i in (build(db) if items is None else items) if (i["year"], i["event"]) == (year, name) and camera in (None, i["camera"])]
     if not found:
         raise LookupError("this event has changed; reload the library")
     return {"year": year, "event": name, "files": len(found), "items": [{

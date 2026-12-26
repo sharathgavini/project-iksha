@@ -150,6 +150,11 @@ The page has an "Add folder" button with a path field and a window of the system
 - **What changed:** until now no request could name a path. This one route can, because the user has to say where the photos are. It needs the session and the page's own address like every other write.
 - **Checks:** the folder must exist, must not overlap the state folder and must not already be part of a selected folder.
 
+### The page remembers what takes long to work out
+With 163,000 generated entries the library view takes about six seconds to build. The page keeps it and builds it again only after a change. It also remembers for ten minutes which copies are reachable, because asking a network drive for each one is slow.
+- **Alternative:** store the view in the catalogue. Every new rule for dates or names would then need a migration.
+- **Cost:** more memory while the page is open. During a long job, new results can show up to a minute late. A copy that disappears may still look reachable for ten minutes. Nothing is deleted based on this.
+
 ### A small file starts Iksha with a double-click
 `iksha shortcut` puts `Iksha.cmd` on the Windows desktop. It opens a small window and the browser. Closing the window stops Iksha.
 - **Alternative:** an installer or a packaged program. That is ticket O03, and needs signing and a clean Windows test.
