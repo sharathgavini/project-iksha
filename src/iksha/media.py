@@ -6,11 +6,15 @@ import json
 import math
 import os
 import shutil
+import struct
 import subprocess
 import tempfile
 import threading
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 
+from . import containers
 from .exif import EXIF
 from .stages import BUILT_IN, Stage, StageError, StageInput, StageUnavailable
 
@@ -90,6 +94,59 @@ def media_input(path: str) -> list[str]:
     return [*SAFE_INPUT, *(["-f", kind] if kind else []), "-i", source(path)]
 
 
+TURNS = {0: "", 90: "transpose=1,", 180: "hflip,vflip,", 270: "transpose=2,"}
+
+
+def _reader(handle) -> containers.Read:
+    def read(at: int, length: int) -> bytes:
+        if at < 0 or length > containers.MAX_PICTURE:
+            raise containers.Broken("value lies outside the file")
+        handle.seek(at)
+        data = handle.read(length)
+        if len(data) != length:
+            raise containers.Broken("value lies outside the file")
+        return data
+    return read
+
+
+def _tiled(handle, size: int) -> tuple[int, int] | None:
+    """Size of a HEIC photo that consists of tiles. FFmpeg would report or show a single tile."""
+    read = _reader(handle)
+    try:
+        if containers.brand(read) not in containers.HEIF_BRANDS:
+            return None
+        info = containers.heif(read, size)
+        return (info.size(info.primary) or (0, 0)) if info.tiled else None
+    except (ValueError, struct.error):
+        return None
+
+
+@contextmanager
+def picture_input(path: str) -> Iterator[tuple[list[str], str]]:
+    """Arguments that open one picture, and a filter that turns it upright.
+
+    Raw and HEIC files carry a smaller ordinary picture, which is used instead of decoding the original.
+    """
+    try:
+        with open(path, "rb") as handle:
+            size = os.fstat(handle.fileno()).st_size
+            found = containers.embedded_picture(_reader(handle), size)
+            unsupported = found is None and (_tiled(handle, size) or containers.brand(_reader(handle)) == b"crx ")
+    except OSError as error:
+        raise StageError(f"cannot read the file: {error.strerror or error}") from error
+    if unsupported:
+        raise StageError("this file has no small picture inside, so no preview can be made")
+    if found is None:
+        yield media_input(path), ""
+        return
+    kind, data, turn = found
+    with tempfile.TemporaryDirectory(prefix="iksha-") as folder:
+        copy = Path(folder) / "picture"
+        copy.write_bytes(data)
+        yield ["-noautorotate", "-threads", "1", "-protocol_whitelist", "file", "-format_whitelist", kind,
+               "-f", kind, "-i", source(str(copy))], TURNS[turn]
+
+
 def _float(value: object) -> float | None:
     try:
         number = float(value)  # type: ignore[arg-type]
@@ -130,7 +187,7 @@ def parse_probe(raw: bytes) -> dict:
         raise StageError("the picture has no size, so the file is probably damaged")
     if video is None and audio is None:
         raise StageError("no picture or sound found")
-    still = str(container.get("format_name")).endswith("_pipe")
+    still = str(container.get("format_name")).endswith(("_pipe", "tiled HEIF"))
     tags = container.get("tags") if isinstance(container.get("tags"), dict) else {}
     tags = {str(k).lower(): v for k, v in tags.items()}
     out = {
@@ -164,12 +221,15 @@ def parse_probe(raw: bytes) -> dict:
 
 
 def _probe(job: StageInput) -> dict:
+    if (tiles := _tiled(job.file, job.size)) is not None:
+        return parse_probe(json.dumps({"format": {"format_name": "tiled HEIF"}, "streams": [
+            {"codec_type": "video", "codec_name": "hevc", "width": tiles[0], "height": tiles[1]}]}).encode())
     return parse_probe(run_tool("ffprobe", [
         "-print_format", "json", "-show_format", "-show_streams", *media_input(job.path)]))
 
 
 # Raw photos need another tool, so they are not probed.
-METADATA = Stage("metadata", "2", _probe, frozenset({"video", "audio", "photo"}))
+METADATA = Stage("metadata", "3", _probe, frozenset({"video", "audio", "photo"}))
 STAGES = [*BUILT_IN, METADATA, EXIF]
 
 
@@ -195,9 +255,10 @@ class Previews:
             pass
         with self._slots:
             seek = ["-ss", f"{min(1.0, duration / 10):.3f}"] if duration else []
-            data = run_tool("ffmpeg", [
-                "-nostdin", *seek, *media_input(path), "-map", "0:v:0", "-frames:v", "1", "-an",
-                "-vf", f"scale='min({PREVIEW_WIDTH},iw)':-2", "-f", "mjpeg", "-threads", "1", "pipe:1"], timeout=30)
+            with picture_input(path) as (opened, upright):
+                data = run_tool("ffmpeg", [
+                    "-nostdin", *seek, *opened, "-map", "0:v:0", "-frames:v", "1", "-an",
+                    "-vf", f"{upright}scale='min({PREVIEW_WIDTH},iw)':-2", "-f", "mjpeg", "-threads", "1", "pipe:1"], timeout=30)
             if not data.startswith(b"\xff\xd8"):
                 raise StageError("no preview could be made")
             self._save(target, data)

@@ -27,7 +27,7 @@ def analyse(db, root):
 
 def exif_of(path):
     with open(path, "rb", buffering=0) as handle:
-        return read_exif(StageInput(handle, "", 0, {}, ""))["exif"]
+        return read_exif(StageInput(handle, "", path.stat().st_size, {}, ""))["exif"]
 
 
 @pytest.fixture

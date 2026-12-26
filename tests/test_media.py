@@ -102,10 +102,11 @@ def test_media_files_cannot_pull_in_other_files_or_options(tmp_path):
     }
     for name, text in traps.items():
         (root / name).write_text(text)
-        with pytest.raises(StageError):
-            METADATA.run(StageInput(None, str(root / name), 1, {}, ""))
+        with pytest.raises(StageError), open(root / name, "rb") as handle:
+            METADATA.run(StageInput(handle, str(root / name), len(text), {}, ""))
     shutil.copy(secret, root / "-version.wav")
-    assert METADATA.run(StageInput(None, str(root / "-version.wav"), 1, {}, ""))["duration"] == 1
+    with open(root / "-version.wav", "rb") as handle:
+        assert METADATA.run(StageInput(handle, str(root / "-version.wav"), 1, {}, ""))["duration"] == 1
 
 
 @pytest.mark.parametrize("raw", [

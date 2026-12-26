@@ -1,9 +1,9 @@
 {
  "schema_version": 1,
- "checkpoint": 9,
- "outcome": "Camera clock correction with its own screen, and photo previews repaired",
+ "checkpoint": 10,
+ "outcome": "Dates, cameras and previews for HEIC, HIF, CR3, ARW, DNG and Sony MP4, and local times for DJI and Insta360 files",
  "branch": "claude/hopeful-ramanujan-e8auqz",
- "verified_base": "348d0bf",
+ "verified_base": "6e38038",
  "task_ids": [
   "H01",
   "R02.1"
@@ -13,15 +13,15 @@
   "GitHub Actions workflow: tests"
  ],
  "results": [
-  "174 passed, 6 skipped as root on Python 3.12 and 3.13; 175 passed, 5 skipped as an unprivileged user",
-  "Correction since checkpoint 5: details and previews never worked for ordinary JPEG, PNG and similar photos, because FFmpeg chose a refused reader by file extension. Now tested with real pictures in eight formats.",
-  "Browser check of the clock screen at 1100 and 390 px: no script errors, no outside requests"
+  "187 passed, 6 skipped as root on Python 3.12 and 3.13; 188 passed, 5 skipped as an unprivileged user",
+  "Every truncation of generated CR3, HEIC, raw and Sony files is handled without a crash or hang",
+  "Previews of generated CR3, ARW and HEIC files have the right size, colours and rotation"
  ],
  "skipped_checks": [
+  "Real camera files: the new readers are tested only with files generated from public format descriptions",
   "Mapped drives and real SMB storage",
-  "Real models, weights, GPU and accuracy; the fake model proves wiring only",
-  "Real camera files, HEVC, HDR and 360 formats",
-  "EXIF from CR3, HEIC and RAF files"
+  "Real models, weights, GPU and accuracy",
+  "HDR and 360 video"
  ],
  "remaining_risks": [
   "On storage that records no change time, such as FAT cards, an edit that keeps size and date is found only by iksha fingerprint --full",
@@ -31,5 +31,5 @@
   "A different volume mounted at the same path is reconciled as if its files replaced the old ones; history is kept",
   "A bind mount of a folder nested inside a source is not recognised as overlapping the state folder"
  ],
- "next_step": "Owner review of docs/implementation-decisions.md; then reading camera serial numbers, or A03 embedding storage"
+ "next_step": "Owner checks a few real files per camera in the Library page; then camera serial numbers"
 }

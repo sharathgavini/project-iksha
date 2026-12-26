@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import sqlite3
 import time
 import unicodedata
@@ -22,6 +23,21 @@ EDITOR_FILES = {"prproj": "Premiere Pro", "fcpxml": "Final Cut Pro", "drp": "DaV
                 "edl": "edit list", "otio": "OpenTimelineIO", "cocatalog": "Capture One"}
 
 
+# Names that DJI, Insta360 and Android cameras give their files, with the local time.
+_NAME_TIME = re.compile(rb"(?:dji|vid|lrv|img|pro_vid|pro_img)_(\d{8})_?(\d{6})(?!\d)", re.IGNORECASE)
+
+
+def _zone(value: object) -> str | None:
+    """The offset in a time such as 2026-01-01T08:00:00+0530. Z is not trusted: cameras also use it for local time."""
+    found = re.search(r"\d([+-]\d\d):?(\d\d)$", str(value), re.ASCII)
+    return f"{found[1]}:{found[2]}" if found and "T" in str(value) else None
+
+
+def _named_time(name: bytes) -> datetime | None:
+    found = _NAME_TIME.match(name)
+    return _when(f"{found[1].decode()}T{found[2].decode()}") if found else None
+
+
 def _when(value: object) -> datetime | None:
     """Clock time as written by the camera. Time zones are too unreliable to convert."""
     try:
@@ -33,6 +49,8 @@ def _when(value: object) -> datetime | None:
 
 def _camera(make: str | None, model: str | None) -> str | None:
     make, model = " ".join((make or "").split()), " ".join((model or "").split())
+    if make.isupper() and len(make) > 3:  # Photos say SONY and videos say Sony.
+        make = make.title()
     if model and make and not model.casefold().startswith(make.split()[0].casefold()):
         return f"{make} {model}"
     return model or make or None
@@ -52,9 +70,10 @@ def _items(db: sqlite3.Connection) -> list[dict]:
         if item is None:
             known = facts.get(row["content_id"], {})
             exif, media = (known.get("exif") or {}).get("exif") or {}, known.get("metadata") or {}
-            taken, source, zone = _when(exif.get("captured_at")), "EXIF", exif.get("time_zone")
+            taken, zone = _when(exif.get("captured_at")), exif.get("time_zone")
+            source = (known.get("exif") or {}).get("source") or "EXIF"
             if taken is None:
-                taken, source, zone = _when(media.get("captured_at")), "container tag", None
+                taken, source, zone = _when(media.get("captured_at")), "container tag", _zone(media.get("captured_at"))
             item = items[row["content_id"]] = {
                 "content_id": row["content_id"], "name": row["path"].replace(b"\\", b"/").rsplit(b"/", 1)[-1],
                 "kind": row["kind"], "size": row["size"], "copies": 0, "taken": taken,
@@ -63,6 +82,10 @@ def _items(db: sqlite3.Connection) -> list[dict]:
                                   exif.get("camera_model") or media.get("camera_model")),
             }
         item["copies"] += 1
+        # Many cameras write UTC into videos without saying so, but use local time in the name.
+        if item["source"] in (None, "container tag") and item["zone"] is None:
+            if named := _named_time(paths.key(paths.text(row["path"])).replace(b"\\", b"/").rsplit(b"/", 1)[-1]):
+                item["taken"], item["source"] = named, "file name"
         groups[(row["dir_id"], row["group_key"])].append(item)
     # A raw file, a Live Photo clip or a second lens often lacks what its companion records.
     for members in groups.values():

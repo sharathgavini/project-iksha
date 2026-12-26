@@ -368,7 +368,7 @@ class Scanner:
                  content_id=CASE WHEN size=excluded.size AND mtime_ns=excluded.mtime_ns
                    AND ctime_ns=excluded.ctime_ns THEN content_id END,
                  read_error=NULL, unreported_size=NULL, group_key=excluded.group_key,
-                 dir_id=excluded.dir_id, size=excluded.size,
+                 kind=excluded.kind, ext=excluded.ext, dir_id=excluded.dir_id, size=excluded.size,
                  mtime_ns=excluded.mtime_ns, ctime_ns=excluded.ctime_ns, dev=excluded.dev, ino=excluded.ino,
                  nlink=excluded.nlink, state='present', last_seen_at=excluded.last_seen_at,
                  last_enum=max(last_enum, excluded.last_enum)""",

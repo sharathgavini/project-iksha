@@ -122,3 +122,84 @@ def _event_photos(folder: Path, still: Path) -> None:
     ):
         (folder / name).parent.mkdir(parents=True, exist_ok=True)
         (folder / name).write_bytes(with_exif(jpeg, exif_block(make, model, taken, zone)))
+
+
+# Files shaped like those of real cameras, built from public descriptions of the formats
+
+def box(kind: bytes, *parts: bytes) -> bytes:
+    content = b"".join(parts)
+    return struct.pack(">I", len(content) + 8) + kind + content
+
+
+def full(kind: bytes, version: int, flags: int, *parts: bytes) -> bytes:
+    return box(kind, struct.pack(">I", version << 24 | flags), *parts)
+
+
+def tiff_block(entries: list[tuple[int, int, object]], start: int = 8) -> bytes:
+    """A TIFF block with one directory. Kind 2 is text, 3 a short number and 4 a long one."""
+    rows, extra, free = b"", b"", start + 2 + len(entries) * 12 + 4
+    for tag, kind, value in sorted(entries):
+        if kind == 2:
+            data = str(value).encode() + b"\0"
+            place = data.ljust(4, b"\0") if len(data) <= 4 else struct.pack("<I", free + len(extra))
+            rows += struct.pack("<HHI", tag, 2, len(data)) + place
+            extra += data if len(data) > 4 else b""
+        else:
+            rows += struct.pack("<HHI", tag, kind, 1) + struct.pack("<H" if kind == 3 else "<I", value).ljust(4, b"\0")
+    return b"II*\0" + struct.pack("<I", 8) + struct.pack("<H", len(entries)) + rows + b"\0" * 4 + extra
+
+
+def cr3(make: str, model: str, taken: str, zone: str, preview: bytes, orientation: int = 1) -> bytes:
+    info = box(b"uuid", bytes.fromhex("85c0b687820f11e08111f4ce462b6a48"), box(b"CNCV", b"test"),
+               box(b"CMT1", tiff_block([(0x010F, 2, make), (0x0110, 2, model), (0x0112, 3, orientation)])),
+               box(b"CMT2", tiff_block([(0x9003, 2, taken), (0x9011, 2, zone)])))
+    picture = box(b"uuid", bytes.fromhex("eaf42b5e1c984b88b9fbb7dc406e4d16"), b"\0" * 7 + b"\1",
+                  box(b"PRVW", b"\0" * 12, struct.pack(">I", len(preview)), preview))
+    return box(b"ftyp", b"crx ", b"\0\0\0\1", b"crx isom") + box(b"moov", info) + picture + box(b"mdat", b"sensor data")
+
+
+def raw_with_preview(make: str, model: str, preview: bytes, orientation: int = 1) -> bytes:
+    """A TIFF-based raw file, such as ARW or DNG."""
+    def block(at: int) -> bytes:
+        return tiff_block([(0x010F, 2, make), (0x0110, 2, model), (0x0112, 3, orientation),
+                           (0x0201, 4, at), (0x0202, 4, len(preview))])
+    return block(len(block(0))) + preview
+
+
+def heic(exif: bytes, thumbnail: bytes, size: tuple[int, int], turn: int = 0) -> bytes:
+    """A photo made of tiles with a small extra picture, as phones write it. thumbnail is a plain HEVC stream."""
+    units = [u.rstrip(b"\0") for u in thumbnail.split(b"\0\0\1") if u.strip(b"\0")]
+    setup = [u for u in units if u[0] >> 1 & 63 in (32, 33, 34)]
+    picture = b"".join(struct.pack(">I", len(u)) + u for u in units if u not in setup)
+    arrays = b"".join(bytes([u[0] >> 1 & 63]) + struct.pack(">HH", 1, len(u)) + u for u in setup)
+    config = box(b"hvcC", b"\1" + b"\0" * 20 + b"\3" + bytes([len(setup)]) + arrays)
+    grid = struct.pack(">BBBBHH", 0, 0, 0, 1, *size)
+    exif = struct.pack(">I", 6) + b"Exif\0\0" + exif
+    items = {1: b"grid", 2: b"hvc1", 3: b"hvc1", 4: b"hvc1", 5: b"Exif"}
+    head = box(b"ftyp", b"heic", b"\0\0\0\0", b"mif1heic")
+
+    def meta(data_at: int) -> bytes:
+        places = b"".join(struct.pack(">HHHHII", n, method, 0, 1, at, length) for n, method, at, length in (
+            (1, 1, 0, len(grid)), (2, 0, data_at, len(picture)), (3, 0, data_at, len(picture)),
+            (4, 0, data_at, len(picture)), (5, 0, data_at + len(picture), len(exif))))
+        shapes = box(b"ipco", full(b"ispe", 0, 0, struct.pack(">II", *size)),
+                     full(b"ispe", 0, 0, struct.pack(">II", 160, 120)), config, box(b"irot", bytes([turn])))
+        uses = full(b"ipma", 0, 0, struct.pack(">I", 4), b"".join(
+            struct.pack(">HB", n, len(p)) + bytes(p) for n, p in ((1, (1, 4)), (2, (2, 3)), (3, (2, 3)), (4, (2, 0x83)))))
+        return full(
+            b"meta", 0, 0, full(b"hdlr", 0, 0, b"\0" * 4 + b"pict" + b"\0" * 13), full(b"pitm", 0, 0, struct.pack(">H", 1)),
+            full(b"iinf", 0, 0, struct.pack(">H", len(items)), *(
+                full(b"infe", 2, 0, struct.pack(">HH", n, 0), kind, b"\0") for n, kind in items.items())),
+            full(b"iref", 0, 0, box(b"dimg", struct.pack(">HHHH", 1, 2, 2, 3)), box(b"thmb", struct.pack(">HHH", 4, 1, 1))),
+            box(b"iprp", shapes, uses), box(b"idat", grid), full(b"iloc", 1, 0, b"\x44\0", struct.pack(">H", 5), places))
+
+    return head + meta(len(head) + len(meta(0)) + 8) + box(b"mdat", picture, exif)
+
+
+def sony_mp4(created: str, inside_moov: bool = False) -> bytes:
+    xml = (f'<?xml version="1.0"?><NonRealTimeMeta xmlns="urn:schemas-professionalDisc:nonRealTimeMeta:ver.2.00">'
+           f'<CreationDate value="{created}"/><Device manufacturer="Sony" modelName="ILCE-TEST" serialNo="1"/>'
+           "</NonRealTimeMeta>").encode()
+    record = full(b"meta", 0, 0, full(b"hdlr", 0, 0, b"\0" * 4 + b"nrtm" + b"\0" * 13), full(b"xml ", 0, 0, xml))
+    return (box(b"ftyp", b"XAVC", b"\0\0\0\0") + box(b"mdat", b"\0" * 64)
+            + (box(b"moov", record) if inside_moov else box(b"moov", box(b"free")) + record))

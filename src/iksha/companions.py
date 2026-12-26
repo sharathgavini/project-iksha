@@ -7,11 +7,12 @@ import re
 from .classify import KIND_BY_EXTENSION
 
 MULTIPART = "multi:"
-_INSTA = re.compile(r"(?:vid|lrv|img|pro_vid|pro_lrv)_(\d{8}_\d{6})_\d{2}_\d{3}")
+_INSTA = re.compile(r"(?:vid|lrv|img|pro_vid|pro_lrv)_(\d{8}_\d{6})(?:_\d{2})?_\d{3}")
 _GOPRO = re.compile(r"(?:g[hxlp]\d{2}|gopr)(\d{4})")
 _CAMERA_SUFFIX = re.compile(r"(.*\d)[mts]\d{2}")  # C0001M01.XML, C0001T01.JPG, C0001S03.MP4
 _PROXY = re.compile(r"(.+?)[ _.-]proxy")
-_APPLE_EDIT = re.compile(r"img_e(\d+)")
+# IMG_E1234.HEIC is an edited photo and IMG_O1234.AAE keeps its original settings.
+_APPLE_EDIT = re.compile(r"img_[eo](\d+)")
 
 
 def group_key(name: str) -> str:

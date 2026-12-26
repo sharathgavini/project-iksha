@@ -83,12 +83,18 @@ You choose one file, enter its real time, and Iksha applies the difference to th
 - **Cost:** two cameras of the same model share a correction, because Iksha does not read serial numbers. A file with no usable date cannot be corrected. Some cameras write photos in local time and videos in UTC, and one correction cannot fix both.
 - **File dates are not used.** Copying often changes them, so a file with no recorded date goes to "Unclassified".
 
-### Own EXIF reader for photos
-About 100 lines read date, camera and lens from JPEG and TIFF-based RAW files.
+### The most trustworthy time wins
+Iksha looks for a time in this order: EXIF or the record Sony cameras store in videos, a video tag that names its time zone, the time in a DJI, Insta360 or Android file name, and last a video tag without a time zone.
+- **Why:** many cameras write UTC into videos without saying so. A clip can then sit hours away from photos of the same moment, while its file name has the local time.
+- **Cost:** a renamed DJI or Insta360 file falls back to the uncertain tag.
+
+### Own reader for photo and camera data
+A few hundred lines read date, camera and lens from JPEG, HEIC, HIF, Canon CR3, TIFF-based RAW files such as ARW and DNG, and Sony MP4 files.
 - **Alternative:** ExifTool. It knows far more formats, but it is one more program to install and to run on untrusted files.
-- **Cost:** CR3, HEIC and RAF are not read yet. A CR3 beside its JPEG takes the JPEG's date.
+- **Cost:** more code to maintain, written from public descriptions and tested only with generated files. Real files may differ. RAF is not read.
+- **Previews:** RAW and HEIC previews use the smaller picture that cameras store inside the file, because FFmpeg cannot be relied on to decode the full one. A file without such a picture gets no preview.
 - **Location:** Iksha stores only whether a photo has a location, never the place.
-- **Revisit when:** you have a list of the cameras you use. ExifTool as an optional extra is the likely next step.
+- **Revisit if:** real files show gaps. ExifTool as an optional extra is the likely next step.
 
 ## Analysis and models
 

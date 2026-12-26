@@ -258,7 +258,9 @@ async function recording(id) {
   return [
     el("h2", { class: "path" }, fileName(item.paths[0])),
     el("p", {}, describe(item)),
-    player || (item.metadata && el("img", { src: preview, alt: "" })),
+    player || ((item.metadata || item.kind === "raw") && el("img", {
+      src: preview, alt: "", onerror: (event) => { event.target.hidden = true; },
+    })),
     item.metadata && item.metadata.captured_at && el("p", { class: "note" },
       `Captured ${item.metadata.captured_at} (${item.metadata.captured_at_source})`),
     el("h3", {}, "Locations"), el("ul", {}, item.paths.map((path) => el("li", { class: "path" }, path))),
