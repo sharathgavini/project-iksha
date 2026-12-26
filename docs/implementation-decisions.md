@@ -44,7 +44,14 @@ A rescan compares size, modification time and change time. It does not read the 
 - **Cost:** storage that keeps no change time, such as a FAT card, can hide an edit that keeps size and date. `iksha fingerprint --full` finds those.
 - **Windows:** Python does not give the change time there, so Iksha asks Windows for it. That opens each file briefly. Measure the effect on a real share in I05.
 
+A rescan still lists every folder, so it takes about as long as the first scan. It saves reading contents, not listing them.
+
 ## Duplicates
+
+### Small samples come before full reading
+Files of the same size are compared by three parts of 64 KB first. Different samples prove different files, so most are never read in full. This matters because cameras write many files of exactly the same size.
+- **Alternative:** read every file of equal size, which was the first version. On a real library it ran for over an hour without an end in sight.
+- **Limit:** equal samples prove nothing. Those files are still read in full and then compared.
 
 ### Matching fingerprints are not enough
 Files with the same SHA-256 are shown as candidates. Only a byte comparison makes them confirmed, and any later change to a file cancels that.
@@ -98,6 +105,16 @@ A few hundred lines read date, camera and lens from JPEG, HEIC, HIF, Canon CR3, 
 
 ## Analysis and models
 
+### Dates come before full reading
+`iksha analyze` reads only the start of each file or the parts it needs, so the library view works long before duplicates are known. Such a file gets a temporary identity. When it is read in full, its results, clips and event names move to the real one.
+- **Alternative:** read everything first, which was the first version. For several terabytes that takes many hours before the first date appears.
+- **Cost:** until `iksha verify` has run, two copies appear as two items, and a file that is renamed loses its event name and clips.
+- **Exception:** AI tags still read files in full first, so that a copy is never sent to a model twice.
+
+### Long work shows progress and can stop
+`verify`, `fingerprint` and `analyze` print an estimate every ten seconds. `--minutes` stops them between files, and `verify --plan` shows the amount beforehand. Progress lines contain no file names.
+- **Cost:** a very large file is finished before the time limit applies.
+
 ### Results belong to content, not to paths
 A renamed or copied file reuses earlier results. Changing one setting repeats only the steps that depend on it.
 - **Cost:** results are keyed by step version, so someone must raise the version whenever a step's output changes.
@@ -130,7 +147,7 @@ Iksha itself opens no outside connection in local mode. This was tested with the
 
 ## Not proven yet
 
-- Speed and behaviour on a real NAS, SMB share or mapped drive.
+- Reading speed on a real NAS, and mapped drives. The first owner test scanned a share over SMB from Windows at about 900 files per second without errors. Sizes, dates and paths of the source files were unchanged afterwards. Reading contents was stopped early and has not been measured.
 - Files from real cameras, including HEVC, HDR and 360 video.
 - Any real model, its accuracy or GPU use.
 - Libraries beyond 60,000 files. The library view took 1.4 seconds with 60,000 generated catalogue entries. It recalculates each time it opens, so a much larger library will need saved events.

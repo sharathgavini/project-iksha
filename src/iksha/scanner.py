@@ -367,6 +367,8 @@ class Scanner:
                ON CONFLICT(path) DO UPDATE SET
                  content_id=CASE WHEN size=excluded.size AND mtime_ns=excluded.mtime_ns
                    AND ctime_ns=excluded.ctime_ns THEN content_id END,
+                 sample=CASE WHEN size=excluded.size AND mtime_ns=excluded.mtime_ns
+                   AND ctime_ns=excluded.ctime_ns THEN sample END,
                  read_error=NULL, unreported_size=NULL, group_key=excluded.group_key,
                  kind=excluded.kind, ext=excluded.ext, dir_id=excluded.dir_id, size=excluded.size,
                  mtime_ns=excluded.mtime_ns, ctime_ns=excluded.ctime_ns, dev=excluded.dev, ino=excluded.ino,

@@ -18,6 +18,7 @@ from .content import guarded, scope_filter
 from .db import transaction
 from .enumerate import LocalFiles, signature
 from .ownership import new_owner, process_gone
+from .progress import Progress
 
 LEASE_SECONDS = 120
 MAX_ATTEMPTS = 3
@@ -63,7 +64,9 @@ def _hash(text: str) -> str:
 
 
 class Analyzer:
-    def __init__(self, db: sqlite3.Connection, stages: list[Stage], files: LocalFiles | None = None, now=time.time):
+    def __init__(self, db: sqlite3.Connection, stages: list[Stage], files: LocalFiles | None = None, now=time.time,
+                 progress: Progress | None = None):
+        self.progress = progress or Progress()
         self.db, self.files, self.now = db, files or LocalFiles(), now
         self.stages = _ordered(stages)
         self.owner = new_owner()
@@ -77,7 +80,11 @@ class Analyzer:
         contents = [r[0] for r in self.db.execute(
             f"SELECT DISTINCT content_id FROM locations WHERE content_id IS NOT NULL AND state='present' AND {where} "
             "ORDER BY content_id", values)]
+        self.progress.start("Analysing", len(contents), 0)
         for content_id in contents:
+            if self.progress.expired():
+                break
+            self.progress.add(files=1)
             rows = self.db.execute(
                 f"SELECT * FROM locations WHERE content_id=? AND state='present' AND {where} ORDER BY path",
                 (content_id, *values)).fetchall()

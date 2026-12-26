@@ -202,6 +202,12 @@ MIGRATIONS: list[tuple[str, ...]] = [
             made_at REAL NOT NULL,
             CHECK((first IS NULL) = (last IS NULL)))""",
     ),
+    (
+        # A digest of a few small parts. Different samples prove different contents. Equal ones prove nothing.
+        "ALTER TABLE locations ADD COLUMN sample BLOB",
+        "DROP INDEX locations_size",
+        "CREATE INDEX locations_size ON locations(size, sample)",
+    ),
 ]
 
 

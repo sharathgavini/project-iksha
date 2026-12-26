@@ -1,25 +1,25 @@
 {
  "schema_version": 1,
- "checkpoint": 10,
- "outcome": "Dates, cameras and previews for HEIC, HIF, CR3, ARW, DNG and Sony MP4, and local times for DJI and Insta360 files",
+ "checkpoint": 11,
+ "outcome": "Usable on libraries of many terabytes: sampling, dates without full reading, progress, estimates and time limits",
  "branch": "claude/hopeful-ramanujan-e8auqz",
- "verified_base": "6e38038",
+ "verified_base": "ff9a370",
  "task_ids": [
-  "H01",
-  "R02.1"
+  "I05",
+  "H01"
  ],
  "commands": [
   "uv run pytest",
   "GitHub Actions workflow: tests"
  ],
  "results": [
-  "187 passed, 6 skipped as root on Python 3.12 and 3.13; 188 passed, 5 skipped as an unprivileged user",
-  "Every truncation of generated CR3, HEIC, raw and Sony files is handled without a crash or hang",
-  "Previews of generated CR3, ARW and HEIC files have the right size, colours and rotation"
+  "196 passed, 6 skipped as root on Python 3.12 and 3.13; 197 passed, 5 skipped as an unprivileged user",
+  "163,000 generated catalogue entries: plan 0.4 s, preparing analysis 4 s, library view 2.6 s",
+  "First owner test on a real SMB share: scanning worked, verify was stopped after an hour, which led to this checkpoint"
  ],
  "skipped_checks": [
-  "Real camera files: the new readers are tested only with files generated from public format descriptions",
-  "Mapped drives and real SMB storage",
+  "Real camera files: dates, cameras and previews",
+  "Reading speed on a real share",
   "Real models, weights, GPU and accuracy",
   "HDR and 360 video"
  ],
@@ -31,5 +31,5 @@
   "A different volume mounted at the same path is reconciled as if its files replaced the old ones; history is kept",
   "A bind mount of a folder nested inside a source is not recognised as overlapping the state folder"
  ],
- "next_step": "Owner checks a few real files per camera in the Library page; then camera serial numbers"
+ "next_step": "Owner repeats the test with analyze --dates and verify --plan"
 }

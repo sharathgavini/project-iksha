@@ -11,7 +11,7 @@ from collections.abc import Iterator
 
 from . import paths, report
 from .companions import MULTIPART
-from .content import components, scope_filter
+from .content import components, may_match, scope_filter, unread
 from .db import transaction
 from .enumerate import LocalFiles, signature
 
@@ -165,12 +165,12 @@ def unresolved(db: sqlite3.Connection, folders: list[str] | None = None, limit: 
     """Files that share a size with another file but have no usable digest."""
     where, values = scope_filter(folders, "a.path")
     condition = (
-        "FROM locations a WHERE a.state='present' AND a.size>0 AND a.content_id IS NULL AND "
-        f"(SELECT count(*) FROM (SELECT 1 FROM locations o WHERE o.size=a.size LIMIT 2))=2 AND {where}")
+        "FROM locations a WHERE a.state='present' AND a.size>0 AND "
+        f"{unread('a')} AND {may_match('a')} AND {where}")
     # A file here may match one elsewhere that was never read.
     other = db.execute(
-        "SELECT count(*) FROM locations b WHERE b.state='present' AND b.size>0 AND b.content_id IS NULL "
-        f"AND NOT {scope_filter(folders, 'b.path')[0]} "
+        "SELECT count(*) FROM locations b WHERE b.state='present' AND b.size>0 "
+        f"AND {unread('b')} AND {may_match('b')} AND NOT {scope_filter(folders, 'b.path')[0]} "
         f"AND EXISTS(SELECT 1 FROM locations a WHERE a.size=b.size AND {where})", (*values, *values),
     ).fetchone()[0] if folders else 0
     return {

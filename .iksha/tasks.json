@@ -273,12 +273,14 @@
    ],
    "size": "M",
    "verification_environment": "owner LAN with SMB share",
-   "status": "blocked",
+   "status": "active",
    "owner_acceptance": "pending",
    "blockers": [
-    "Needs a real SMB share chosen by the owner"
+    "Needs a second owner run for reading speed"
    ],
-   "evidence": []
+   "evidence": [
+    "Owner test, Windows 11 over a UNC path at commit ff9a370: two scans of more than 100,000 files at about 900 files per second, 0 errors, repeat scan equally fast, source sizes, dates and paths unchanged. Bytes per second, verify and analysis are not measured yet."
+   ]
   },
   {
    "id": "I06",

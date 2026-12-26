@@ -15,9 +15,13 @@ from typing import BinaryIO
 from . import paths
 from .db import transaction
 from .enumerate import LocalFiles, error_code, signature
+from .progress import Progress
 
 ALGORITHM = "sha256-full-v1"
+# Stands for one version of one file that has not been read in full. It is never shared by two files.
+UNREAD = "unread-v1"
 CHUNK = 1 << 20
+SAMPLE, SAMPLE_FROM = 1 << 16, 1 << 20  # Sample files from 1 MiB on, in three parts of 64 KiB.
 ATTEMPTS = 3
 
 
@@ -52,10 +56,25 @@ def scope_filter(folders: list[str] | None, column: str = "path") -> tuple[str, 
     return "(" + " OR ".join(parts) + ")", values
 
 
+def unread(table: str) -> str:
+    """SQL condition: the file has no full digest."""
+    return (f"({table}.content_id IS NULL OR EXISTS(SELECT 1 FROM contents u "
+            f"WHERE u.content_id={table}.content_id AND u.algorithm='{UNREAD}'))")
+
+
+def may_match(table: str) -> str:
+    """SQL condition: another known file has the same size, and samples do not rule it out."""
+    other = f"EXISTS(SELECT 1 FROM locations o WHERE o.size={table}.size AND o.location_id<>{table}.location_id"
+    return (f"(({table}.sample IS NULL AND {other})) OR {other} AND o.sample IS NULL) "
+            f"OR {other} AND o.sample={table}.sample))")
+
+
 class ContentReader:
     """Reads catalogued files only. Every method commits after each file, so work can be interrupted."""
 
-    def __init__(self, db: sqlite3.Connection, files: LocalFiles | None = None, now=time.time, sleep=time.sleep):
+    def __init__(self, db: sqlite3.Connection, files: LocalFiles | None = None, now=time.time, sleep=time.sleep,
+                 progress: Progress | None = None):
+        self.progress = progress or Progress()
         self.db, self.files, self.now, self.sleep = db, files or LocalFiles(), now, sleep
         self.bytes_read = 0
         self._dead: set[bytes] = set()
@@ -63,29 +82,104 @@ class ContentReader:
     def fingerprint(self, folders: list[str] | None = None, *, every_file: bool = False, full: bool = False) -> dict:
         """Digest files that lack one.
 
-        By default only files whose size also occurs elsewhere in the catalogue are read.
+        By default only files that may have a copy are read: another file has the same size, and small
+        samples of both do not differ.
         ``every_file`` prepares unique files for analysis. ``full`` reads files again even if
         their size and times are unchanged, which finds silent changes.
         """
         self.bytes_read = 0
         where, values = scope_filter(folders)
+        shared = "EXISTS(SELECT 1 FROM locations o WHERE o.size=locations.size AND o.location_id<>locations.location_id)"
+        ruled_out = 0
+        if not (every_file or full):
+            self._sample_all(f"{where} AND {shared}", values)
+            ruled_out = self.db.execute(
+                f"SELECT count(*) FROM locations WHERE state='present' AND size>0 AND {where} AND {shared} "
+                f"AND NOT {may_match('locations')}", values).fetchone()[0]
         if not full:
-            where += " AND content_id IS NULL"
+            where += " AND " + unread("locations")
         if not every_file:
-            where += " AND (SELECT count(*) FROM (SELECT 1 FROM locations o WHERE o.size=locations.size LIMIT 2))=2"
-        ids = [r[0] for r in self.db.execute(
-            f"SELECT location_id FROM locations WHERE state='present' AND size>0 AND {where} ORDER BY path", values)]
-        counts = Counter(read=0, reused=0, failed=0, silent_changes=0)
+            where += " AND " + (shared if full else may_match("locations"))
+        # Large files first, so that a run with a time limit finds the most space.
+        wanted = self.db.execute(
+            f"SELECT location_id, size FROM locations WHERE state='present' AND size>0 AND {where} "
+            f"ORDER BY {'path' if every_file else 'size DESC, path'}", values).fetchall()
+        ids = [r[0] for r in wanted]
+        self.progress.start("Reading", len(ids), sum(r[1] for r in wanted))
+        counts = Counter(read=0, reused=0, ruled_out=ruled_out, failed=0, silent_changes=0)
         if not full:
             counts["reused"] = self.db.execute(
-                "SELECT count(*) FROM locations WHERE state='present' AND content_id IS NOT NULL AND "
+                f"SELECT count(*) FROM locations WHERE state='present' AND NOT {unread('locations')} AND "
                 + scope_filter(folders)[0], values).fetchone()[0]
         for location_id in ids:
+            if self.progress.expired():
+                break
             row = self.db.execute("SELECT * FROM locations WHERE location_id=?", (location_id,)).fetchone()
             outcome = self._digest(row)
             counts["read" if outcome else "failed"] += 1
             counts["silent_changes"] += outcome == "silent-change"
+            self.progress.add(files=1)
         return {**counts, "bytes_read": self.bytes_read}
+
+    def plan(self, folders: list[str] | None = None) -> dict:
+        """What verify would have to look at. Reads nothing from the sources."""
+        where, values = scope_filter(folders)
+        row = self.db.execute(
+            f"SELECT count(*) files, coalesce(sum(size),0) bytes, count(*) FILTER(WHERE sample IS NULL AND size>=?) samples "
+            f"FROM locations WHERE state='present' AND size>0 AND {where} AND {unread('locations')} "
+            f"AND {may_match('locations')}", (SAMPLE_FROM, *values)).fetchone()
+        return dict(row)
+
+    def _sample_all(self, where: str, values: list) -> None:
+        ids = [r[0] for r in self.db.execute(
+            f"SELECT location_id FROM locations WHERE state='present' AND size>=? AND sample IS NULL AND {where} "
+            "ORDER BY path", (SAMPLE_FROM, *values))]
+        self.progress.start("Sampling files of equal size", len(ids), 0)
+        for location_id in ids:
+            if self.progress.expired():
+                return
+            row = self.db.execute("SELECT * FROM locations WHERE location_id=?", (location_id,)).fetchone()
+            self._sample(row)
+            self.progress.add(files=1)
+
+    def _sample(self, row: sqlite3.Row) -> None:
+        """Store a digest of three small parts. A file that cannot be read stays without one."""
+        root, known = self._root(row["path"]), (row["size"], row["mtime_ns"], row["ctime_ns"])
+        if root in self._dead:
+            return
+        digest = hashlib.sha256()
+        try:
+            with guarded(self.files, paths.text(row["path"])) as (handle, info):
+                if signature(info) != known:
+                    return
+                for at in (0, (row["size"] - SAMPLE) // 2, row["size"] - SAMPLE):
+                    handle.seek(at)
+                    part = _exactly(handle, SAMPLE)
+                    digest.update(part)
+                    self.bytes_read += len(part)
+        except OSError:
+            if root is not None and not self._reachable(root):
+                self._dead.add(root)
+            return
+        self.db.execute("UPDATE locations SET sample=? WHERE location_id=? AND size=? AND mtime_ns=? AND ctime_ns=?",
+                        (digest.digest(), row["location_id"], *known))
+
+    def identify_unread(self, folders: list[str] | None = None) -> int:
+        """Let media files be analysed before they are read in full. Copies are not recognised as such yet."""
+        where, values = scope_filter(folders)
+        with transaction(self.db) as db:
+            rows = db.execute(
+                "SELECT location_id, size, mtime_ns, ctime_ns FROM locations WHERE state='present' AND size>0 "
+                f"AND content_id IS NULL AND kind IN ('photo','raw','video','audio') AND {where}", values).fetchall()
+            for row in rows:
+                digest = hashlib.sha256(":".join(map(str, tuple(row))).encode()).digest()
+                db.execute("INSERT OR IGNORE INTO contents(algorithm, digest, size) VALUES(?,?,?)", (UNREAD, digest, row["size"]))
+                content_id = db.execute("SELECT content_id FROM contents WHERE algorithm=? AND digest=? AND size=?",
+                                        (UNREAD, digest, row["size"])).fetchone()[0]
+                db.execute("UPDATE locations SET content_id=? WHERE location_id=?", (content_id, row["location_id"]))
+                db.execute("INSERT OR IGNORE INTO content_history VALUES(?,?,?,?)",
+                           (row["location_id"], content_id, self.now(), self.now()))
+        return len(rows)
 
     def _root(self, raw: bytes) -> bytes | None:
         roots = [r[0] for r in self.db.execute("SELECT path FROM roots")]
@@ -108,6 +202,7 @@ class ContentReader:
                     for block in chunks(handle):
                         digest.update(block)
                         self.bytes_read += len(block)
+                        self.progress.add(len(block))
             except OSError as error:
                 code = "unstable" if isinstance(error, Unstable) else error_code(error)
                 if root is not None and not self._reachable(root):
@@ -138,17 +233,19 @@ class ContentReader:
             content_id = db.execute(
                 "SELECT content_id FROM contents WHERE algorithm=? AND digest=? AND size=?", (ALGORITHM, digest, size)
             ).fetchone()[0]
-            silent = not changed and row["content_id"] not in (None, content_id)
+            temporary = db.execute("SELECT 1 FROM contents WHERE content_id=? AND algorithm=?",
+                                   (row["content_id"], UNREAD)).fetchone() is not None
+            silent = not changed and not temporary and row["content_id"] not in (None, content_id)
             # The next scan must still report a change that was first noticed here.
             unreported = row["unreported_size"]
             if unreported is None and (changed or silent):
                 unreported = row["size"]
             stored = db.execute(
                 "UPDATE locations SET content_id=?, content_read_at=?, read_error=NULL, size=?, mtime_ns=?, ctime_ns=?, "
-                "dev=?, ino=?, nlink=?, unreported_size=? "
+                "dev=?, ino=?, nlink=?, unreported_size=?, sample=CASE WHEN ? THEN NULL ELSE sample END "
                 "WHERE location_id=? AND size=? AND mtime_ns=? AND ctime_ns=? AND state='present'",
                 (content_id, now, size, mtime, ctime, str(info.st_dev), str(info.st_ino), info.st_nlink, unreported,
-                 row["location_id"], *known),
+                 changed or silent, row["location_id"], *known),
             ).rowcount
             if not stored:  # A concurrent scan saw something newer, so this reading is already out of date.
                 return None
@@ -158,6 +255,8 @@ class ContentReader:
                 "INSERT INTO content_history VALUES(?,?,?,?) ON CONFLICT DO UPDATE SET last_read_at=excluded.last_read_at",
                 (row["location_id"], content_id, now, now),
             )
+            if temporary and not changed:  # Otherwise earlier results describe a version that is gone.
+                _hand_over(db, row["content_id"], content_id)
         return "silent-change" if silent else "read"
 
     def verify(self, folders: list[str] | None = None) -> dict:
@@ -169,8 +268,18 @@ class ContentReader:
             f"SELECT DISTINCT content_id FROM locations WHERE content_id IS NOT NULL AND state='present' AND {where} "
             "AND content_id IN (SELECT content_id FROM locations WHERE state='present' "
             "GROUP BY content_id HAVING count(*)>1) ORDER BY content_id", values)]
+        # Each comparison reads two files. Pairs that were compared before are not read again.
+        sizes = {r[0]: r[1] for r in self.db.execute(
+            "SELECT content_id, max(0, count(*) - 1 - (SELECT count(*) FROM comparisons JOIN locations f "
+            "ON f.location_id=first_id WHERE f.content_id=l.content_id)) * 2 * max(size) "
+            "FROM locations l WHERE state='present' AND content_id IS NOT NULL GROUP BY content_id HAVING count(*)>1")}
+        wanted.sort(key=lambda i: (-sizes.get(i, 0), i))
+        self.progress.start("Comparing copies", len(wanted), sum(sizes.get(i, 0) for i in wanted))
         for content_id in wanted:
+            if self.progress.expired():
+                break
             self._verify_content(content_id, counts)
+            self.progress.add(files=1)
         return {**counts, "bytes_read": self.bytes_read}
 
     def _verify_content(self, content_id: int, counts: Counter) -> None:
@@ -231,9 +340,18 @@ class ContentReader:
                     equal = one == two and bool(one)
                     position += len(one)
                     self.bytes_read += len(one) + len(two)
+                    self.progress.add(len(one) + len(two))
         except OSError:
             return "failed"
         return "compared" if equal else "mismatched"
+
+
+def _hand_over(db: sqlite3.Connection, temporary: int, content_id: int) -> None:
+    """Move results and decisions to the real identity. If a copy already has some, those are kept."""
+    for table in ("stage_results", "content_events", "clips", "decisions", "content_history"):
+        db.execute(f"UPDATE OR IGNORE {table} SET content_id=? WHERE content_id=?", (content_id, temporary))
+        db.execute(f"DELETE FROM {table} WHERE content_id=?", (temporary,))
+    db.execute("DELETE FROM contents WHERE content_id=?", (temporary,))
 
 
 def _exactly(handle: BinaryIO, count: int) -> bytes:

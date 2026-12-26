@@ -8,13 +8,16 @@ import os
 import sys
 import tempfile
 import time
+from dataclasses import replace
 from pathlib import Path
 
 from . import duplicates, fixture, library, paths, providers, report, web
 from .backup import backup
 from .content import ContentReader
+from .progress import amount, console
 from .db import CatalogueError, open_catalogue
 from .scanner import ScanBusy, Scanner, Scope
+from .exif import EXIF
 from .media import METADATA, STAGES, StageError, ToolMissing
 from .stages import Analyzer
 
@@ -143,25 +146,43 @@ def catalogued(db, folders: list[str]) -> list[str]:
     return out
 
 
+def print_plan(data: dict) -> None:
+    plan = data["plan"]
+    print(f"{plan['files']:,} files may have a copy and were not read yet: {amount(plan['bytes'])}.")
+    if plan["samples"]:
+        print(f"Small samples of {plan['samples']:,} files come first and usually rule out most of them.")
+    print("Confirmed copies are read twice. Nothing was read now.")
+
+
+def ended(progress, code: int) -> int:
+    if not progress.stopped:
+        return code
+    print("Stopped at the time limit. Finished work is kept; run the same command to continue.", file=sys.stderr)
+    return EXIT["paused"]
+
+
 def do_fingerprint(args) -> int:
-    db = open_catalogue(args.state)
+    db, progress = open_catalogue(args.state), console(args.minutes)
     try:
-        counts = ContentReader(db).fingerprint(catalogued(db, args.folders), every_file=args.every_file, full=args.full)
+        counts = ContentReader(db, progress=progress).fingerprint(catalogued(db, args.folders), every_file=args.every_file, full=args.full)
     finally:
         db.close()
     emit({"schema": report.SCHEMA, "fingerprint": counts}, args.json, print_counts)
-    return EXIT["partial"] if counts["failed"] else 0
+    return ended(progress, EXIT["partial"] if counts["failed"] else 0)
 
 
 def do_verify(args) -> int:
-    db = open_catalogue(args.state)
+    db, progress = open_catalogue(args.state), console(args.minutes)
     try:
-        reader, folders = ContentReader(db), catalogued(db, args.folders)
+        reader, folders = ContentReader(db, progress=progress), catalogued(db, args.folders)
+        if args.plan:
+            emit({"schema": report.SCHEMA, "plan": reader.plan(folders)}, args.json, print_plan)
+            return 0
         read, compared = reader.fingerprint(folders), reader.verify(folders)
     finally:
         db.close()
     emit({"schema": report.SCHEMA, "fingerprint": read, "verify": compared}, args.json, print_counts)
-    return EXIT["partial"] if read["failed"] or compared["failed"] or compared["mismatched"] else 0
+    return ended(progress, EXIT["partial"] if read["failed"] or compared["failed"] or compared["mismatched"] else 0)
 
 
 def do_providers(args) -> int:
@@ -187,7 +208,8 @@ def do_providers(args) -> int:
 
 
 def do_analyze(args) -> int:
-    wanted = STAGES
+    # Dates and cameras of photos need no other program, which saves hours in a large library.
+    wanted = [EXIF, replace(METADATA, kinds=frozenset({"video", "audio"}))] if args.dates else STAGES
     if args.tags:  # Checked before any file is read, so a wrong choice cannot waste a long run.
         provider = providers.load_settings(args.state).select("vision-tags")
         if not args.json:
@@ -195,18 +217,22 @@ def do_analyze(args) -> int:
             print(f"Tags from {info.name}, " + (
                 f"which receives {', '.join(info.sends)} at {info.destination}" if info.sends else "on this computer"))
         wanted = [METADATA, providers.tag_stage(provider, args.tags)]
-    db = open_catalogue(args.state)
+    db, progress = open_catalogue(args.state), console(args.minutes)
     try:
-        folders = catalogued(db, args.folders)
-        read = ContentReader(db).fingerprint(folders, every_file=True)
-        analyzer = Analyzer(db, wanted)
+        folders, reader, read = catalogued(db, args.folders), ContentReader(db, progress=progress), {}
+        if args.tags:  # A model is slow or costs money, so copies are recognised before it is asked.
+            read = {"fingerprint": reader.fingerprint(folders, every_file=True)}
+        else:
+            reader.identify_unread(folders)
+        analyzer = Analyzer(db, wanted, progress=progress)
         stages = analyzer.run(folders, retry_failed=args.retry_failed)
     finally:
         db.close()
     for name, reason in analyzer.problems.items():
         print(f"iksha: {name} is unavailable: {reason}", file=sys.stderr)
-    emit({"schema": report.SCHEMA, "fingerprint": read, **stages}, args.json, print_counts)
-    return EXIT["partial"] if read["failed"] or any(s["failed"] + s["unavailable"] for s in stages.values()) else 0
+    emit({"schema": report.SCHEMA, **read, **stages}, args.json, print_counts)
+    failed = any(r["failed"] for r in read.values()) or any(s["failed"] + s["unavailable"] for s in stages.values())
+    return ended(progress, EXIT["partial"] if failed else 0)
 
 
 def do_protect(args) -> int:
@@ -405,6 +431,10 @@ def parser() -> argparse.ArgumentParser:
     dups.add_argument("--limit", type=int, default=100)
     analyze = command("analyze", do_analyze, "run missing analysis stages, reusing results of identical content")
     analyze.add_argument("--retry-failed", action="store_true")
+    analyze.add_argument("--dates", action="store_true", help="only dates, cameras and video details; fastest for a large library")
+    verify.add_argument("--plan", action="store_true", help="show how much would be read, without reading it")
+    for sub in (prints, verify, analyze):
+        sub.add_argument("--minutes", type=float, metavar="N", help="stop after about N minutes; run again to continue")
     analyze.add_argument("--tag", dest="tags", action="append", metavar="LABEL",
                          help="score this label with the selected vision-tags provider; may be repeated")
     command("providers", do_providers, "show the selected inference providers and what they would send")
