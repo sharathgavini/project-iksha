@@ -7,6 +7,7 @@ import re
 import sqlite3
 import time
 import unicodedata
+from bisect import bisect_left
 from collections import Counter, defaultdict
 from datetime import datetime, timedelta
 
@@ -25,9 +26,17 @@ EDITOR_FILES = {"prproj": "Premiere Pro", "fcpxml": "Final Cut Pro", "drp": "DaV
 
 # Codes that DJI writes in place of a product name, from product listings and the ExifTool documentation.
 _DJI = {"ow001": "Osmo Nano", "pp-101": "Osmo Pocket 3", "oq101": "Osmo 360", "ac203": "Osmo Action 4",
-        "ac204": "Osmo Action 5 Pro", "ac206": "Osmo Action 6", "ac006": "Osmo Action 6"}
+        "ac204": "Osmo Action 5 Pro", "ac206": "Osmo Action 6", "ac006": "Osmo Action 6",
+        "pp-041": "Osmo Pocket 4P", "osmopocket4p": "Osmo Pocket 4P", "air3s": "Air 3S", "mini5pro": "Mini 5 Pro",
+        "fc3582": "Mini 3 Pro"}
 # Names that DJI, Insta360 and Android cameras give their files, with the local time.
 _NAME_TIME = re.compile(rb"(?:dji|vid|lrv|img|pro_vid|pro_img)_(\d{8})_?(\d{6})(?!\d)", re.IGNORECASE)
+
+# Dashcams name a recording by its start and end in milliseconds since 1970, and Pixel phones use UTC.
+_NAME_SPAN = re.compile(rb"\.?[a-z]{1,20}\d{0,6}[-_](\d{13})_(\d{13})(?!\d)", re.IGNORECASE)
+_NAME_UTC = re.compile(rb"pxl_(\d{8})_(\d{6})\d{3}(?!\d)", re.IGNORECASE)
+ESTIMATED = "file name, time zone estimated"
+NEARBY = timedelta(days=3)
 
 
 def _zone(value: object) -> str | None:
@@ -41,6 +50,43 @@ def _named_time(name: bytes) -> datetime | None:
     return _when(f"{found[1].decode()}T{found[2].decode()}") if found else None
 
 
+def _named_utc(name: bytes) -> datetime | None:
+    """The UTC time in a name whose format is known to use it."""
+    if found := _NAME_UTC.match(name):
+        return _when(f"{found[1].decode()}T{found[2].decode()}")
+    if found := _NAME_SPAN.match(name):
+        start, end = int(found[1]), int(found[2])
+        if 1_262_304_000_000 <= start <= end <= min(start + 86_400_000, 4_102_444_800_000):  # From 2010 to 2100.
+            return datetime(1970, 1, 1) + timedelta(seconds=start // 1000)
+    return None
+
+
+def _offset(zone: str) -> timedelta | None:
+    found = re.fullmatch(r"([+-])(\d\d):(\d\d)", zone, re.ASCII)
+    if not found or int(found[2]) > 14 or int(found[3]) > 59:
+        return None
+    size = timedelta(hours=int(found[2]), minutes=int(found[3]))
+    return -size if found[1] == "-" else size
+
+
+def _localise(items: list[dict]) -> None:
+    """Turn UTC names into local time, with the zone of the file closest in time, or else the most common one."""
+    waiting = [i for i in items if i["utc"] and i["source"] != "file name"]
+    if not waiting:
+        return
+    known = sorted((i["taken"] - offset, offset) for i in items
+                   if i["taken"] and i["zone"] and (offset := _offset(i["zone"])) is not None
+                   and i["taken"].year < 9999)
+    if not known:
+        return  # Without any zone, a time that may be hours off would look as sure as the others.
+    usual = Counter(offset for _, offset in known).most_common(1)[0][0]
+    for item in waiting:
+        at = bisect_left(known, (item["utc"], timedelta.min))
+        near = min(known[max(at - 1, 0):at + 1], key=lambda k: abs(k[0] - item["utc"]))
+        item["taken"] = item["utc"] + (near[1] if abs(near[0] - item["utc"]) <= NEARBY else usual)
+        item["source"] = ESTIMATED
+
+
 def _when(value: object) -> datetime | None:
     """Clock time as written by the camera. Time zones are too unreliable to convert."""
     try:
@@ -50,7 +96,19 @@ def _when(value: object) -> datetime | None:
     return moment if moment.year >= 1990 else None  # Cameras without a set clock write 1904, 1970 or 1980.
 
 
+def _tidy(name: str | None) -> str | None:
+    """One spelling per camera. Some makers write their name differently in photos and videos."""
+    if not name or not any(c.isalnum() for c in name):
+        return None
+    first, space, rest = re.sub(r"^Arashi Vision (?=Insta360)", "", name).partition(" ")
+    return f"{first.capitalize() if first.islower() else first}{space}{rest}"
+
+
 def _camera(make: str | None, model: str | None) -> str | None:
+    return _tidy(_full_name(make, model))
+
+
+def _full_name(make: str | None, model: str | None) -> str | None:
     make, model = " ".join((make or "").split()), " ".join((model or "").split())
     if (make or model).casefold().startswith("dji"):
         code = re.sub(r"^dji[ _]", "", model, flags=re.IGNORECASE)
@@ -83,7 +141,7 @@ def _items(db: sqlite3.Connection) -> list[dict]:
             item = items[row["content_id"]] = {
                 "content_id": row["content_id"], "name": row["path"].replace(b"\\", b"/").rsplit(b"/", 1)[-1],
                 "kind": row["kind"], "ext": row["ext"], "analysed": bool(known),
-                "size": row["size"], "copies": 0, "names": [], "taken": taken,
+                "size": row["size"], "copies": 0, "names": [], "utc": None, "taken": taken,
                 "source": source if taken else None, "zone": zone, "named": row["event_name"],
                 "camera": _camera(exif.get("camera_make") or media.get("camera_make"),
                                   exif.get("camera_model") or media.get("camera_model")),
@@ -92,6 +150,7 @@ def _items(db: sqlite3.Connection) -> list[dict]:
         item["names"].append((row["path"].replace(b"\\", b"/").rsplit(b"/", 1)[-1], row["ext"]))
         # Many cameras write UTC into videos without saying so, but use local time in the name.
         if item["source"] in (None, "container tag") and item["zone"] is None:
+            item["utc"] = item["utc"] or _named_utc(paths.key(paths.text(row["path"])).replace(b"\\", b"/").rsplit(b"/", 1)[-1])
             if named := _named_time(paths.key(paths.text(row["path"])).replace(b"\\", b"/").rsplit(b"/", 1)[-1]):
                 item["taken"], item["source"] = named, "file name"
         groups[(row["dir_id"], row["group_key"])].append(item)
@@ -102,6 +161,7 @@ def _items(db: sqlite3.Connection) -> list[dict]:
             member["camera"] = member["camera"] or donor and donor["camera"]
     for item in items.values():
         item["camera"] = item["camera"] or UNKNOWN_CAMERA
+    _localise(list(items.values()))
     _correct(db, items.values())  # Before times are shared, so that a companion gets the corrected time once.
     for members in groups.values():
         donor = next((m for m in members if m["taken"]), None)
@@ -116,7 +176,7 @@ def _correct(db: sqlite3.Connection, items) -> None:
     """Apply clock corrections. One for a period wins over one for the whole camera."""
     known: dict[str, list] = defaultdict(list)
     for row in db.execute("SELECT * FROM clock_corrections ORDER BY first IS NULL, correction_id DESC"):
-        known[row["camera"]].append(row)
+        known[_tidy(row["camera"])].append(row)  # It may have been saved under an earlier spelling.
     for item in items:
         item["written"], item["correction"] = item["taken"], 0
         if item["taken"] is None:

@@ -82,7 +82,9 @@ def test_action_cameras_are_named(tmp_path, data, maker, model):
 @pytest.mark.parametrize("make,model,shown", [
     ("DJI", "OW001", "DJI Osmo Nano"), ("DJI", "DJI OW001", "DJI Osmo Nano"), ("DJI", "PP-101", "DJI Osmo Pocket 3"),
     ("DJI", "DJI New Thing", "DJI New Thing"), ("DJI", None, "DJI"), ("DJI", "Osmo X", "DJI Osmo X"),
-    ("Insta360", "Insta360 X9", "Insta360 X9"), ("SONY", "ILCE-7M4", "Sony ILCE-7M4"), (None, None, None)])
+    ("Insta360", "Insta360 X9", "Insta360 X9"), ("Arashi Vision", "Insta360 X9", "Insta360 X9"),
+    ("samsung", "SM-1", "Samsung SM-1"), ("motorola", "motorola edge", "Motorola edge"), ("--", "--", None),
+    ("DJI", "OsmoPocket4P", "DJI Osmo Pocket 4P"), ("DJI", "PP-041", "DJI Osmo Pocket 4P"), ("SONY", "ILCE-7M4", "Sony ILCE-7M4"), (None, None, None)])
 def test_camera_names(make, model, shown):
     assert library._camera(make, model) == shown
 
@@ -130,10 +132,12 @@ def test_one_ride_on_many_cameras(tmp_path, db):
     write(root / "insta/VID_20260101_084000_00_001.insv", b"insta")
     write(root / "phone/IMG_0002.HEIC",
           fixture.heic(fixture.exif_block("Apple", "Phone", "2026:01:01 08:50:00"), b"\0\0\1\x40\1x", (100, 80)))
-    write(root / "phone/PXL_20260101_030000123.mp4", b"This name is in UTC, so it is not used.")
+    write(root / "phone/PXL_20260101_030000123.mp4", b"This name is in UTC.")
     analyse(db, root, [EXIF])
-    [event, unknown] = library.overview(db)["events"]
-    assert event["files"] == 6 and unknown["files"] == 1
+    [event] = library.overview(db)["events"]
+    assert event["files"] == 7
+    pixel = places(db)["PXL_20260101_030000123.mp4"]
+    assert (pixel["taken"].isoformat(), pixel["source"], pixel["zone"]) == ("2026-01-01T08:30:00", library.ESTIMATED, None)
     assert event["cameras"]["Sony ILCE-TEST"] == 2  # Photo and video spell the maker differently.
     assert places(db)["DJI_20260101083000_0001_D.MP4"]["source"] == "file name"
     assert places(db)["C0001.MP4"]["source"] == "camera record"
@@ -201,3 +205,37 @@ def test_rescan_applies_new_file_types(tmp_path, db):
 ])
 def test_companions(a, b, same):
     assert (group_key(a) == group_key(b)) is same
+
+
+def test_dashcam_names_use_the_zone_of_the_closest_file(tmp_path, db):
+    root = tmp_path.resolve() / "r"
+    def span(start, length=60_000):
+        return f"{start}_{start + length}"
+    january, june, march = 1767236400000, 1780282800000, 1772334000000  # 03:00 UTC on the first of each month.
+    write(root / "a/1.MP4", fixture.sony_mp4("2026-01-01T08:00:00+05:30"))
+    write(root / "a/2.MP4", fixture.sony_mp4("2026-01-02T08:00:00+05:30"))
+    write(root / "a/3.MP4", fixture.sony_mp4("2026-06-01T05:00:00+02:00"))
+    names = {f"event-{span(january)}.jpeg": "2026-01-01T08:30:00", f".cam0001_{span(june)}.mp4": "2026-06-01T05:00:00",
+             f"cam0001_{span(march)}.mp4": "2026-03-01T08:30:00",  # Nothing is close, so the usual zone is used.
+             f"cam_{span(january, -5)}.mp4": None, f"cam_{span(january, 90_000_000)}.mp4": None,
+             "1767236400000.jpg": None, f"cam_{span(9999999990000, 5)}.mp4": None}
+    for name in names:
+        write(root / "b" / name, name.encode())
+    analyse(db, root, [EXIF])
+    found = places(db)
+    assert {n: found[n]["taken"] and found[n]["taken"].isoformat() for n in names} == names
+
+
+def test_utc_names_stay_undated_without_any_known_zone(tmp_path, db):
+    root = tmp_path.resolve() / "r"
+    write(root / "cam_1767236400000_1767236460000.mp4", b"a")
+    analyse(db, root, [EXIF])
+    assert library.build(db)[0]["taken"] is None
+
+
+def test_correction_survives_a_new_spelling(tmp_path, db):
+    root = tmp_path.resolve() / "r"
+    write(root / "a.dng", fixture.exif_block("samsung", "SM-1", "2026:01:01 08:10:00", "+05:30"))
+    analyse(db, root, [EXIF])
+    db.execute("INSERT INTO clock_corrections(camera,first,last,seconds,made_at) VALUES('samsung SM-1',NULL,NULL,3600,1)")
+    assert library.build(db)[0]["taken"].hour == 9

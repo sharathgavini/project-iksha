@@ -1,9 +1,9 @@
 {
  "schema_version": 1,
- "checkpoint": 14,
- "outcome": "Helper files of a Mac are no longer treated as media, and coverage counts copies under their own type",
+ "checkpoint": 15,
+ "outcome": "Dates for dashcam and Pixel names in UTC, and one spelling per camera",
  "branch": "claude/hopeful-ramanujan-e8auqz",
- "verified_base": "5150ed9",
+ "verified_base": "48e3f32",
  "task_ids": [
   "H01",
   "I05"
@@ -13,12 +13,12 @@
   "GitHub Actions workflow: tests"
  ],
  "results": [
-  "Fourth owner run at 5150ed9: dates and camera names on real JPEG, CR3, ARW, HEIC, MOV, MP4 and INSV files, sources unchanged, dates not yet checked by eye",
-  "It also showed thousands of helper files counted as videos, which led to this checkpoint"
+  "Owner run at 48e3f32 finished date analysis of the whole library, about 143,000 different files, with 5 files that could not be read",
+  "227 passed, 6 skipped as root on Python 3.12 and 3.13; 228 passed, 5 skipped as an unprivileged user"
  ],
  "skipped_checks": [
   "Dates and previews of real files checked by eye",
-  "DNG, CR2, NEF and MTS on real files",
+  "Inventory comparison after the full run",
   "Reading speed on a real share",
   "Real models, weights, GPU and accuracy",
   "HDR and 360 video"
@@ -31,5 +31,5 @@
   "A different volume mounted at the same path is reconciled as if its files replaced the old ones; history is kept",
   "A bind mount of a folder nested inside a source is not recognised as overlapping the state folder"
  ],
- "next_step": "Owner rescans, runs analyze --dates on the whole library and shares iksha coverage"
+ "next_step": "Owner runs verify on the whole library, about 0.6 to 1.1 TB of reading, and shares the summary"
 }

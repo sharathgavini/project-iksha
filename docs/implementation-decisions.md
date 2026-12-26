@@ -121,6 +121,15 @@ Their MP4 files have no ordinary camera tag. DJI writes the name into a data tra
 - **Product names:** DJI writes codes such as OW001 for some models. A short list turns known codes into names. An unknown code is shown as it is.
 - **Checked:** in an owner test, about 600 DJI and 12 Insta360 videos showed a camera name. Other models are tested with generated files only.
 
+### Names in UTC get an estimated time zone
+Some dashcams name a file by its start and end in milliseconds since 1970, and Pixel phones use UTC in names. The library shows local time, so Iksha takes the time zone of the closest file within three days that has one, or else the most common zone in the library. The source then says "time zone estimated".
+- **Alternative:** leave them undated, which was the first version. An owner test had thousands of such files.
+- **Limits:** the estimate is wrong for a trip abroad without other files that record a zone. A name with only one such number stays undated, because apps also use it for the time of saving.
+- **Known gap:** some phone videos record UTC without saying so, and have no time in their name. They are shown as written and can be hours off.
+
+### One spelling per camera
+Makers write their names differently in photos and videos, such as "samsung" and "Samsung". Iksha shows one spelling and keeps the original in the stored results.
+
 ### Hints about names contain no words
 `iksha coverage` also shows how names of undated files are built, such as `x WhatsApp Image 9999-99-99`. Every digit becomes 9 and every word outside a short fixed list becomes x.
 - **Not used as dates yet:** the time in a chat image name is when it was sent, not when it was taken. Whether to use it is an owner decision.
