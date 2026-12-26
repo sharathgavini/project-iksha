@@ -261,3 +261,17 @@ def outstanding(db: sqlite3.Connection, folder: str, stages: list[Stage]) -> dic
             (stage.name, stage.version, canonical(stage.settings), *kinds, *values)).fetchone()
         out[stage.name] = {"done": row["done"], "outstanding": row["total"] - row["done"]}
     return out
+
+
+def waiting(db: sqlite3.Connection, folder: str, stages: list[Stage]) -> int:
+    """Media files below a folder that any of the stages has not tried yet."""
+    where, values = scope_filter([folder])
+    parts, needed = [], []
+    for stage in stages:
+        kinds = sorted(stage.kinds)
+        parts.append(f"(kind IN ({','.join('?' * len(kinds))}) AND NOT EXISTS(SELECT 1 FROM stage_results r "
+                     "WHERE r.content_id=locations.content_id AND r.stage=? AND r.version=? AND r.settings=? "
+                     "AND r.state IN ('done','failed')))")
+        needed += [*kinds, stage.name, stage.version, canonical(stage.settings)]
+    return db.execute(f"SELECT count(*) FROM locations WHERE state='present' AND size>0 AND {where} AND ({' OR '.join(parts)})",
+                      (*values, *needed)).fetchone()[0]

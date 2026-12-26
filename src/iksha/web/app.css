@@ -66,3 +66,9 @@ audio { width: 100%; }
 fieldset { border: 1px solid var(--line); border-radius: 6px; margin: .5rem 0; padding: .5rem .75rem; display: grid; gap: .25rem; }
 input[type=radio] { min-height: 0; accent-color: var(--accent); }
 .clock-link { margin: 1.25rem 0 -1rem; font-size: .875rem; }
+#job { display: flex; flex-wrap: wrap; gap: .5rem 1rem; align-items: center; max-width: 66rem; margin: 0 auto 1rem;
+  padding: .75rem 1rem; background: var(--panel); border: 1px solid var(--accent); border-radius: 8px; }
+#job[hidden] { display: none; }
+#job span { flex: 1 1 16rem; font-variant-numeric: tabular-nums; }
+progress { accent-color: var(--accent); width: 12rem; }
+@media (max-width: 68rem) { #job { margin-inline: 1rem; } }

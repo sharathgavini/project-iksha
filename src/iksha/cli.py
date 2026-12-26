@@ -8,7 +8,6 @@ import os
 import sys
 import tempfile
 import time
-from dataclasses import replace
 from pathlib import Path
 
 from . import duplicates, fixture, library, paths, providers, report, web
@@ -17,8 +16,8 @@ from .content import ContentReader
 from .progress import amount, console
 from .db import CatalogueError, open_catalogue
 from .scanner import ScanBusy, Scanner, Scope
-from .exif import EXIF
-from .media import METADATA, STAGES, StageError, ToolMissing
+from .jobs import JobBusy, exclusive
+from .media import DATE_STAGES, METADATA, STAGES, StageError, ToolMissing
 from .stages import Analyzer
 
 EXIT = {"complete": 0, "partial": 3, "paused": 4, "cancelled": 4}
@@ -229,8 +228,7 @@ def do_providers(args) -> int:
 
 
 def do_analyze(args) -> int:
-    # Dates and cameras of photos need no other program, which saves hours in a large library.
-    wanted = [EXIF, replace(METADATA, kinds=frozenset({"video", "audio"}))] if args.dates else STAGES
+    wanted = DATE_STAGES if args.dates else STAGES
     if args.tags:  # Checked before any file is read, so a wrong choice cannot waste a long run.
         provider = providers.load_settings(args.state).select("vision-tags")
         if not args.json:
@@ -415,7 +413,7 @@ def parser() -> argparse.ArgumentParser:
 
     def command(name: str, run, text: str, as_json: bool = True):
         sub = commands.add_parser(name, help=text, description=text)
-        sub.set_defaults(run=run)
+        sub.set_defaults(run=run, command=name)
         if as_json:
             sub.add_argument("--json", action="store_true", help="machine-readable output")
         return sub
@@ -488,8 +486,12 @@ def main(argv: list[str] | None = None) -> int:
             stream.reconfigure(errors="backslashreplace")
     args = parser().parse_args(argv)
     try:
+        if args.command in ("fingerprint", "verify", "analyze") and not getattr(args, "plan", False):
+            open_catalogue(args.state).close()  # A clear message if there is none.
+            with exclusive(args.state):
+                return args.run(args)
         return args.run(args)
-    except (paths.PathError, CatalogueError, ScanBusy, StageError, ToolMissing, providers.Unavailable,
+    except (paths.PathError, CatalogueError, ScanBusy, JobBusy, StageError, ToolMissing, providers.Unavailable,
             providers.ConfigError, LookupError, FileExistsError) as error:
         print(f"iksha: {error}", file=sys.stderr)
         return 1

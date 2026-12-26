@@ -5,6 +5,9 @@ const status = document.getElementById("status");
 let view = "open";
 let timer = 0;
 let request = 0;
+let jobTimer = 0;
+let jobRunning = false;
+let plan = null;
 
 /* Text from the catalogue is only ever added as text, never as markup. */
 function el(tag, props = {}, ...children) {
@@ -59,20 +62,104 @@ function figures(items) {
 
 function folderRows(items) {
   return items.map((item) => {
-    const analysis = Object.values(item.analysis).reduce((sum, stage) => sum + stage.outstanding, 0);
     return el("tr", {},
       el("td", { class: "path" }, el("a", { href: `#folder/${item.dir_id}` }, item.path)),
       el("td", {}, el("span", { class: `state ${item.state}` }, item.state)),
       el("td", { class: "number" }, item.files.toLocaleString()),
       el("td", { class: "number" }, size(item.logical_bytes)),
       el("td", { class: "number" }, `${item.folders_complete} of ${item.folders}`),
-      el("td", { class: "number" }, analysis.toLocaleString()),
+      el("td", { class: "number" }, item.without_dates_read.toLocaleString()),
       el("td", {}, time(item.complete_as_of)));
   });
 }
 
 const FOLDER_HEADS = [["Folder"], ["State"], ["Files", "number"], ["Size", "number"], ["Folders listed", "number"],
-  ["Waiting for analysis", "number"], ["Complete as of"]];
+  ["Dates not read yet", "number"], ["Complete as of"]];
+
+const JOBS = { dates: "Reading dates", duplicates: "Checking duplicates" };
+
+function duration(value) {
+  const minutes = Math.round(value / 60);
+  if (minutes < 1) return "less than a minute";
+  return minutes < 60 ? `about ${minutes} min` : `about ${Math.floor(minutes / 60)} h ${minutes % 60} min`;
+}
+
+function outcome(job) {
+  if (job.state === "failed") return `${JOBS[job.kind]} failed: ${job.error}`;
+  if (job.state === "stopped") return `${JOBS[job.kind]} was stopped. Finished work is kept. Start it again to continue.`;
+  const { new: fresh, problems, notes } = job.result;
+  return [`${JOBS[job.kind]} is finished: ${fresh ? `${count(fresh, "new result")}` : "nothing new to read"}.`,
+    problems && `${count(problems, "file")} could not be read or compared. Some may be damaged. If the drive was disconnected, connect it and start again.`,
+    ...notes].filter(Boolean).join(" ");
+}
+
+/* Shown on every page and updated on its own, so that forms on the page are not disturbed. */
+async function showJob() {
+  clearTimeout(jobTimer);
+  let job;
+  try {
+    ({ job } = await api("/api/job"));
+  } catch (error) {
+    if (jobRunning) status.textContent = error.message;
+    jobTimer = setTimeout(showJob, 5000);
+    return;
+  }
+  const running = Boolean(job && job.state === "running");
+  const ended = jobRunning && !running;
+  const started = running && !jobRunning;
+  jobRunning = running;
+  const box = document.getElementById("job");
+  box.hidden = !job;
+  if (running) {
+    if (!box.querySelector("progress")) {
+      box.replaceChildren(el("strong", {}), el("progress", { max: "1", "aria-label": "Progress" }), el("span", {}),
+        el("button", { onclick: () => act("/api/job/stop", {}, "Stopping") }, "Stop"));
+    }
+    const [title, bar, details, stop] = box.children;
+    title.textContent = JOBS[job.kind];
+    if (job.files) bar.value = job.share; else bar.removeAttribute("value");
+    details.textContent = job.stopping ? "Stopping…" : [job.step || "Preparing",
+      job.files > 0 && `${job.done.toLocaleString()} of ${job.files.toLocaleString()} files`,
+      job.size > 0 && `${size(job.read)} of ${size(job.size)}`, job.size > 0 && job.read > 0 && `${size(Math.round(job.speed))}/s`,
+      job.seconds_left != null && `${duration(job.seconds_left)} left`].filter(Boolean).join(", ");
+    stop.disabled = job.stopping;
+    jobTimer = setTimeout(showJob, 1000);
+  } else if (job) {
+    box.replaceChildren(el("span", { role: "status" }, outcome(job)),
+      el("button", { onclick: () => { box.hidden = true; } }, "Close"));
+  }
+  if (started && ["", "overview"].includes(location.hash.slice(1))) render(); // The buttons are off while it runs.
+  if (ended && ["", "overview", "library", "duplicates"].includes(location.hash.slice(1))) render();
+}
+
+async function startJob(kind) {
+  plan = null;
+  await act("/api/job/start", { kind }, "");
+  showJob();
+}
+
+async function askDuplicates() {
+  try {
+    plan = await api("/api/plan");
+    await render();
+    document.getElementById("start-check").focus();
+  } catch (error) {
+    status.textContent = error.message;
+  }
+}
+
+function planCard() {
+  const least = plan.sample_bytes + plan.compare_bytes;
+  const nothing = !plan.files && !plan.samples && !plan.compare_bytes;
+  return el("article", { "aria-label": "Check duplicates" }, el("h3", {}, "Check duplicates"),
+    el("p", {}, nothing ? "All files that could have a copy were already checked."
+      : `Iksha has to read between ${size(least)} and about ${size(least + 3 * plan.bytes)}, depending on how many copies it finds. `
+        + "On a network drive this can take hours. You can stop at any time and continue later."),
+    el("p", { class: "note" }, "Files are only read. Nothing is deleted or changed."),
+    el("div", { class: "actions" },
+      el("button", { id: "start-check", onclick: () => startJob("duplicates") }, nothing ? "Check again" : "Start checking"),
+      el("button", { onclick: () => { plan = null; render(); } }, "Cancel")));
+}
 
 async function overview() {
   const data = await api("/api/overview");
@@ -88,10 +175,13 @@ async function overview() {
       running
         ? el("button", { onclick: () => act("/api/pause", { scan_id: running.scan_id }, "Pausing") }, "Pause scan")
         : el("button", {
-          disabled: !data.roots.length,
+          disabled: !data.roots.length || jobRunning,
           onclick: () => act("/api/scan", { dir_ids: data.roots.map((root) => root.dir_id) }, "Scan started"),
         }, "Scan all folders again"),
+      el("button", { disabled: !data.roots.length || Boolean(running) || jobRunning, onclick: () => startJob("dates") }, "Read dates"),
+      el("button", { disabled: !data.roots.length || Boolean(running) || jobRunning, onclick: askDuplicates }, "Check duplicates"),
       running && el("span", {}, `${count(running.folders_done, "folder")} done, ${running.folders_waiting} waiting`)),
+    plan && !jobRunning && planCard(),
     data.roots.length
       ? table("Selected folders", FOLDER_HEADS, folderRows(data.roots))
       : el("p", {}, "No folders yet. Add one with: iksha scan FOLDER"),
@@ -176,7 +266,7 @@ async function duplicates() {
     el("p", { class: "note" }, data.note),
     el("div", { class: "actions" }, el("label", { for: "view" }, "Show"), picker),
     waiting.count > 0 && el("p", {}, `${count(waiting.count, "file")} may match another file but could not be `
-      + "confirmed. Run: iksha verify"),
+      + "confirmed. Press “Check duplicates” on the Overview page."),
     data.groups.length ? data.groups.map(groupCard) : el("p", {}, "No groups in this view."),
   ];
 }
@@ -185,7 +275,7 @@ const seconds = (value) => `${Math.floor(value / 60)}:${(value % 60).toFixed(2).
 const fileName = (path) => path.split(/[\\/]/).pop();
 
 function describe(item) {
-  if (!item.metadata) return item.problem ? `Could not be read: ${item.problem}` : "Not analysed yet. Run: iksha analyze";
+  if (!item.metadata) return item.problem ? `Could not be read: ${item.problem}` : (item.kind === "photo" || item.kind === "raw" ? "" : "Not read yet. Press “Read dates” on the Overview page.");
   const { video, audio, duration } = item.metadata;
   return [duration && seconds(duration), video && `${video.width}×${video.height}`, video && video.codec, video && video.hdr,
     audio && `${audio.codec} sound`].filter(Boolean).join(", ");
@@ -200,7 +290,7 @@ async function recordings(after) {
         el("td", { class: "path" }, el("a", { href: `#recording/${item.content_id}` }, fileName(item.paths[0]))),
         el("td", {}, describe(item)), el("td", { class: "number" }, size(item.size)),
         el("td", { class: "number" }, item.paths.length), el("td", { class: "number" }, item.clips))))
-      : el("p", {}, "Nothing here yet. Run: iksha analyze"),
+      : el("p", {}, "Nothing here yet. Press “Read dates” on the Overview page."),
     data.next && el("a", { href: `#recordings/${data.next}` }, "Next page"),
   ];
 }
@@ -258,7 +348,7 @@ async function recording(id) {
   return [
     el("h2", { class: "path" }, fileName(item.paths[0])),
     el("p", {}, describe(item)),
-    player || ((item.metadata || item.kind === "raw") && el("img", {
+    player || ((item.metadata || item.kind === "raw" || item.kind === "photo") && el("img", {
       src: preview, alt: "", onerror: (event) => { event.target.hidden = true; },
     })),
     item.metadata && item.metadata.captured_at && el("p", { class: "note" },
@@ -271,7 +361,7 @@ async function recording(id) {
 }
 
 const SOURCE = {
-  missing: "The recording is missing", unidentified: "The file changed. Run: iksha analyze",
+  missing: "The recording is missing", unidentified: "The file changed. Press “Read dates” on the Overview page",
   replaced: "The file was replaced. Check it before you link this clip to the new version",
 };
 
@@ -302,7 +392,7 @@ async function library() {
   return [
     el("h2", {}, "Library"),
     el("p", { class: "note" }, "A view by year, event and camera. Your files stay where they are."),
-    data.not_analysed > 0 && el("p", {}, `${count(data.not_analysed, "media file")} not analysed yet and not shown. Run: iksha analyze --dates`),
+    data.not_analysed > 0 && el("p", {}, `${count(data.not_analysed, "media file")} not analysed yet and not shown. Press “Read dates” on the Overview page.`),
     years.map((year) => table(year, [["Event"], ["Cameras"], ["Files", "number"], ["Size", "number"]],
       data.events.filter((event) => event.year === year).map((event) => el("tr", {},
         el("td", { class: "path" }, el("a", { href: eventLink(event.year, event.event) }, event.event)),
@@ -476,5 +566,6 @@ async function render() {
   }
 }
 
+showJob();
 addEventListener("hashchange", async () => { await render(); main.focus(); });
 render();

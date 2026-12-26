@@ -12,6 +12,7 @@ import tempfile
 import threading
 from collections.abc import Iterator
 from contextlib import contextmanager
+from dataclasses import replace
 from pathlib import Path
 
 from . import containers
@@ -231,6 +232,8 @@ def _probe(job: StageInput) -> dict:
 # Raw photos need another tool, so they are not probed.
 METADATA = Stage("metadata", "4", _probe, frozenset({"video", "audio", "photo"}))
 STAGES = [*BUILT_IN, METADATA, EXIF]
+# Dates and cameras of photos need no other program, which saves hours in a large library.
+DATE_STAGES = [EXIF, replace(METADATA, kinds=frozenset({"video", "audio"}))]
 
 
 class Previews:

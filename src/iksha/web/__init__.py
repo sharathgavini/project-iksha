@@ -22,7 +22,9 @@ from urllib.parse import parse_qs, urlsplit
 
 from .. import clips, duplicates, library, paths, report
 from ..db import CatalogueError, open_catalogue
+from ..content import ContentReader
 from ..enumerate import LocalFiles, signature
+from ..jobs import KINDS, Job, JobBusy
 from ..media import Previews, StageError, ToolMissing
 from ..scanner import ScanBusy, Scanner, Scope
 
@@ -101,6 +103,10 @@ def library_event(db, query) -> dict:
     return library.event(db, query.get("year", ""), query.get("event", ""), query.get("camera"))
 
 
+def plan(db, query) -> dict:
+    return ContentReader(db).plan()
+
+
 # Write routes: (server, db, body) -> data
 
 def decide(server, db, body) -> dict:
@@ -172,11 +178,23 @@ def remove_clock(server, db, body) -> dict:
     return {}
 
 
-READ: dict[str, Callable] = {"/api/overview": overview, "/api/folder": folder, "/api/duplicates": groups,
+def start_job(server, db, body) -> dict:
+    server.start_job(body.get("kind"))
+    return {}
+
+
+def stop_job(server, db, body) -> dict:
+    if server.job:
+        server.job.stop()
+    return {}
+
+
+READ: dict[str, Callable] = {"/api/plan": plan, "/api/overview": overview, "/api/folder": folder, "/api/duplicates": groups,
                              "/api/recordings": recordings, "/api/recording": recording, "/api/clips": all_clips,
                              "/api/library": library_overview, "/api/library/event": library_event}
 WRITE: dict[str, Callable] = {
     "/api/decision": decide, "/api/protect": protect, "/api/scan": rescan, "/api/pause": stop_scan,
+    "/api/job/start": start_job, "/api/job/stop": stop_job,
     "/api/library/name": name_event, "/api/clock": fix_clock,
     "/api/clock/remove": remove_clock, "/api/clip": save_clip, "/api/clip/remove": remove_clip, "/api/clip/relink": relink_clip,
 }
@@ -188,12 +206,23 @@ class ReviewServer(ThreadingHTTPServer):
     def __init__(self, state: str, port: int):
         self.state, self.token = state, secrets.token_urlsafe(32)
         self._scan: threading.Thread | None = None
+        self.job: Job | None = None
         self._lock = threading.Lock()
         self.previews = Previews(state)
         super().__init__((HOST, port), Handler)
         self.hosts = {f"{HOST}:{self.server_port}", f"localhost:{self.server_port}"}
         self.cookie = f"iksha_{self.server_port}"  # Cookies are shared between ports, so the name is not.
         self.address = f"http://{HOST}:{self.server_port}/?token={self.token}"
+
+    def start_job(self, kind: object) -> None:
+        if not isinstance(kind, str) or kind not in KINDS:
+            raise BadRequest("unknown job")
+        with self._lock:
+            if self.job and self.job.running:
+                raise JobBusy("Iksha is already working. Stop that first, or wait until it ends.")
+            if self._scan and self._scan.is_alive():
+                raise JobBusy("a scan is running; wait until it ends or pause it")
+            self.job = Job(self.state, kind)
 
     def start_scan(self, dir_ids: object) -> None:
         """Scan folders again that were selected before. New folders are added on the command line."""
@@ -202,6 +231,8 @@ class ReviewServer(ThreadingHTTPServer):
         with self._lock:
             if self._scan and self._scan.is_alive():
                 raise ScanBusy("a scan is already running")
+            if self.job and self.job.running:
+                raise JobBusy("Iksha is reading files; stop that first or wait until it ends")
             db = open_catalogue(self.state)
             try:
                 known = {r["dir_id"]: r["path"] for r in db.execute(
@@ -237,7 +268,10 @@ class ReviewServer(ThreadingHTTPServer):
             db.close()
 
     def close(self) -> None:
-        """Pause a running scan, so that it can be resumed, and stop listening."""
+        """Pause a running scan, so that it can be resumed, stop a running job and stop listening."""
+        if self.job and self.job.running:
+            self.job.stop()
+            self.job.join(timeout=10)
         if self._scan and self._scan.is_alive():
             db = open_catalogue(self.state)
             try:
@@ -306,6 +340,9 @@ class Handler(BaseHTTPRequestHandler):
         if url.path in ("/media/preview", "/media/play"):
             send = self._preview if url.path == "/media/preview" else self._play
             return self._run(lambda db: send(db, query))
+        if url.path == "/api/job":  # Asked every second, so it does not open the catalogue.
+            job = self.server.job
+            return self._json(HTTPStatus.OK, {"job": job and job.show()})
         if url.path not in READ:
             return self._refuse(HTTPStatus.NOT_FOUND, "not found")
         self._run(lambda db: READ[url.path](db, query))
@@ -399,7 +436,7 @@ class Handler(BaseHTTPRequestHandler):
             self._json(HTTPStatus.BAD_REQUEST, {"error": str(error)})
         except LookupError as error:
             self._json(HTTPStatus.NOT_FOUND, {"error": str(error.args[0] if error.args else error)})
-        except (ScanBusy, paths.PathError, CatalogueError, StageError, ToolMissing) as error:
+        except (ScanBusy, JobBusy, paths.PathError, CatalogueError, StageError, ToolMissing) as error:
             self._json(HTTPStatus.CONFLICT, {"error": str(error)})
         else:
             if data is not None:  # Media routes have already answered.

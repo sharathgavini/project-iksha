@@ -139,6 +139,12 @@ A Mac writes `._IMG_1.JPG` next to `IMG_1.JPG` on network shares. Such files sta
 - **Alternative:** treat them by their extension, which was the first version. An owner test then showed thousands of them as videos without a date.
 - **Limit:** only the name is checked, so a real photo whose name starts with `._` is also left out. `iksha summary` shows how many there are.
 
+### Long work can start from the page
+The review page has buttons for reading dates and checking duplicates, with progress and a Stop button. Before a duplicate check it shows how much has to be read.
+- **Alternative:** a background service, which would continue after Iksha is closed. It is harder to install, to notice and to stop. The job therefore runs inside `iksha review` and ends with it. Finished files are kept.
+- **One at a time:** a lock file next to the catalogue stops two windows from reading the same files twice. The system frees it if a program is killed.
+- **Stopping:** Stop also works in the middle of a large file, which is then read again from its start.
+
 ### Long work shows progress and can stop
 `verify`, `fingerprint` and `analyze` print an estimate every ten seconds. `--minutes` stops them between files, and `verify --plan` shows the amount beforehand. Progress lines contain no file names.
 - **Cost:** a very large file is finished before the time limit applies.

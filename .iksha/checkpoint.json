@@ -1,11 +1,11 @@
 {
  "schema_version": 1,
- "checkpoint": 15,
- "outcome": "Dates for dashcam and Pixel names in UTC, and one spelling per camera",
+ "checkpoint": 16,
+ "outcome": "Read dates and Check duplicates can be started, watched and stopped on the review page",
  "branch": "claude/hopeful-ramanujan-e8auqz",
- "verified_base": "48e3f32",
+ "verified_base": "7750953",
  "task_ids": [
-  "H01",
+  "C04",
   "I05"
  ],
  "commands": [
@@ -13,8 +13,8 @@
   "GitHub Actions workflow: tests"
  ],
  "results": [
-  "Owner run at 48e3f32 finished date analysis of the whole library, about 143,000 different files, with 5 files that could not be read",
-  "227 passed, 6 skipped as root on Python 3.12 and 3.13; 228 passed, 5 skipped as an unprivileged user"
+  "237 passed, 6 skipped as root on Python 3.12 and 3.13; 238 passed, 5 skipped as an unprivileged user",
+  "Browser check with 4.8 GB of generated files: start, progress, stop, continue, photo preview, no errors or outside requests"
  ],
  "skipped_checks": [
   "Dates and previews of real files checked by eye",
@@ -31,5 +31,5 @@
   "A different volume mounted at the same path is reconciled as if its files replaced the old ones; history is kept",
   "A bind mount of a folder nested inside a source is not recognised as overlapping the state folder"
  ],
- "next_step": "Owner runs verify on the whole library, about 0.6 to 1.1 TB of reading, and shares the summary"
+ "next_step": "Owner updates, opens the review page and runs Check duplicates on the whole library"
 }
