@@ -279,6 +279,16 @@ def test_reasons_tell_a_change_from_a_drive_that_does_not_answer(tmp_path, db):
     assert seen(like(st_mtime_ns=info.st_mtime_ns + 10**9)) == ["changed"]
 
 
+def test_totals_do_not_depend_on_the_number_of_groups_shown(tmp_path, db):
+    root = tmp_path.resolve() / "r"
+    copies(root, "a/x.mp4", "b/y.mp4")
+    copies(root, "a/1.mp4", "b/2.mp4", seed="other")
+    confirm(db, root)
+    for limit in (0, 1, 5):
+        data = duplicates.summary(db, limit=limit)
+        assert (len(data["groups"]), data["groups_total"], data["excess_bytes"]) == (min(limit, 2), 2, 2000)
+
+
 def test_two_copies_beside_each_other_are_not_a_set_of_their_own(tmp_path, db):
     root = tmp_path.resolve() / "r"
     copies(root, "a/x.JPG", "a/x.jpeg")

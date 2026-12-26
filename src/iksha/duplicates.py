@@ -322,7 +322,7 @@ def summary(db: sqlite3.Connection, folders: list[str] | None = None, files: Loc
             if VIEWS[view](group):
                 yield (group["excess_bytes"], group["size"], -number), group
 
-    top = [group for _, group in heapq.nlargest(limit, counted(), key=lambda item: item[0])]
+    top = [group for _, group in heapq.nlargest(max(limit, 1), counted(), key=lambda item: item[0])]
     return {
         "schema": report.SCHEMA,
         "folders": [paths.show(os.fspath(f)) for f in folders or []],
@@ -332,5 +332,5 @@ def summary(db: sqlite3.Connection, folders: list[str] | None = None, files: Loc
         "protections": protections(db),
         "away": sum(copies[r] for r in ("missing", "gone", "unreachable", "changed", "touched")),
         "note": "Logical estimate. Snapshots, shared blocks and compression can change what is physically recovered.",
-        "groups": top, "unresolved": unresolved(db, folders),
+        "groups": top[:limit], "unresolved": unresolved(db, folders),
     }
