@@ -34,10 +34,16 @@ class Progress:
         self.stopped = self._stop = False
         self.start("", 0, 0)
 
-    def start(self, title: str, files: int, size: int) -> None:
+    def start(self, title: str, files: int, size: int, speed: bool = True) -> None:
+        self.speed = speed  # False if the size only weighs the files, because not all of it is read.
         self.title, self.files, self.size = title, files, size
         self.done = self.read = 0
         self.began = self.last = self.now()
+
+    def skip(self, size: int) -> None:
+        """A file turned out to need no work."""
+        self.files -= 1
+        self.size -= size
 
     def stop(self) -> None:
         """Stop soon. May be called from another thread."""
@@ -60,7 +66,7 @@ class Progress:
             return
         self.last, passed = now, now - self.began
         line = f"{self.title}: {self.done:,} of {self.files:,} files"
-        if self.size:
+        if self.size and self.speed:
             line += f", {amount(self.read)} of {amount(self.size)}, {amount(self.read / passed)}/s"
         if (left := self.left()) is not None:
             line += f", {span(left)} left"

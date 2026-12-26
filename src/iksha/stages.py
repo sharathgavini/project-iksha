@@ -33,6 +33,7 @@ class StageInput:
     size: int
     inputs: dict[str, Any]
     context: str
+    tick: Callable[[float], None] = lambda share: None  # Slow stages report progress here, which can also stop them.
 
 
 @dataclass(frozen=True, slots=True)
@@ -45,6 +46,7 @@ class Stage:
     needs: tuple[str, ...] = ()
     # For stages that use a sidecar or the path. The returned text becomes part of the result key.
     context: Callable[[sqlite3.Connection, sqlite3.Row], str] | None = None
+    slow: bool = False  # Its progress is estimated from file sizes instead of from the number of files.
 
 
 class StageError(RuntimeError):
@@ -77,14 +79,19 @@ class Analyzer:
         self.problems.clear()
         where, values = scope_filter(folders)
         counts = {s.name: Counter(ran=0, reused=0, failed=0, busy=0, blocked=0, unavailable=0) for s in self.stages}
-        contents = [r[0] for r in self.db.execute(
-            f"SELECT DISTINCT content_id FROM locations WHERE content_id IS NOT NULL AND state='present' AND {where} "
-            "ORDER BY content_id", values)]
-        self.progress.start("Analysing", len(contents), 0)
-        for content_id in contents:
+        kinds = sorted(frozenset().union(*(s.kinds for s in self.stages)))
+        contents = self.db.execute(
+            f"SELECT content_id, max(size) FROM locations WHERE content_id IS NOT NULL AND state='present' AND {where} "
+            f"AND kind IN ({','.join('?' * len(kinds))}) GROUP BY content_id ORDER BY content_id", (*values, *kinds)).fetchall()
+        slow = any(s.slow for s in self.stages)
+        self.progress.start("Looking at videos" if slow else "Analysing", len(contents),
+                            sum(r[1] for r in contents) if slow else 0, speed=False)
+        for content_id, size in contents:
             if self.progress.expired():
                 break
-            self.progress.add(files=1)
+            if not slow:
+                self.progress.add(files=1)
+            self._ticked, fresh = 0, False
             rows = self.db.execute(
                 f"SELECT * FROM locations WHERE content_id=? AND state='present' AND {where} ORDER BY path",
                 (content_id, *values)).fetchall()
@@ -99,9 +106,14 @@ class Analyzer:
                 for context, copies in by_context.items():
                     outcome, result = self._stage(stage, content_id, context, copies, done, retry_failed)
                     counts[stage.name][outcome] += 1
+                    fresh = fresh or stage.slow and outcome == "ran"
                     if result:
                         for row in copies:
                             done[(stage.name, row["path"])] = result
+            if fresh:
+                self.progress.add(size - self._ticked, files=1)
+            elif slow:  # Known from an earlier run. Counting it would make the estimate far too short.
+                self.progress.skip(size)
         return {name: dict(count) for name, count in counts.items()}
 
     def _stage(self, stage, content_id, context, copies, done, retry_failed):
@@ -120,6 +132,12 @@ class Analyzer:
                 "failed" if existing["state"] == "failed" else "busy", None)
         outputs = {name: json.loads(row["output"]) for name, row in inputs.items()}
         error, attempts = None, 0
+
+        def tick(share: float) -> None:
+            now = max(self._ticked, int(share * info.st_size))
+            now, self._ticked = now - self._ticked, now
+            self.progress.add(now)
+
         for row in copies:
             try:
                 with guarded(self.files, paths.text(row["path"])) as (handle, info):
@@ -127,7 +145,7 @@ class Analyzer:
                         continue
                     with self._renewed(result_id):
                         output = canonical(stage.run(
-                            StageInput(handle, paths.text(row["path"]), info.st_size, outputs, context)))
+                            StageInput(handle, paths.text(row["path"]), info.st_size, outputs, context, tick)))
             except OSError:
                 continue  # Unreadable or changed during the stage. Another copy may still work.
             except StageUnavailable as problem:

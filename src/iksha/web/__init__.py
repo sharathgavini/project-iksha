@@ -12,6 +12,7 @@ import json
 import os
 import re
 import secrets
+import sys
 import threading
 import time
 from collections.abc import Callable
@@ -21,7 +22,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib import resources
 from urllib.parse import parse_qs, urlsplit
 
-from .. import clips, duplicates, library, paths, report
+from .. import clips, duplicates, library, paths, report, suggest
 from ..db import CatalogueError, open_catalogue
 from ..content import ContentReader
 from ..desktop import DesktopError, FolderDialog
@@ -97,13 +98,29 @@ def all_clips(server, db, query) -> dict:
     return {"items": clips.listing(db, label=query.get("label")), "labels": clips.labels(db)}
 
 
+def _library(db) -> dict:
+    items = library.build(db)
+    return {"items": items, "overview": library.overview(db, items=items)}
+
+
 def library_overview(server, db, query) -> dict:
-    return server.library(db)["overview"]
+    return server.remember("library", db, _library)["overview"]
 
 
 def library_event(server, db, query) -> dict:
     return library.event(db, query.get("year", ""), query.get("event", ""), query.get("camera"),
-                         items=server.library(db)["items"])
+                         items=server.remember("library", db, _library)["items"])
+
+
+def suggestions(server, db, query) -> dict:
+    view = query.get("view", "open")
+    if view not in suggest.VIEWS:
+        raise BadRequest("unknown view")
+    return suggest.show(server.remember("suggestions", db, lambda db: suggest.build(db, server.judged)), view, min(_number(query, "limit", 50), 500))
+
+
+def look_places(server, db, query) -> dict:
+    return {"places": suggest.places(db)}
 
 
 def plan(server, db, query) -> dict:
@@ -118,6 +135,14 @@ def decide(server, db, body) -> dict:
     if decision not in (("keep", None) if location_id else ("dismiss", "revisit", None)):
         raise BadRequest("unknown decision")
     duplicates.decide(db, _number(body, "content_id"), decision, location_id)
+    return {}
+
+
+def judge(server, db, body) -> dict:
+    decision = body.get("decision")
+    if decision not in (*suggest.DECISIONS, None):
+        raise BadRequest("unknown decision")
+    suggest.decide(db, _number(body, "content_id"), decision)
     return {}
 
 
@@ -191,7 +216,13 @@ def choose_folder(server, db, body) -> dict:
 
 
 def start_job(server, db, body) -> dict:
-    server.start_job(body.get("kind"))
+    folders = None
+    if body.get("dir_id") is not None:
+        row = db.execute("SELECT path FROM directories WHERE dir_id=?", (_number(body, "dir_id"),)).fetchone()
+        if row is None:
+            raise LookupError("no such folder")
+        folders = [paths.text(row[0])]
+    server.start_job(body.get("kind"), folders)
     return {}
 
 
@@ -203,9 +234,10 @@ def stop_job(server, db, body) -> dict:
 
 READ: dict[str, Callable] = {"/api/plan": plan, "/api/overview": overview, "/api/folder": folder, "/api/duplicates": groups,
                              "/api/recordings": recordings, "/api/recording": recording, "/api/clips": all_clips,
-                             "/api/library": library_overview, "/api/library/event": library_event}
+                             "/api/library": library_overview, "/api/library/event": library_event,
+                             "/api/suggestions": suggestions, "/api/look/places": look_places}
 WRITE: dict[str, Callable] = {
-    "/api/decision": decide, "/api/protect": protect, "/api/scan": rescan, "/api/pause": stop_scan,
+    "/api/judge": judge, "/api/decision": decide, "/api/protect": protect, "/api/scan": rescan, "/api/pause": stop_scan,
     "/api/folder/add": add_folder, "/api/folder/choose": choose_folder,
     "/api/job/start": start_job, "/api/job/stop": stop_job,
     "/api/library/name": name_event, "/api/clock": fix_clock,
@@ -245,7 +277,9 @@ class ReviewServer(ThreadingHTTPServer):
         self.job: Job | None = None
         self.dialog = FolderDialog()
         self.files = RememberedFiles()
-        self._library_lock, self._library, self._library_key, self._library_made = threading.Lock(), None, None, 0.0
+        self._views_lock = threading.Lock()
+        self.judged: dict[str, dict] = {}  # Speeds up the review list after each decision.
+        self._views: dict[str, tuple[tuple, float, dict]] = {}
         self._watch = None  # A connection that notices when any other one changed the catalogue.
         self.edits = 0
         self._lock = threading.Lock()
@@ -255,7 +289,11 @@ class ReviewServer(ThreadingHTTPServer):
         self.cookie = f"iksha_{self.server_port}"  # Cookies are shared between ports, so the name is not.
         self.address = f"http://{HOST}:{self.server_port}/?token={self.token}"
 
-    def start_job(self, kind: object) -> None:
+    def handle_error(self, request, client_address) -> None:
+        if not isinstance(sys.exception(), ConnectionError):  # The browser closed a connection, which is normal.
+            super().handle_error(request, client_address)
+
+    def start_job(self, kind: object, folders: list[str] | None = None) -> None:
         if not isinstance(kind, str) or kind not in KINDS:
             raise BadRequest("unknown job")
         with self._lock:
@@ -264,27 +302,24 @@ class ReviewServer(ThreadingHTTPServer):
             if self._scan and self._scan.is_alive():
                 raise JobBusy("a scan is running; wait until it ends or pause it")
             self.files.forget()
-            self.job = Job(self.state, kind)
+            self.job = Job(self.state, kind, folders)
 
     @property
     def busy(self) -> bool:
         return bool(self.job and self.job.running or self._scan and self._scan.is_alive())
 
-    def library(self, db) -> dict:
-        """The library view, built again only after a change. It takes seconds for a large catalogue."""
-        with self._library_lock:  # A second request waits for the first result instead of doing the same work.
+    def remember(self, name: str, db, build: Callable) -> dict:
+        """A view of the whole catalogue, built again only after a change. It takes seconds for a large one."""
+        with self._views_lock:  # A second request waits for the first result instead of doing the same work.
             if self._watch is None:
                 self._watch = open_catalogue(self.state, shared=True)
             key = (self.edits, self._watch.execute("PRAGMA data_version").fetchone()[0])
+            old, made, view = self._views.get(name, (None, 0.0, {}))
             # A running job changes the catalogue all the time, so its results may show up to a minute late.
-            fresh = key == self._library_key or (
-                self.busy and self._library and key[0] == self._library_key[0]
-                and time.monotonic() - self._library_made < 60)
-            if not fresh:
-                items = library.build(db)
-                self._library = {"items": items, "overview": library.overview(db, items=items)}
-                self._library_key, self._library_made = key, time.monotonic()
-            return self._library
+            if key != old and not (self.busy and old and key[0] == old[0] and time.monotonic() - made < 60):
+                view = build(db)
+                self._views[name] = (key, time.monotonic(), view)
+            return view
 
     def add_folder(self, raw: object) -> str:
         """Add one folder and scan it. This is the only route that takes a path, and it needs the session like all others."""
@@ -372,7 +407,7 @@ class ReviewServer(ThreadingHTTPServer):
             finally:
                 db.close()
             self._scan.join(timeout=10)
-        with self._library_lock:
+        with self._views_lock:
             if self._watch:
                 self._watch.close()
                 self._watch = None

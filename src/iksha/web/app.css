@@ -73,3 +73,10 @@ input[type=radio] { min-height: 0; accent-color: var(--accent); }
 progress { accent-color: var(--accent); width: 12rem; }
 @media (max-width: 68rem) { #job { margin-inline: 1rem; } }
 #folder-path { flex: 1 1 20rem; min-width: 0; }
+.suggestion { display: flex; flex-wrap: wrap; gap: 1rem; }
+.suggestion img { width: 12rem; height: 7rem; object-fit: contain; }
+.suggestion > div { flex: 1 1 18rem; min-width: 0; }
+.suggestion h4, .suggestion p { margin: 0; }
+.suggestion ul { margin: .5rem 0; padding-left: 1.25rem; }
+.suggestion .path { min-width: 0; }
+.small { min-height: 0; padding: .1rem .5rem; font-size: .875rem; }

@@ -77,7 +77,7 @@ function folderRows(items) {
 const FOLDER_HEADS = [["Folder"], ["State"], ["Files", "number"], ["Size", "number"], ["Folders listed", "number"],
   ["Dates not read yet", "number"], ["Complete as of"]];
 
-const JOBS = { dates: "Reading dates", duplicates: "Checking duplicates" };
+const JOBS = { dates: "Reading dates", duplicates: "Checking duplicates", look: "Looking at videos" };
 
 function duration(value) {
   const minutes = Math.round(value / 60);
@@ -129,13 +129,13 @@ async function showJob() {
     box.replaceChildren(el("span", { role: "status" }, outcome(job)),
       el("button", { onclick: () => { box.hidden = true; } }, "Close"));
   }
-  if (started && ["", "overview"].includes(location.hash.slice(1))) render(); // The buttons are off while it runs.
-  if (ended && ["", "overview", "library", "duplicates"].includes(location.hash.slice(1))) render();
+  if (started && ["", "overview", "review"].includes(location.hash.slice(1))) render(); // The buttons are off while it runs.
+  if (ended && ["", "overview", "library", "duplicates", "review"].includes(location.hash.slice(1))) render();
 }
 
-async function startJob(kind) {
+async function startJob(kind, more = {}) {
   plan = null;
-  await act("/api/job/start", { kind }, "");
+  await act("/api/job/start", { kind, ...more }, "");
   showJob();
 }
 
@@ -320,6 +320,91 @@ async function duplicates() {
   ];
 }
 
+const SOUND = { none: "no sound was recorded", quiet: "very quiet", heard: "there is sound, so listen first", unknown: "the sound could not be checked" };
+const LEVELS = {
+  1: ["The whole video, without much sound", "Some may have been recorded by accident. These are quick to check."],
+  2: ["The whole video, but with sound", "Someone may be talking, so listen before you decide."],
+  3: ["Only a part of the video", "The rest looks normal, so the video itself is probably worth keeping."],
+};
+const JUDGE = [["keep", "Worth keeping"], ["discard", "Not needed"], ["unsure", "Not sure"]];
+let judged = "open";
+
+/* Ends are rounded down, because a clip must not end after its recording. */
+const clock3 = (value) => Math.floor(value * 1000) / 1000;
+const minutes = (value) => `${Math.floor(value / 60)}:${String(Math.floor(value % 60)).padStart(2, "0")}`;
+
+function suggestion(item) {
+  const name = fileName(item.path);
+  return el("article", { "aria-label": name, class: "suggestion" },
+    el("img", { src: `/media/preview?id=${item.content_id}`, alt: "", loading: "lazy", onerror: (event) => { event.target.hidden = true; } }),
+    el("div", {},
+      el("h4", { class: "path" }, el("a", { href: `#recording/${item.content_id}` }, name)),
+      el("p", { class: "note path" }, `${minutes(item.duration)} long, ${size(item.size)}${item.copies > 1 ? `, ${item.copies} copies` : ""}. ${item.path}`),
+      el("ul", {}, item.findings.map((found) => el("li", {},
+        el("a", { href: `#recording/${item.content_id}/${clock3(found.start)}` }, `${minutes(found.start)} to ${minutes(found.end)}`),
+        `: ${found.text}, ${SOUND[found.sound]} `,
+        found.end - found.start > 0.1 && el("button", {
+          class: "small", "aria-label": `Save ${minutes(found.start)} to ${minutes(found.end)} of ${name} as a clip`,
+          onclick: () => act("/api/clip", {
+            content_id: item.content_id, start: clock3(found.start), end: clock3(found.end), labels: [found.text.split(",")[0]],
+          }, "Clip saved. You can change it on the page of the recording."),
+        }, "Save as clip")))),
+      el("div", { class: "actions" }, JUDGE.map(([value, label]) => el("button", {
+        "aria-pressed": String(item.decision === value), "aria-label": `${label}: ${name}`,
+        onclick: () => act("/api/judge", { content_id: item.content_id, decision: item.decision === value ? null : value }, "Saved"),
+      }, label)))));
+}
+
+async function askLook(event) {
+  const button = event.currentTarget;
+  button.disabled = true;
+  try {
+    const { places } = await api("/api/look/places");
+    showCard(lookCard(places), places.length ? "look-folder" : "look-close");
+  } catch (error) { status.textContent = error.message; }
+  button.disabled = false;
+}
+
+function lookCard(places) {
+  const close = el("button", { type: "button", id: "look-close", onclick: () => showCard(null) }, places.length ? "Cancel" : "Close");
+  if (!places.length) return el("article", { "aria-label": "Look at videos" }, el("p", {}, "There are no videos left to look at."), close);
+  const picker = el("select", { id: "look-folder", required: true }, el("option", { value: "" }, "Choose a folder"),
+    places.map((place) => el("option", { value: place.dir_id }, `${place.path} (${count(place.files, "video")}, ${size(place.bytes)})`)));
+  return el("article", { "aria-label": "Look at videos" }, el("h3", {}, "Look at videos"),
+    el("p", {}, "Iksha measures brightness, sharpness, movement and sound. Start with one folder to see how long it takes. "
+      + "You can stop at any time and continue later."),
+    el("p", { class: "note" }, "Files are only read. Nothing is sent anywhere, and no AI is used."),
+    el("form", { class: "stack", onsubmit: (event) => { event.preventDefault(); startJob("look", { dir_id: Number(picker.value) }); } },
+      el("label", { for: picker.id }, "Folder, including the folders inside it"), picker,
+      el("div", { class: "actions" }, el("button", { type: "submit" }, "Start looking"), close)));
+}
+
+async function review() {
+  const data = await api(`/api/suggestions?view=${encodeURIComponent(judged)}`);
+  const { counts } = data;
+  const picker = el("select", { id: "judged", onchange: (event) => { judged = event.target.value; render(); } },
+    [["open", "To review"], ...JUDGE].map(([value, label]) => el("option", { value, selected: value === judged }, `${label} (${data.views[value].toLocaleString()})`)));
+  const groups = judged === "open" ? Object.entries(LEVELS) : [["", ["", ""]]];
+  return [
+    el("h2", {}, "Review"),
+    el("p", {}, "Videos that may be worth a look first. These are only hints: a dark or still video can still matter to you."),
+    figures([["Looked at", counts.looked.toLocaleString()], ["Not looked at yet", counts.waiting.toLocaleString()],
+      ["Could not be read", counts.failed.toLocaleString()]]),
+    el("div", { class: "actions" }, el("button", { disabled: jobRunning || !counts.videos, onclick: askLook }, "Look at videos"),
+      el("label", { for: "judged" }, "Show"), picker),
+    el("div", { id: "card" }),
+    ...groups.flatMap(([level, [title, text]]) => {
+      const items = data.items.filter((item) => !level || String(item.level) === level);
+      return items.length ? [title && el("h3", {}, title), text && el("p", { class: "note" }, text), ...items.map(suggestion)] : [];
+    }),
+    data.total > data.items.length && el("p", {}, `Showing the first ${data.items.length} of ${data.total.toLocaleString()}. Decide on some to see more.`),
+    !data.items.length && el("p", {}, judged !== "open" ? "No videos in this view."
+      : counts.looked ? "Nothing to check in the videos that Iksha has looked at." : "Press “Look at videos” to begin."),
+    data.judged.length > 0 && table("How well the hints fit your decisions", [["Hint"], ...JUDGE.map(([, label]) => [label, "number"])],
+      data.judged.map((row) => el("tr", {}, el("td", {}, row.text), JUDGE.map(([value]) => el("td", { class: "number" }, row[value]))))),
+  ];
+}
+
 const seconds = (value) => `${Math.floor(value / 60)}:${(value % 60).toFixed(2).padStart(5, "0")}`;
 const fileName = (path) => path.split(/[\\/]/).pop();
 
@@ -383,7 +468,7 @@ function playRange(player, clip) {
   player.play().then(stop, (error) => { status.textContent = `Playback failed: ${error.message}`; });
 }
 
-async function recording(id) {
+async function recording(id, at) {
   const item = await api(`/api/recording?id=${encodeURIComponent(id)}`);
   const src = `/media/play?id=${item.location_id}`;
   const failed = () => { status.textContent = "Your browser cannot play this format. Clips can still be edited."; };
@@ -392,8 +477,9 @@ async function recording(id) {
   const player = !timed ? null : item.metadata.video
     ? el("video", { src, controls: true, preload: "metadata", poster: preview, onerror: failed })
     : el("audio", { src, controls: true, preload: "metadata", onerror: failed });
-  if (player && page.time && page.id === id) player.currentTime = page.time;
-  page = { id, player };
+  if (player && page.time && page.id === id && page.at === at) player.currentTime = page.time;
+  else if (player && Number(at) > 0) player.currentTime = Number(at);
+  page = { id, at, player };
   return [
     el("h2", { class: "path" }, fileName(item.paths[0])),
     el("p", {}, describe(item)),
@@ -574,9 +660,9 @@ async function eventPage(year, name) {
 
 let page = {};
 const SECTION = {
-  library: "library", event: "library", clock: "library", duplicates: "duplicates", recordings: "recordings", recording: "recordings", clips: "clips",
+  review: "review", library: "library", event: "library", clock: "library", duplicates: "duplicates", recordings: "recordings", recording: "recordings", clips: "clips",
 };
-const PAGES = { library, event: eventPage, clock, duplicates, folder, recordings, recording, clips: clipList };
+const PAGES = { review, library, event: eventPage, clock, duplicates, folder, recordings, recording, clips: clipList };
 
 async function act(path, body, message) {
   try {

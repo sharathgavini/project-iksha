@@ -362,7 +362,7 @@ class ContentReader:
 
 def _hand_over(db: sqlite3.Connection, temporary: int, content_id: int) -> None:
     """Move results and decisions to the real identity. If a copy already has some, those are kept."""
-    for table in ("stage_results", "content_events", "clips", "decisions", "content_history"):
+    for table in ("stage_results", "content_events", "clips", "decisions", "review_decisions", "content_history"):
         db.execute(f"UPDATE OR IGNORE {table} SET content_id=? WHERE content_id=?", (content_id, temporary))
         db.execute(f"DELETE FROM {table} WHERE content_id=?", (temporary,))
     db.execute("DELETE FROM contents WHERE content_id=?", (temporary,))

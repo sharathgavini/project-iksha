@@ -174,6 +174,19 @@ A step holds a two-minute claim and renews it every 30 seconds while it works.
 - **Alternative:** a long fixed limit, which was the first version. Any step beyond ten minutes could then run twice, and a crash blocked the file for ten minutes.
 - **Cost:** a step that hangs would keep its claim, so FFmpeg and providers also have time limits.
 
+### Hints about videos are measured, not judged by a model
+The Review page lists videos that are almost black, covered, blurry, still for 20 seconds, or shorter than three seconds. Each hint has its reason and time. Iksha decodes only the full pictures of a video, usually one or two per second, and measures brightness, contrast, change, fine detail and loudness.
+- **Alternative:** decode every picture. That finds shorter events, but takes many times longer for a large library.
+- **Alternative:** ask an AI model. It could tell a boring scene from a good one, but needs weights, a graphics card and a test set.
+- **Limits:** something that happens between two measured pictures is missed. If they are more than 12 seconds apart, Iksha claims nothing about that time. A grainy blurry video is not noticed. Shaking is not measured.
+- **Sound:** a video with sound is listed apart from a silent one, and sound that could not be read never counts as silence.
+- **Only hints:** a video with a normal part is listed apart, and no hint says that a file can be deleted or counts as saved space. "Not needed" is only a note in the catalogue.
+
+### Measurements are stored, rules are not
+The limits, such as how dark is dark, are applied when the list is shown. Changing one takes a second and reads no video again.
+- **Cost:** the catalogue grows by about 20 bytes per measured picture.
+- **First guesses:** the limits were chosen with generated videos. The page counts how often you agree with each hint, which shows the ones that need to change.
+
 ### No fallback between providers
 If the chosen provider fails, that step stops for the run. Iksha never tries another one.
 - **Alternative:** switch automatically. It is more convenient, but private footage could reach a service you did not choose.

@@ -11,9 +11,10 @@ import time
 import webbrowser
 from pathlib import Path
 
-from . import desktop, duplicates, fixture, library, paths, providers, report, web
+from . import desktop, duplicates, fixture, library, paths, providers, report, suggest, web
 from .backup import backup
 from .content import ContentReader
+from .footage import LOOK_STAGES
 from .progress import amount, console
 from .db import CatalogueError, open_catalogue
 from .scanner import ScanBusy, Scanner, Scope
@@ -82,6 +83,16 @@ def print_counts(data: dict) -> None:
     for title, counts in data.items():
         if isinstance(counts, dict):
             print(f"{title}: " + ", ".join(f"{value} {name.replace('_', ' ')}" for name, value in counts.items()))
+
+
+def print_suggestions(data: dict) -> None:
+    counts = data["counts"]
+    print(f"{counts['looked']} of {counts['videos']} videos were looked at. {data['total']} have something to check. "
+          "This is not advice to delete them.")
+    for item in data["items"]:
+        print(f"\n{item['path']}  {item['duration']:.0f} s")
+        for found in item["findings"]:
+            print(f"  {found['start']:.1f} to {found['end']:.1f} s: {found['text']}, sound: {found['sound']}")
 
 
 def print_duplicates(data: dict) -> None:
@@ -229,7 +240,7 @@ def do_providers(args) -> int:
 
 
 def do_analyze(args) -> int:
-    wanted = DATE_STAGES if args.dates else STAGES
+    wanted = LOOK_STAGES if args.look else DATE_STAGES if args.dates else STAGES
     if args.tags:  # Checked before any file is read, so a wrong choice cannot waste a long run.
         provider = providers.load_settings(args.state).select("vision-tags")
         if not args.json:
@@ -472,6 +483,10 @@ def parser() -> argparse.ArgumentParser:
     analyze = command("analyze", do_analyze, "run missing analysis stages, reusing results of identical content")
     analyze.add_argument("--retry-failed", action="store_true")
     analyze.add_argument("--dates", action="store_true", help="only dates, cameras and video details; fastest for a large library")
+    analyze.add_argument("--look", action="store_true",
+                         help="measure picture and sound of videos, for iksha suggestions; start with one folder")
+    command("suggestions", viewer(lambda db, args: suggest.show(suggest.build(db), limit=args.limit), print_suggestions),
+            "list videos to look at first, with reasons and times").add_argument("--limit", type=int, default=50)
     verify.add_argument("--plan", action="store_true", help="show how much would be read, without reading it")
     for sub in (prints, verify, analyze):
         sub.add_argument("--minutes", type=float, metavar="N", help="stop after about N minutes; run again to continue")

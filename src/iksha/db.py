@@ -208,6 +208,12 @@ MIGRATIONS: list[tuple[str, ...]] = [
         "DROP INDEX locations_size",
         "CREATE INDEX locations_size ON locations(size, sample)",
     ),
+    (
+        """CREATE TABLE review_decisions(
+            content_id INTEGER PRIMARY KEY REFERENCES contents,
+            decision TEXT NOT NULL CHECK(decision IN ('keep','discard','unsure')),
+            decided_at REAL NOT NULL)""",
+    ),
 ]
 
 

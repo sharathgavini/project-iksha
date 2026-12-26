@@ -476,11 +476,11 @@
    ],
    "size": "L",
    "verification_environment": "cloud (generated fixtures) + owner footage",
-   "status": "active",
+   "status": "review",
    "owner_acceptance": "pending",
    "blockers": [],
    "evidence": [
-    "Manual clips done with generated media. Suggested boundaries are not implemented and depend on R01 and a model or measurement."
+    "Suggested ranges open at their start and can be saved as editable clips (tests/test_suggest.py, tests/test_media.py). Limits are first guesses until the owner has given examples for R01."
    ]
   },
   {
@@ -498,10 +498,12 @@
    ],
    "size": "M",
    "verification_environment": "cloud (generated fixtures) + owner footage",
-   "status": "proposed",
+   "status": "needs-local-validation",
    "owner_acceptance": "pending",
    "blockers": [],
-   "evidence": []
+   "evidence": [
+    "tests/test_suggest.py: mixed recordings, unread parts and unknown sound are kept apart; reasons and times are shown; source files unchanged. Generated videos only."
+   ]
   },
   {
    "id": "R04",

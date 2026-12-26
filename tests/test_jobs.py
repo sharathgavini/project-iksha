@@ -99,7 +99,7 @@ def test_closing_the_page_server_stops_the_job(media, db, state, slow):
 
 
 def test_failure_is_shown(client, monkeypatch):
-    monkeypatch.setitem(web.KINDS, "dates", lambda db, progress: 1 / 0)
+    monkeypatch.setitem(web.KINDS, "dates", lambda *_: 1 / 0)
     client.post("/api/job/start", {"kind": "dates"})
     job = wait(client)
     assert (job["state"], job["error"]) == ("failed", "division by zero")

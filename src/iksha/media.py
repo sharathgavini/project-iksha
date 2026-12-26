@@ -14,6 +14,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import replace
 from pathlib import Path
+from typing import BinaryIO
 
 from . import containers
 from .exif import EXIF
@@ -46,6 +47,16 @@ def tool(name: str) -> str:
 
 def run_tool(name: str, arguments: list[str], timeout: float = 60) -> bytes:
     """Run a tool without a shell, with limits on time and output."""
+    with tool_output(name, arguments, timeout) as stream:
+        output = stream.read(MAX_OUTPUT + 1)
+        if len(output) > MAX_OUTPUT:
+            raise StageError(f"{name} produced too much output")
+    return output
+
+
+@contextmanager
+def tool_output(name: str, arguments: list[str], timeout: float) -> Iterator[BinaryIO]:
+    """The output of a tool while it runs. The tool ends with the block, and its failure is raised there."""
     with tempfile.TemporaryFile() as errors:
         process = subprocess.Popen(
             [tool(name), "-v", "error", *arguments], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=errors)
@@ -58,10 +69,15 @@ def run_tool(name: str, arguments: list[str], timeout: float = 60) -> bytes:
         timer = threading.Timer(timeout, stop)
         timer.start()
         try:
-            output = process.stdout.read(MAX_OUTPUT + 1)
-            if len(output) > MAX_OUTPUT:
-                raise StageError(f"{name} produced too much output")
-            code = process.wait()
+            broken = None
+            try:
+                yield process.stdout
+            except StageError as error:  # The tool's own message is more useful, if it failed.
+                broken = error
+            try:
+                code = process.wait(timeout=2 if broken else None)
+            except subprocess.TimeoutExpired:  # It still runs, so the problem is not its own.
+                raise broken from None
         finally:
             timer.cancel()
             process.kill()
@@ -74,7 +90,8 @@ def run_tool(name: str, arguments: list[str], timeout: float = 60) -> bytes:
             lines = errors.read(2000).decode("utf-8", "replace").strip().splitlines()
             # The tool repeats the path at the start of its message. Paths do not belong in shared results.
             raise StageError(lines[-1].rsplit(": ", 1)[-1][:200] if lines else f"{name} failed")
-    return output
+        if broken:
+            raise broken
 
 
 def source(path: str) -> str:
@@ -233,7 +250,8 @@ def _probe(job: StageInput) -> dict:
 METADATA = Stage("metadata", "4", _probe, frozenset({"video", "audio", "photo"}))
 STAGES = [*BUILT_IN, METADATA, EXIF]
 # Dates and cameras of photos need no other program, which saves hours in a large library.
-DATE_STAGES = [EXIF, replace(METADATA, kinds=frozenset({"video", "audio"}))]
+VIDEO_DETAILS = replace(METADATA, kinds=frozenset({"video", "audio"}))
+DATE_STAGES = [EXIF, VIDEO_DETAILS]
 
 
 class Previews:

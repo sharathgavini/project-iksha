@@ -12,9 +12,10 @@ from pathlib import Path
 
 from .content import ContentReader
 from .db import FILE_NAME, open_catalogue
+from .footage import LOOK_STAGES
 from .media import DATE_STAGES
 from .progress import Progress, StopWork
-from .stages import Analyzer
+from .stages import Analyzer, Stage
 
 
 class JobBusy(RuntimeError):
@@ -44,29 +45,37 @@ def exclusive(state: str | Path) -> Iterator[None]:
             # Closing the file frees it on other systems.
 
 
-def read_dates(db: sqlite3.Connection, progress: Progress) -> dict:
-    ContentReader(db, progress=progress).identify_unread()
-    analyzer = Analyzer(db, DATE_STAGES, progress=progress)
-    counts = analyzer.run().values()
-    return {"new": sum(c["ran"] for c in counts), "problems": sum(c["failed"] + c["unavailable"] for c in counts),
+def read_dates(db: sqlite3.Connection, progress: Progress, folders: list[str] | None = None) -> dict:
+    return _analyse(db, progress, folders, DATE_STAGES)
+
+
+def look(db: sqlite3.Connection, progress: Progress, folders: list[str] | None = None) -> dict:
+    return _analyse(db, progress, folders, LOOK_STAGES)
+
+
+def _analyse(db: sqlite3.Connection, progress: Progress, folders: list[str] | None, stages: list[Stage]) -> dict:
+    ContentReader(db, progress=progress).identify_unread(folders)
+    analyzer = Analyzer(db, stages, progress=progress)
+    counts = analyzer.run(folders).values()
+    return {"new": max(c["ran"] for c in counts) if stages is LOOK_STAGES else sum(c["ran"] for c in counts), "problems": sum(c["failed"] + c["unavailable"] for c in counts),
             "notes": list(analyzer.problems.values())}
 
 
-def check_duplicates(db: sqlite3.Connection, progress: Progress) -> dict:
+def check_duplicates(db: sqlite3.Connection, progress: Progress, folders: list[str] | None = None) -> dict:
     reader = ContentReader(db, progress=progress)
-    read, compared = reader.fingerprint(), reader.verify()
+    read, compared = reader.fingerprint(folders), reader.verify(folders)
     return {"new": read["read"] + compared["compared"],
             "problems": read["failed"] + compared["failed"] + compared["mismatched"], "notes": []}
 
 
-KINDS: dict[str, Callable[[sqlite3.Connection, Progress], dict]] = {"dates": read_dates, "duplicates": check_duplicates}
+KINDS: dict[str, Callable[..., dict]] = {"dates": read_dates, "duplicates": check_duplicates, "look": look}
 
 
 class Job:
     """One run in the background. Its state is only in memory, because all finished work is in the catalogue."""
 
-    def __init__(self, state: str | Path, kind: str):
-        self.kind, self.progress = kind, Progress()
+    def __init__(self, state: str | Path, kind: str, folders: list[str] | None = None):
+        self.folders, self.kind, self.progress = folders, kind, Progress()
         self.state, self.result, self.error = "running", None, None
         self._folder, self._ready = state, threading.Event()
         self._thread = threading.Thread(target=self._run, daemon=True)
@@ -92,7 +101,7 @@ class Job:
                 self._ready.set()
                 db = open_catalogue(self._folder)  # Connections belong to one thread.
                 try:
-                    self.result = KINDS[self.kind](db, self.progress)
+                    self.result = KINDS[self.kind](db, self.progress, self.folders)
                 finally:
                     db.close()
             state = "stopped" if self.progress.stopped else "done"
@@ -107,7 +116,8 @@ class Job:
     def show(self) -> dict:
         p = self.progress
         passed = max(time.monotonic() - p.began, 0.001)
+        size, read = (p.size, p.read) if p.speed else (0, 0)
         return {"kind": self.kind, "state": self.state, "stopping": self.running and p.stopped, "step": p.title,
-                "done": p.done, "files": p.files, "read": p.read, "size": p.size, "speed": p.read / passed,
+                "done": p.done, "files": p.files, "read": read, "size": size, "speed": read / passed,
                 "share": p.share(), "seconds_left": p.left(), "result": self.result,
                 "error": self.error and (str(self.error) or type(self.error).__name__)}
