@@ -1,12 +1,15 @@
 {
  "schema_version": 1,
- "checkpoint": 31,
- "outcome": "The owner judged ten searches over the cycling videos: 57 of 80 results fit",
+ "checkpoint": 32,
+ "outcome": "Plan for speech search and a Windows setup, ready for a cloud session. No program change",
  "branch": "claude/hopeful-ramanujan-e8auqz",
- "verified_base": "8b57c57",
+ "verified_base": "439eee0",
  "task_ids": [
-  "V03",
-  "V04"
+  "V04.1",
+  "V04.2",
+  "V04.3",
+  "V04.4",
+  "O03.1"
  ],
  "commands": [
   "uv run pytest, one process per test file",
@@ -16,7 +19,8 @@
   "Windows, Python 3.12 and 3.13: 313 tests, 306 passed, 7 skipped because they need another system",
   "Both new tests fail without the change",
   "Cycling folders over SMB: 1,308 new videos in 31 minutes without a problem. 1,333 videos and 18,218 moments in all, none with a gap. Searches 0.2 to 0.3 s, the first 10.5 s",
-  "Owner's judgement: 57 of 80 first results fit; 0 of 8 for a group from behind in rain, although both parts rank high in those moments"
+  "Owner's judgement: 57 of 80 first results fit; 0 of 8 for a group from behind in rain, although both parts rank high in those moments",
+  "A run over the owner's whole library was started on 27 December 2026 at 12:52: 17,545 videos, estimated 7 hours. Its result is not recorded here yet"
  ],
  "skipped_checks": [
   "Real footage: whether the hints are right, and speed on the NAS",
@@ -35,5 +39,5 @@
   "At 08b8d1c one GitHub job (Linux, Python 3.13) failed. The same program code passed at d2631b6 and in three rounds on Windows with 3.13. One test is probably unstable; which one is not known, because the log needs a sign-in",
   "Scores of right and wrong results are the same on average (0.154 and 0.153), so Iksha cannot tell by a score that nothing fits"
  ],
- "next_step": "Ask whether footage of a group in the rain exists, and whether the whole library may be looked at (HANDOFF.md, steps 1 and 2)"
+ "next_step": "Carry out .iksha/plans/2026-12-27-speech-and-setup.md, tracks A, B and C in parallel"
 }

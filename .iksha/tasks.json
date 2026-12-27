@@ -754,6 +754,82 @@
    ]
   },
   {
+   "id": "V04.1",
+   "parent": "V04",
+   "title": "Store what is said in a recording",
+   "objective": "Store what is said in a recording",
+   "role": "implementable",
+   "planning_state": null,
+   "depends_on": [],
+   "acceptance": [
+    "Times are right, a word at the border of two pieces is found once, and a lost drive leaves no transcript"
+   ],
+   "size": "M",
+   "verification_environment": "cloud (generated fixtures)",
+   "status": "ready",
+   "owner_acceptance": "pending",
+   "blockers": [],
+   "evidence": []
+  },
+  {
+   "id": "V04.2",
+   "parent": "V04",
+   "title": "Find moments by what is said",
+   "objective": "Find moments by what is said",
+   "role": "implementable",
+   "planning_state": null,
+   "depends_on": [
+    "V04.1"
+   ],
+   "acceptance": [
+    "Words are found across two neighbouring segments, with filters, and in scripts with vowel signs"
+   ],
+   "size": "S",
+   "verification_environment": "cloud (generated fixtures)",
+   "status": "proposed",
+   "owner_acceptance": "pending",
+   "blockers": [],
+   "evidence": []
+  },
+  {
+   "id": "V04.3",
+   "parent": "V04",
+   "title": "Show what is said on the Find page",
+   "objective": "Show what is said on the Find page",
+   "role": "implementable",
+   "planning_state": null,
+   "depends_on": [
+    "V04.2"
+   ],
+   "acceptance": [
+    "The page explains a missing model, opens the moment and shows a hostile transcript as plain text"
+   ],
+   "size": "M",
+   "verification_environment": "cloud (generated fixtures)",
+   "status": "proposed",
+   "owner_acceptance": "pending",
+   "blockers": [],
+   "evidence": []
+  },
+  {
+   "id": "V04.4",
+   "parent": "V04",
+   "title": "Local program for speech",
+   "objective": "Local program for speech",
+   "role": "implementable",
+   "planning_state": null,
+   "depends_on": [],
+   "acceptance": [
+    "Follows the transcription contract, gives an empty list for noise and never downloads"
+   ],
+   "size": "M",
+   "verification_environment": "cloud with a stand-in + owner computer with a real model",
+   "status": "ready",
+   "owner_acceptance": "pending",
+   "blockers": [],
+   "evidence": []
+  },
+  {
    "id": "V05",
    "parent": null,
    "title": "Save corrections and reuse history",
@@ -975,6 +1051,24 @@
    "blockers": [
     "Windows validation"
    ],
+   "evidence": []
+  },
+  {
+   "id": "O03.1",
+   "parent": "O03",
+   "title": "Windows folder with its own Python",
+   "objective": "Windows folder with its own Python",
+   "role": "implementable",
+   "planning_state": null,
+   "depends_on": [],
+   "acceptance": [
+    "The built folder works on a GitHub Windows runner from a path with a space and an accent, without FFmpeg. Nothing is uploaded"
+   ],
+   "size": "M",
+   "verification_environment": "GitHub Windows runner + owner computer",
+   "status": "ready",
+   "owner_acceptance": "pending",
+   "blockers": [],
    "evidence": []
   },
   {

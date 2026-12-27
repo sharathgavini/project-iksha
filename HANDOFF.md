@@ -1,6 +1,6 @@
 # Handoff: continue from here
 
-For the next coding session. Written on 27 December 2026 at checkpoint 31. Follow `AGENTS.md` first. If this file and the code disagree, trust the code and correct this file.
+For the next coding session. Written on 27 December 2026 at checkpoint 32. Follow `AGENTS.md` first. If this file and the code disagree, trust the code and correct this file.
 
 ## What we want to achieve
 
@@ -29,14 +29,31 @@ The owner parked the duplicate review on 27 December 2026: "Let's build the solu
 | Clips with labels | Built and tested with generated videos |
 | Review page (dark, blurry, still, very short videos) | Built. Not tried on real videos |
 | Find by words | Works on the owner's library: first search 6 s, later ones under 0.5 s |
-| Find by what videos show | Works with SigLIP 2, which the owner found slightly better than CLIP. It has looked at the cycling folders: 1,333 videos, 19 hours |
-| Speech search, Windows installer | Not started |
+| Find by what videos show | Works with SigLIP 2, which the owner found slightly better than CLIP. It has looked at the cycling folders: 1,333 videos, 19 hours. A run over the whole library is under way |
+| Speech search, Windows setup | Planned in detail, not started. See the plan |
 
 ## Next steps, in order
 
-1. **Finish tuning with the owner.** Judged on the cycling videos: 57 of 80 first results fit. "Group ride from behind in rain" had 0 of 8. Both parts rank high in those moments, so searching for the parts apart does not help. First find out whether such footage exists. If it does, use it to compare CLIP, a stronger model and closer pictures (`EVERY` in `src/iksha/moments.py`). Steep climbs are weak too (2 of 8).
-2. **Look at more folders, as the owner wants.** SigLIP 2 is selected in `providers.json` in the owner's state folder. The models are in a folder named `models` next to it, each with a `SOURCE.json`, and `models/environment` holds the packages for `tools/picture_model`. CLIP is installed too. The whole library may take about 10 hours, so ask before that. The cycling folders took 31 minutes for 19 hours of video. The search is ready for it: about 1 second per search, and 13 for the first.
-3. **After that:** search what people say (the transcription contract exists, nothing uses it), filter out moments that were already used (V05), and a Windows installer (O03).
+### Cloud session: carry out the plan
+
+1. Read [the plan](.iksha/plans/2026-12-27-speech-and-setup.md). The owner asked for it on 27 December 2026 ("2 AND 3 yes, we should", then "implement in parallel what all you can") and starts the cloud session for it.
+2. **Run tracks A, B and C at the same time**, each with its own subagent and worktree: A is speech search in Iksha, B is the program that runs a speech model, and C is a Windows folder that needs no commands. The plan says which files belong to which track. Then join them (task D).
+3. Do not wait for the owner between the tasks. Stop only for something that the plan does not decide and that cannot be undone.
+4. Not possible in the cloud: real models, the owner's library, and sound from real rides. Say so in the report, and never call these proven.
+5. If time is left, build V05: hide moments that were already used in a project. It needs the page files of track A, so start it after A.
+
+### Owner's computer: do not disturb the long run
+
+- On 27 December 2026 at 12:52 a run over the whole library was started: 17,545 videos, about 7 hours. Finished videos are kept if it stops. To continue it, use "Let Iksha see videos" on the Find page, or start the job `see` without folders.
+- **While it runs:** no other long job, and no `git pull` in the clone that the desktop icon starts.
+- **While the cloud session works,** a local session commits nothing to this branch. It reports the result of the run in the chat, and records it here afterwards.
+- After the run: measure how long searches take with the whole library, then the last section of the plan. Ask before you download a speech model.
+
+### Later
+
+- **Search by picture:** 57 of 80 first results fit on the cycling videos. "Group ride from behind in rain" had 0 of 8, but the owner has little or no such footage and called the search good enough. Steep climbs are weak (2 of 8).
+- **Acceptance:** about 20 tickets wait for the owner's review. Go through them in small groups, first those that the owner uses every day.
+- **A real test:** V01 and V02 ask for moments that are labelled before the test, on rides that were never used for tuning. Nothing shows yet what the search misses.
 
 ## Commands
 
@@ -88,10 +105,13 @@ uv run python tools/check_ledger.py
 - Plain, simple language and short answers. Say what is proven and what is not.
 - Run commands yourself where you can. If the owner has to run something, give text that can be pasted into PowerShell, with full paths and no variables.
 - Decide small things yourself, record them in the decisions file, and keep pushing. Ask only about real decisions, one at a time.
-- Do not send work to other paid tools or sessions.
+- Do not send work to other paid tools or sessions. The owner starts cloud sessions personally. Subagents inside a session are fine for the plan above.
+- At each checkpoint, show one important piece of code and ask one design question. The owner wants to learn from this project, and earlier sessions forgot it.
 
 ## Open questions for the owner
 
-- Which folders should Iksha look at next, and may it look at the whole library?
+- D01, scope of the first release. Proposed, **not confirmed**: "The first release finds moments in my own videos by words, pictures and speech, and saves them as clips. Duplicate review is included as it is now, but not developed further."
+- Which speech model may be downloaded? Track B collects the facts.
+- May FFmpeg be part of the Windows folder? Its licence needs a decision. The name and licence of the project (O01) come before any release.
 - Which ten searches matter most?
 - D01 to D05 and D07 are still open. The prototype's choices are not approvals.
