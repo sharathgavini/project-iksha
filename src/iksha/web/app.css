@@ -84,7 +84,6 @@ progress { accent-color: var(--accent); width: 12rem; }
 .hit { margin: 0; padding: .5rem; min-width: 0; }
 .hit img { width: 100%; height: 9rem; object-fit: contain; margin-bottom: .5rem; }
 .hit p { margin: .15rem 0; }
-.hit .said { overflow-wrap: anywhere; }
 .hit .path, #find-q { min-width: 0; }
 #find-q { flex: 1 1 18rem; }
 .filters { margin-block: .75rem; }

@@ -23,7 +23,7 @@ from importlib import resources
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-from .. import clips, duplicates, find, library, moments, paths, providers, report, speech, suggest
+from .. import clips, duplicates, find, library, moments, paths, providers, report, suggest
 from ..db import CatalogueError, open_catalogue
 from ..content import ContentReader
 from ..desktop import DesktopError, FolderDialog
@@ -162,29 +162,6 @@ def see_places(server, db, query) -> dict:
     return {"places": suggest.places(db, moments.stages(server.model("picture-search")))}
 
 
-def search_speech(server, db, query) -> dict:
-    """Moments by what people say. Without a model the page still works, so the reason is part of the answer."""
-    index, wanted = _index(server, db), query.get("q", "").strip()
-    only = find.allowed(index, **_filters(query))
-    out = {"ready": False, "reason": None, "model": None, "destination": None, "heard": 0, "partial": False, "moments": []}
-    try:
-        provider = server.model("transcription")
-        info, step = provider.info, speech.stage(provider)
-    except (providers.ConfigError, StageUnavailable, StageError) as error:
-        return {**out, "reason": str(error)}
-    entries = index["entries"]
-    heard = db.execute("SELECT count(DISTINCT content_id) FROM stage_results WHERE stage=? AND version=? AND settings=? AND state='done'",
-                       (step.name, step.version, canonical(step.settings))).fetchone()[0]
-    found = speech.search(db, provider, wanted, entries.keys() if only is None else only, index=server.speech,
-                          taken=lambda content_id: entries[content_id]["taken"])
-    return {**out, "ready": True, "model": info.name, "destination": info.destination, "heard": heard, "partial": found["partial"],
-            "moments": [{**m, "file": find.show(entries[m["content_id"]])} for m in found["moments"]]}
-
-
-def hear_places(server, db, query) -> dict:
-    return {"places": suggest.places(db, speech.stages(server.model("transcription")))}
-
-
 def plan(server, db, query) -> dict:
     return ContentReader(db).plan()
 
@@ -318,8 +295,7 @@ READ: dict[str, Callable] = {"/api/plan": plan, "/api/overview": overview, "/api
                              "/api/recordings": recordings, "/api/recording": recording, "/api/clips": all_clips,
                              "/api/library": library_overview, "/api/library/event": library_event,
                              "/api/suggestions": suggestions, "/api/look/places": look_places,
-                             "/api/find": search, "/api/find/pictures": search_pictures, "/api/see/places": see_places,
-                             "/api/find/speech": search_speech, "/api/hear/places": hear_places}
+                             "/api/find": search, "/api/find/pictures": search_pictures, "/api/see/places": see_places}
 WRITE: dict[str, Callable] = {
     "/api/judge": judge, "/api/decision": decide, "/api/protect": protect, "/api/unprotect": unprotect, "/api/recheck": recheck,
     "/api/main": add_main, "/api/main/remove": remove_main, "/api/scan": rescan, "/api/pause": stop_scan,
@@ -383,7 +359,7 @@ class ReviewServer(ThreadingHTTPServer):
         self._watch = None  # A connection that notices when any other one changed the catalogue.
         self.edits = 0
         self._models = {capability: LoadedModel() for capability in providers.FIELDS}
-        self.moments, self.speech = moments.Index(), speech.Index()
+        self.moments = moments.Index()
         self._lock = threading.Lock()
         self.previews = Previews(state)
         super().__init__((HOST, port), Handler)

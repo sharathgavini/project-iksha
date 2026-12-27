@@ -767,13 +767,16 @@
    ],
    "size": "M",
    "verification_environment": "cloud (generated fixtures)",
-   "status": "review",
+   "status": "blocked",
    "owner_acceptance": "pending",
-   "blockers": [],
+   "blockers": [
+    "Dropped by the owner on 27 December 2026: speech search is not needed"
+   ],
    "evidence": [
     "tests/test_speech.py: times of the recording, a word at a border once, no call without sound, nothing stored if the drive drops out or the sound is cut off, copies share one transcript",
     "Generated sound and a stand-in model only",
-    "Owner library over SMB: 35 videos, 41 minutes, in 9.2 min without a problem. FFmpeg read 1 to 18 % of six files to get their sound. The words are not usable yet: the model guesses the language, and it guessed English for footage in another language, see HANDOFF.md"
+    "Owner library over SMB: 35 videos, 41 minutes, in 9.2 min without a problem. FFmpeg read 1 to 18 % of six files to get their sound. The words are not usable yet: the model guesses the language, and it guessed English for footage in another language, see HANDOFF.md",
+    "Built, tried once with a real model, then removed. The code is in the Git history up to 8d152e8"
    ]
   },
   {
@@ -791,12 +794,15 @@
    ],
    "size": "S",
    "verification_environment": "cloud (generated fixtures)",
-   "status": "review",
+   "status": "blocked",
    "owner_acceptance": "pending",
-   "blockers": [],
+   "blockers": [
+    "Dropped by the owner on 27 December 2026: speech search is not needed"
+   ],
    "evidence": [
     "tests/test_speech.py and test_find.py: words across two segments, filters, missing files, Hindi, Thai, Arabic and Hebrew",
-    "Generated rows, 8,000 recordings with 400,000 segments: first search 3.9 s, later ones 0.04 to 0.19 s, without the web request"
+    "Generated rows, 8,000 recordings with 400,000 segments: first search 3.9 s, later ones 0.04 to 0.19 s, without the web request",
+    "Built, tried once with a real model, then removed. The code is in the Git history up to 8d152e8"
    ]
   },
   {
@@ -814,12 +820,15 @@
    ],
    "size": "M",
    "verification_environment": "cloud (generated fixtures)",
-   "status": "review",
+   "status": "blocked",
    "owner_acceptance": "pending",
-   "blockers": [],
+   "blockers": [
+    "Dropped by the owner on 27 December 2026: speech search is not needed"
+   ],
    "evidence": [
     "tests/test_speech.py: with and without a model, a hostile transcript is only text, a folder with only sound can be chosen",
-    "Chromium at 1100 and 390 px with the program of V04.4 and a stand-in for its model: no script errors, no overflow, no outside requests, keyboard use, player opens at the right second"
+    "Chromium at 1100 and 390 px with the program of V04.4 and a stand-in for its model: no script errors, no overflow, no outside requests, keyboard use, player opens at the right second",
+    "Built, tried once with a real model, then removed. The code is in the Git history up to 8d152e8"
    ]
   },
   {
@@ -835,13 +844,16 @@
    ],
    "size": "M",
    "verification_environment": "cloud with a stand-in + owner computer with a real model",
-   "status": "review",
+   "status": "blocked",
    "owner_acceptance": "pending",
-   "blockers": [],
+   "blockers": [
+    "Dropped by the owner on 27 December 2026: speech search is not needed"
+   ],
    "evidence": [
     "tools/speech_model: 7 tests on Python 3.12 and 3.13 with a stand-in for the model. Never downloads, leaves out parts without speech, answers follow the contract",
     "No real model was run. Imitated engine noise passes the speech filter for about half a second, so invented words are possible",
-    "Owner computer, whisper large-v3 turbo (revision 0a363e91, MIT, 1.62 GB, checksum matches), int8 on the processor: all words of a generated English voice were right, also with noise as loud as the voice. Silence, hiss and wind gave no words, but imitated engine noise gave one invented word, so check.py stops there. About 14 s of work per minute of varied speech; more threads do not help. check.py repeats one sound and so shows about 34 s"
+    "Owner computer, whisper large-v3 turbo (revision 0a363e91, MIT, 1.62 GB, checksum matches), int8 on the processor: all words of a generated English voice were right, also with noise as loud as the voice. Silence, hiss and wind gave no words, but imitated engine noise gave one invented word, so check.py stops there. About 14 s of work per minute of varied speech; more threads do not help. check.py repeats one sound and so shows about 34 s",
+    "Built, tried once with a real model, then removed. The code is in the Git history up to 8d152e8"
    ]
   },
   {

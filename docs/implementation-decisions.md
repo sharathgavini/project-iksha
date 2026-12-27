@@ -12,7 +12,7 @@ Written by Claude Code at the owner's request. It records what the prototype doe
 | D02 Where scanning runs | On the computer that runs Iksha, reading the share over the network | Is that fast enough on the real NAS, or should scanning run on the NAS? |
 | D03 File identity | SHA-256 to find copies, a byte comparison to confirm them | Should a protected backup count as the copy you keep? |
 | D04 Stack | Python standard library, SQLite, plain HTML and JavaScript | Does the interface need more than this? |
-| D05 Search | Words over names, places, dates and labels, and pictures through a chosen model | Is one picture every four seconds enough, and should speech come next? |
+| D05 Search | Words over names, places, dates and labels, and pictures through a chosen model | Is one picture every four seconds enough? |
 | D07 Adapters | Local program that stays open, one line of JSON per request, or explicit HTTP address | Is this contract right for the first real model? |
 
 ## Storage and scanning
@@ -244,28 +244,11 @@ You compared ten searches without knowing which model was which: SigLIP 2 was be
 - **Limit:** right and wrong results have the same average score. So Iksha cannot say that nothing fits, and shows its best guess.
 - **To change it:** choose the other model in `providers.json`. Results of both are kept apart, so nothing is lost.
 
-### What is said is shown apart from what is seen
-The Find page has its own section "Said in the video". A search does not mix the two lists.
-- **Why:** a picture match is a guess with a score. Spoken words are either there or not. One mixed list would need an invented exchange rate between them.
-- **Order:** newest first, because a word that is there twice is not twice as right.
-- **All words first:** if nobody says all words within ten seconds, the page shows moments with most of them and says so.
-- **Cost:** you look in two places, and "rain, while someone says left" is not one search yet.
-
-### Sound is read in pieces of five minutes
-Each piece is read with five more seconds on both sides. What both pieces heard is kept once.
-- **Why:** a ride of three hours would otherwise be one very large request, and stopping would lose all of it.
-- **Alternative:** short pieces of 30 seconds. They stop faster, but more words are cut at the borders.
-- **Cost:** "Stop" waits until the current piece is done. On a slow computer that can take minutes.
-- **If the drive drops out:** FFmpeg can end without an error when a network drive stops in the middle. So a piece that is too short is read again. If the two results differ, nothing is stored. If a disk fails at exactly the same place twice, Iksha takes it for the end of the sound.
-
-### faster-whisper runs the speech model
-`tools/speech_model` is a separate program, like the one for pictures. It uses the processor, not the graphics card.
-- **Alternative:** whisper.cpp. It is one small program without Python and can use more graphics cards, but it has to be built or downloaded for Windows.
-- **Alternative:** ONNX Runtime, which the picture model uses. It works with your graphics card, but the search for the best words and the detection of speech would have to be written here.
-- **Cost:** no graphics card, unless it is from NVIDIA. How fast it is on your computer is not measured.
-- **It never downloads:** the library would fetch missing files on its own. The program looks for them first and stops.
-- **Invented words:** such models can make up sentences for noise. A filter leaves out parts without speech, but some imitated engine noise got through it. `check.py` tests this with the real model.
-- **One language per piece:** Hindi and English mixed within five minutes are written down as one of them.
+### No search by what people say
+It was built, tried with a real model and removed, because you do not need it.
+- **Why not keep it switched off:** unused code still has to be tested and understood.
+- **What was learned:** the model guessed the wrong language for Telugu, and a run over the whole library would have taken more than a day.
+- **To bring it back:** the code is in the Git history up to `8d152e8`. The contract for such models is still in `providers.py`, because ticket A01 asks for it.
 
 ### No fallback between providers
 If the chosen provider fails, that step stops for the run. Iksha never tries another one.
@@ -304,5 +287,4 @@ Iksha itself opens no outside connection in local mode. This was tested with the
 - Mapped drives, and how fast videos are looked at on a real NAS. Owner tests over SMB from Windows listed about 900 files per second and compared copies at 189 MB/s on average, without errors.
 - Whether dates are right on real files, which nobody has checked by eye. In owner tests, JPEG, CR3, ARW, HEIC, MOV, MP4 and INSV files from Canon, Sony, Apple, DJI, Insta360 and Google cameras gave dates and camera names. HDR and 360 previews were not checked.
 - How well a model finds the right moments in your footage. Two models work on this kind of computer, but only sample pictures with known content were checked.
-- Speech in languages other than English. A real model understood a generated English voice, but it guessed the wrong language for Telugu. Wind and engines of a real ride were not checked either.
 - Libraries beyond about 160,000 files. The library view took about six seconds to build with 163,000 generated entries.

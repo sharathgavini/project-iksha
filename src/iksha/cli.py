@@ -306,7 +306,7 @@ def print_missing_tools() -> None:
             tool(name)
     except ToolMissing:
         print("\nFFmpeg is not installed on this computer. Iksha works, but without it there are no preview pictures, "
-              "\nno dates and lengths of videos, no clips, and no search by what videos show or say."
+              "\nno dates and lengths of videos, no clips, and no search by what videos show."
               "\nYou can install FFmpeg later. Then start Iksha again.")
 
 

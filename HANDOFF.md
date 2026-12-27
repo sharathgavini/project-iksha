@@ -1,6 +1,6 @@
 # Handoff: continue from here
 
-For the next coding session. Written on 27 December 2026 at checkpoint 34. Follow `AGENTS.md` first. If this file and the code disagree, trust the code and correct this file.
+For the next coding session. Written on 27 December 2026 at checkpoint 35. Follow `AGENTS.md` first. If this file and the code disagree, trust the code and correct this file.
 
 ## What we want to achieve
 
@@ -30,29 +30,18 @@ The owner parked the duplicate review on 27 December 2026: "Let's build the solu
 | Review page (dark, blurry, still, very short videos) | Built. Not tried on real videos |
 | Find by words | Works on the owner's library: first search 6 s, later ones under 0.5 s |
 | Find by what videos show | Works with SigLIP 2 on the whole library: 18,876 videos, 281 hours. First search 6 s, later ones 1 s. Quality was judged only on cycling videos |
-| Find by what is said | Runs with a real model, but the words are not usable yet: the model guesses the wrong language. Switched off in the owner's settings |
 | Windows folder (`tools/windows`) | Built and checked on the owner's computer too, with an own desktop folder and an empty catalogue |
 
 ## Next steps, in order
 
-### Speech: the language comes first
+### Dropped: speech search
 
-The plan of 27 December 2026 is carried out, and the run over the whole library is finished. The turbo model is downloaded, next to the state folder, and its entry is in `providers.json`. It is not selected under `use`, so that nobody starts a long run with it.
+On 27 December 2026 the owner said: "I don't need that capability altogether." It was removed. Do not propose it again. The code is in the Git history up to `8d152e8`. `requirements.md` still names transcripts as a filter. That is the owner's document, so it was left as it is.
 
-**What was found:** `speech_model.py` lets the model guess the language for every piece. In 26 samples from the owner's library it never guessed Telugu, although there is Telugu speech. It then writes English or other words that nobody said. With the language fixed to Telugu, it writes Telugu letters and was sometimes much surer, but nobody has checked the words.
-
-1. **The owner judges ten clips** on a private page next to the state folder (`speech-20261227`): the guess (A) against fixed Telugu (B). Read the answer first.
-2. **Add a language setting** to the speech program and its provider entry. It must be part of the stage settings, so that results of different languages never mix. Test first.
-3. **If B is mostly wrong, another model is needed. Ask before the download.** Looked up, not tried: `vasista22/whisper-telugu-medium` (Apache-2.0, 3.06 GB file, 9.5 % wrong words on read sentences by its own card). Its file has to be converted for faster-whisper, and it is a pickle file, so open it only with a loader that runs no code. `ai4bharat/indicconformer_stt_te_hybrid_ctc_rnnt_large` (MIT, 0.52 GB) needs an account and another program. Real talk in wind will be worse than read sentences.
-4. **Think about how the owner types.** Telugu words are often typed in Latin letters. The search compares letters, so `vaana` does not find `వాన`. This needs a decision before a large run.
-5. The 35 transcripts of the first trial belong to the old setting. They do no harm and stay hidden.
-6. A run over the whole library would take more than a day on the processor. Estimate again with the final model, and look at the graphics card first.
-7. Then ten searches for spoken words, judged by the owner.
-
-### Then
+### Next
 
 - **V05:** hide moments that were already used in a project. Not started. It needs one owner decision: what counts as used.
-- **`footage.py`:** FFmpeg can end without an error when the drive stops in the middle. `speech.py` checks for that, `footage.py` does not, so a measurement may be cut off. Found by reading, not tested.
+- **`footage.py`:** FFmpeg can end without an error when the drive stops in the middle. `footage.py` does not notice that, so a measurement may be cut off. Found by reading, not tested.
 
 ### Later
 
@@ -90,7 +79,6 @@ uv run python tools/check_ledger.py
 | `src/iksha/library.py`, `exif.py`, `containers.py`, `media.py` | Dates, cameras, events, FFmpeg |
 | `src/iksha/footage.py`, `suggest.py` | Measurements and hints for the Review page |
 | `src/iksha/find.py`, `moments.py`, `columns.py` | Search by words and by pictures, and the fast comparison |
-| `src/iksha/speech.py`, `tools/speech_model/` | Write down and find what is said, and the program that runs the model |
 | `tools/windows/` | Builds and checks the Windows folder |
 | `src/iksha/providers.py` | Contracts for models, local programs and endpoints |
 | `src/iksha/web/` | The review page: one Python server, one script, one style sheet |
@@ -99,8 +87,6 @@ uv run python tools/check_ledger.py
 
 ## Learned the hard way
 
-- Ask which languages people speak in the videos before choosing a speech model. A generated English voice proves nothing about them.
-- `tools/speech_model/check.py` repeats one sound. Whisper retries repeated text, so the time that it prints is more than twice too high.
 - Fast on a small test is not fast on this library. Try new pages with about 150,000 generated entries.
 - The network drive can stop answering for a short time. Say so on the page, and never treat it as "nothing there".
 - Pages must not redraw while the owner uses a form. Cards open in the `#card` slot without a redraw.
@@ -116,12 +102,12 @@ uv run python tools/check_ledger.py
 - Plain, simple language and short answers. Say what is proven and what is not.
 - Run commands yourself where you can. If the owner has to run something, give text that can be pasted into PowerShell, with full paths and no variables.
 - Decide small things yourself, record them in the decisions file, and keep pushing. Ask only about real decisions, one at a time.
-- Do not send work to other paid tools or sessions. The owner starts cloud sessions personally. Subagents inside a session are fine for the plan above.
+- Do not send work to other paid tools or sessions. The owner starts cloud sessions personally. Subagents inside a session are fine if the owner asks for parallel work.
 - At each checkpoint, show one important piece of code and ask one design question. The owner wants to learn from this project, and earlier sessions forgot it.
 
 ## Open questions for the owner
 
-- D01, scope of the first release. Proposed, **not confirmed**: "The first release finds moments in my own videos by words, pictures and speech, and saves them as clips. Duplicate review is included as it is now, but not developed further."
+- D01, scope of the first release. Proposed, **not confirmed**: "The first release finds moments in my own videos by words and pictures, and saves them as clips. Duplicate review is included as it is now, but not developed further."
 - May FFmpeg be part of the Windows folder? Its licence needs a decision. The name and licence of the project (O01) come before any release.
 - V05: what counts as used, a saved clip or only one that the owner marks?
 - Which ten searches matter most?

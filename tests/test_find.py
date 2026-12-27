@@ -334,3 +334,16 @@ def test_a_failing_model_is_reported_and_words_still_work(page, state):
     assert ask_page(page, q="birthday")["total"] == 1
     with pytest.raises(Unavailable):
         ask(page.server.model("picture-search"), PictureRequest((), ("a",)))
+
+
+def test_models_are_loaded_again_after_a_change_and_closed_at_the_end(state, db):
+    select_model(state)
+    server = web.serve(str(state))
+    first, closed = server.model("picture-search"), []
+    first.close = lambda: closed.append("first")
+    (Path(state) / providers.SETTINGS_FILE).touch()
+    second = server.model("picture-search")
+    assert second is not first and closed == ["first"]
+    second.close = lambda: closed.append("second")
+    server.close()
+    assert closed == ["first", "second"]

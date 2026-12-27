@@ -1,5 +1,7 @@
 # Speech search and Windows setup: implementation plan
 
+> **Closed.** The Windows folder is built. Speech search was built and then removed, because the owner does not need it (27 December 2026). Do not carry out the speech parts again.
+
 > **For agentic workers:** the owner asked for parallel work. Give each track to its own subagent in its own worktree. Use superpowers:subagent-driven-development if it is installed; this plan also works without it. Tick the boxes as you go.
 
 **Goal:** The owner finds moments by what people say, and can set up Iksha on Windows without typing commands.
