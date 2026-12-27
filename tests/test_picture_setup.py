@@ -156,6 +156,16 @@ def test_a_model_that_does_not_run_is_not_selected(setup, state, capsys):
     assert not (Path(state) / SETTINGS_FILE).exists() and "does not run" in capsys.readouterr().err
 
 
+def test_a_crash_with_the_graphics_card_leads_to_the_processor(setup, state, capsys):
+    works = setup.PROGRAM.read_text()
+    setup.PROGRAM.write_text("import sys\nif '--cpu' not in sys.argv:\n    sys.exit('bad driver')\n" + works)
+    assert setup.run(state) == 0
+    entry = json.loads((Path(state) / SETTINGS_FILE).read_text())["providers"][setup.NAME]
+    assert entry["command"][-1] == "--cpu"
+    text = capsys.readouterr().out
+    assert "bad driver" in text and "slower" in text
+
+
 def test_too_little_space_is_said_before_the_download(setup, source, state, monkeypatch, capsys):
     monkeypatch.setattr(setup, "SPACE", 10**18)
     assert setup.run(state) == 1

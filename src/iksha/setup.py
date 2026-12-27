@@ -206,10 +206,35 @@ def try_model(settings: dict) -> None:
     provider = providers.parse_settings(settings).select("picture-search")
     try:
         providers.ask(provider, providers.PictureRequest((), ("a dog",)))
-    except (StageError, StageUnavailable) as error:
-        raise SetupError(f"The model does not run on this computer: {error}. It was not selected.") from error
     finally:
         provider.close()
+
+
+def reason(entry: dict) -> str:
+    """What the program itself says. Iksha hides that in normal use, because it could contain private words."""
+    request = json.dumps({"task": "picture-search", "weights": entry["weights"], "frames": [], "texts": ["a dog"]})
+    try:
+        done = subprocess.run(entry["command"], input=request.encode() + b"\n", capture_output=True, timeout=120)
+    except (OSError, subprocess.SubprocessError) as error:
+        return str(error)
+    lines = done.stderr.decode("utf-8", "replace").strip().splitlines()
+    return f"exit code {done.returncode}" + (f", {lines[-1][:300]}" if lines else "")
+
+
+def choose_way(settings: dict) -> None:
+    """The graphics card first, then the processor. A bad driver can end the whole program, so each gets its own start."""
+    entry = settings["providers"][NAME]
+    try:
+        return try_model(settings)
+    except (StageError, StageUnavailable):
+        first = reason(entry)
+    entry["command"].append("--cpu")
+    try:
+        try_model(settings)
+    except (StageError, StageUnavailable) as error:
+        raise SetupError(f"The model does not run on this computer: {error}. It was not selected.\n"
+                         f"  First try: {first}\n  Processor only: {reason(entry)}") from error
+    print(f"The graphics card could not be used ({first}). The processor does the work, which is slower.")
 
 
 def install(state: Path, ask: Callable[[str], str]) -> int:
@@ -249,7 +274,7 @@ def install(state: Path, ask: Callable[[str], str]) -> int:
         "command": [str(python), "-P", str(program)], "weights": str(model), "timeout": 300}
     settings["use"]["picture-search"] = NAME
     print("Trying the model ...", flush=True)
-    try_model(settings)
+    choose_way(settings)
     fresh = state / f"{providers.SETTINGS_FILE}.new"
     fresh.write_text(json.dumps(settings, indent=1), "utf-8")
     os.replace(fresh, state / providers.SETTINGS_FILE)

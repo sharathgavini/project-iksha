@@ -91,7 +91,7 @@ def main() -> None:
     model = None
     for line in sys.stdin.buffer:
         request = json.loads(line)
-        model = model or Model(Path(request["weights"]))
+        model = model or Model(Path(request["weights"]), use_gpu="--cpu" not in sys.argv)
         print(json.dumps(model.answer(request)), flush=True)
 
 
