@@ -10,13 +10,13 @@ from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from pathlib import Path
 
-from . import moments
+from . import moments, speech
 from .content import ContentReader
 from .db import FILE_NAME, open_catalogue
 from .footage import LOOK_STAGES
 from .media import DATE_STAGES
 from .progress import Progress, StopWork
-from .providers import load_settings
+from .providers import Provider, load_settings
 from .stages import Analyzer, Stage
 
 
@@ -57,9 +57,19 @@ def look(db: sqlite3.Connection, progress: Progress, folders: list[str] | None =
 
 def see(db: sqlite3.Connection, progress: Progress, folders: list[str] | None = None) -> dict:
     """Let the selected model look at videos, so that they can be found by what they show."""
-    provider = load_settings(Path(db.execute("PRAGMA database_list").fetchone()["file"]).parent).select("picture-search")
+    return _ask_model(db, progress, folders, "picture-search", moments.stages)
+
+
+def hear(db: sqlite3.Connection, progress: Progress, folders: list[str] | None = None) -> dict:
+    """Let the selected model write down what people say, so that moments can be found by it."""
+    return _ask_model(db, progress, folders, "transcription", speech.stages)
+
+
+def _ask_model(db: sqlite3.Connection, progress: Progress, folders: list[str] | None, capability: str,
+               stages: Callable[[Provider], list[Stage]]) -> dict:
+    provider = load_settings(Path(db.execute("PRAGMA database_list").fetchone()["file"]).parent).select(capability)
     try:
-        return _analyse(db, progress, folders, moments.stages(provider))
+        return _analyse(db, progress, folders, stages(provider))
     finally:
         provider.close()
 
@@ -79,7 +89,8 @@ def check_duplicates(db: sqlite3.Connection, progress: Progress, folders: list[s
             "problems": read["failed"] + compared["failed"] + compared["mismatched"], "notes": []}
 
 
-KINDS: dict[str, Callable[..., dict]] = {"dates": read_dates, "duplicates": check_duplicates, "look": look, "see": see}
+KINDS: dict[str, Callable[..., dict]] = {
+    "dates": read_dates, "duplicates": check_duplicates, "look": look, "see": see, "hear": hear}
 
 
 class Job:
