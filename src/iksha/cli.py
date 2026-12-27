@@ -392,10 +392,10 @@ def do_request(args) -> int:
     return 0
 
 
-def viewer(build, printer):
+def viewer(build, printer, upgrade=True):
     """A command that only reads the catalogue."""
     def run(args) -> int:
-        db = open_catalogue(args.state)
+        db = open_catalogue(args.state, upgrade=upgrade)
         try:
             emit(build(db, args), args.json, printer)
         finally:
@@ -504,7 +504,7 @@ def parser() -> argparse.ArgumentParser:
             "show which file types have dates and cameras, without any file names")
     saved = command("backup", viewer(lambda db, args: backup(db, args.folder), lambda r: print(
         f"Backup: {r['folder']} ({human(r['bytes'])})\nTo use it: iksha --state FOLDER summary. "
-        "Provider settings are not included.")), "copy the catalogue and your decisions to a new folder")
+        "Provider settings are not included."), upgrade=False), "copy the catalogue and your decisions to a new folder")
     saved.add_argument("folder", metavar="NEW_FOLDER")
     protect = command("protect", do_protect, "never count copies below a path as excess", as_json=False)
     protect.add_argument("path")

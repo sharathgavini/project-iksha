@@ -374,7 +374,7 @@ const minutes = (value) => `${Math.floor(value / 60)}:${String(Math.floor(value 
 function suggestion(item) {
   const name = fileName(item.path);
   return el("article", { "aria-label": name, class: "suggestion" },
-    el("img", { src: `/media/preview?id=${item.content_id}`, alt: "", loading: "lazy", onerror: (event) => { event.target.hidden = true; } }),
+    el("img", { src: `/media/preview?id=${item.content_id}`, alt: "", loading: "lazy", onerror: noPicture }),
     el("div", {},
       el("h4", { class: "path" }, el("a", { href: `#recording/${item.content_id}` }, name)),
       el("p", { class: "note path" }, `${minutes(item.duration)} long, ${size(item.size)}${item.copies > 1 ? `, ${item.copies} copies` : ""}. ${item.path}`),
@@ -453,6 +453,20 @@ const KIND = { video: "Videos", photo: "Photos", audio: "Sound", "": "Everything
 const plainQuery = (values) => new URLSearchParams(Object.entries(values).filter(([, value]) => value)).toString();
 let pictures = 0; // Answers to an older search are dropped.
 
+let asking = false; // One question is enough for a page full of pictures.
+/* A picture or player only knows that it failed. The server knows why, for example that the drive is out of reach. */
+async function explain(src, otherwise) {
+  if (asking) return;
+  asking = true;
+  const here = location.hash;
+  try {
+    const answer = await fetch(src, { headers: { Range: "bytes=0-0" } });
+    const reason = answer.status === 404 ? (await answer.json()).error : otherwise;
+    if (reason && location.hash === here) status.textContent = reason;
+  } catch { status.textContent = "Iksha does not answer. Is it still running?"; } finally { asking = false; }
+}
+const noPicture = (event) => { event.target.hidden = true; explain(event.target.src); };
+
 const when = (file) => [file.taken ? clockTime(file.taken).slice(0, 16) : "no date", file.camera, file.event].join(" · ");
 const typed = (text) => text.split(",").join(" ").slice(0, 60);
 
@@ -463,7 +477,7 @@ function hit(file, range, note, labels) {
   return el("article", { class: "hit", "aria-label": range ? `${name} at ${minutes(range.start)}` : name },
     el("a", { href: `#recording/${file.content_id}${from}`, tabindex: "-1", "aria-hidden": "true" }, el("img", {
       src: `/media/preview?id=${file.content_id}${at === null ? "" : `&at=${at}`}`, alt: "", loading: "lazy",
-      onerror: (event) => { event.target.hidden = true; },
+      onerror: noPicture,
     })),
     el("div", {},
       el("a", { class: "path", href: `#recording/${file.content_id}${from}`, title: file.path },
@@ -612,7 +626,7 @@ function playRange(player, clip) {
 async function recording(id, at) {
   const item = await api(`/api/recording?id=${encodeURIComponent(id)}`);
   const src = `/media/play?id=${item.location_id}`;
-  const failed = () => { status.textContent = "Your browser cannot play this format. Clips can still be edited."; };
+  const failed = () => explain(src, "Your browser cannot play this format. Clips can still be edited.");
   const timed = item.metadata && item.metadata.duration;
   const preview = `/media/preview?id=${item.content_id}`;
   const player = !timed ? null : item.metadata.video
@@ -625,7 +639,7 @@ async function recording(id, at) {
     el("h2", { class: "path" }, fileName(item.paths[0])),
     el("p", {}, describe(item)),
     player || ((item.metadata || item.kind === "raw" || item.kind === "photo") && el("img", {
-      src: preview, alt: "", onerror: (event) => { event.target.hidden = true; },
+      src: preview, alt: "", onerror: noPicture,
     })),
     item.metadata && item.metadata.captured_at && el("p", { class: "note" },
       `Captured ${item.metadata.captured_at} (${item.metadata.captured_at_source})`),

@@ -248,8 +248,12 @@ def _migrate(db: sqlite3.Connection) -> None:
         db.execute(f"PRAGMA application_id = {APPLICATION_ID}")
 
 
-def open_catalogue(state_dir: str | Path, *, create: bool = False, shared: bool = False) -> sqlite3.Connection:
-    """Open the catalogue. Check the folder with ``paths.check_state_outside`` before creating it."""
+def open_catalogue(state_dir: str | Path, *, create: bool = False, shared: bool = False,
+                   upgrade: bool = True) -> sqlite3.Connection:
+    """Open the catalogue. Check the folder with ``paths.check_state_outside`` before creating it.
+
+    ``upgrade=False`` keeps the format of an older version, so that it can be copied before anything changes it.
+    """
     state = Path(state_dir)
     path = state / FILE_NAME
     if not path.exists() and not create:
@@ -271,7 +275,8 @@ def open_catalogue(state_dir: str | Path, *, create: bool = False, shared: bool 
         db.execute("PRAGMA foreign_keys = ON")
         db.execute("PRAGMA journal_mode = WAL")
         db.execute("PRAGMA synchronous = NORMAL")
-        _migrate(db)
+        if upgrade:
+            _migrate(db)
     except sqlite3.DatabaseError as error:
         db.close()
         raise CatalogueError(f"cannot open {path}: {error}") from error

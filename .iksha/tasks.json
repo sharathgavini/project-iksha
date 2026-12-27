@@ -742,7 +742,8 @@
    "owner_acceptance": "pending",
    "blockers": [],
    "evidence": [
-    "Find page: words over folders, names, events, cameras, dates and labels, with filters. Moments by picture through a provider, opened at their time. Tested with a stand-in model that knows three colours, so quality is not proven"
+    "Find page: words over folders, names, events, cameras, dates and labels, with filters. Moments by picture through a provider, opened at their time. Tested with a stand-in model that knows three colours, so quality is not proven",
+    "Owner library over SMB, about 160,000 files, on a copy of the catalogue: first word search 6.2 s, later ones 0.07 s median and 0.42 s at most. Filters, pictures and playback work in a browser. When the NAS stopped answering, the page blamed the format; it now says that the file is out of reach"
    ]
   },
   {

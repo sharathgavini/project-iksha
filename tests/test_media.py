@@ -235,6 +235,13 @@ def test_playback_and_clip_routes(video, state, db, tmp_path):
         client.post("/api/clip/remove", clip)
         client.post("/api/clip/remove", clip, expect=404)
 
+        away = video.rename(video.with_name("away"))  # A drive that stops answering is not a format problem.
+        for path in (url, f"/media/preview?id={item['content_id']}"):
+            response, body = client.send("GET", path)
+            assert response.status == 404 and b"cannot reach this file now" in body
+        away.rename(video)
+        assert client.send("GET", url)[0].status == 200
+
         text = db.execute("SELECT location_id FROM locations WHERE ext='xmp'").fetchone()[0]
         assert client.send("GET", f"/media/play?id={text}")[0].status == 404
         secret = tmp_path / "secret.webm"

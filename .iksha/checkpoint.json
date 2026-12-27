@@ -1,24 +1,23 @@
 {
  "schema_version": 1,
- "checkpoint": 24,
- "outcome": "Handoff for a new session: HANDOFF.md, rules for local sessions in AGENTS.md. No change to the program",
+ "checkpoint": 25,
+ "outcome": "Find by words tried on the owner's library. The page says when files are out of reach. iksha backup copies before it upgrades the format",
  "branch": "claude/hopeful-ramanujan-e8auqz",
- "verified_base": "2283445",
+ "verified_base": "c5ec37a",
  "task_ids": [
-  "V04",
-  "A02"
+  "V04"
  ],
  "commands": [
-  "uv run pytest",
-  "GitHub Actions workflow: tests"
+  "uv run pytest, one process per test file",
+  "uv run python tools/check_ledger.py"
  ],
  "results": [
-  "At 2283445: 295 passed, 8 skipped as root on Python 3.12 and 3.13; 296 passed, 7 skipped as an unprivileged user",
-  "Generated catalogue: word search over 150,000 files 0.05 to 0.3 s, picture search over 100,000 moments 1.4 s",
-  "Browser check: search, open at the moment, save as clip; no script errors and no outside requests"
+  "Windows, Python 3.12: 304 tests, 297 passed, 7 skipped because they need another system",
+  "Owner library: first word search 6.2 s, later ones 0.07 s median; 860 of 860 sampled files open and are unchanged",
+  "Browser: 8 of 8 pictures and playback on the owner library; the out-of-reach message on a generated library whose folder was moved away",
+  "Computer: NVIDIA RTX 5070 Ti with 16 GB, 16 cores, 190 GB memory, 150 GB or more free on each disk"
  ],
  "skipped_checks": [
-  "Find by words on the real library",
   "Real footage: whether the hints are right, and speed on the NAS",
   "The folder window on a real desktop",
   "Dates and previews of real files checked by eye",
@@ -31,7 +30,8 @@
   "RAW and JPEG files are recognised as companions only in the same, a parent, a child or a sibling folder",
   "The duplicate report checks each listed copy live, which may be slow on a disconnected share",
   "A different volume mounted at the same path is reconciled as if its files replaced the old ones; history is kept",
-  "A bind mount of a folder nested inside a source is not recognised as overlapping the state folder"
+  "A bind mount of a folder nested inside a source is not recognised as overlapping the state folder",
+  "The owner's own catalogue still has format 9. The first normal start upgrades it to 10; a checked backup exists"
  ],
- "next_step": "Read HANDOFF.md. Try Find by words on the owner's library, then ask about the first picture model"
+ "next_step": "Ask the owner about the first picture model, then build its worker (HANDOFF.md, step 1)"
 }

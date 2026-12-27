@@ -5,6 +5,7 @@ import pytest
 
 from conftest import scan, snapshot
 from iksha import backup as module
+from iksha import db as database
 from iksha import report
 from iksha.cli import main
 from iksha.db import FILE_NAME, CatalogueError, open_catalogue
@@ -25,6 +26,21 @@ def test_backup_restores_everything(media, state, db, tmp_path):
     assert scan(restored, root)[1] == "complete"  # The copy can be used for new work.
     restored.close()
     assert snapshot(root) == before
+
+
+def test_backup_comes_before_an_upgrade(media, state, db, tmp_path, monkeypatch):
+    scan(db, media[0])
+    old = len(database.MIGRATIONS)
+    monkeypatch.setattr(database, "MIGRATIONS", [*database.MIGRATIONS, ("CREATE TABLE newer(a INTEGER)",)])
+    copy = tmp_path / "copy"
+    assert main(["--state", str(state), "backup", str(copy)]) == 0
+    for folder in (state, copy):
+        plain = sqlite3.connect(folder / FILE_NAME)
+        assert plain.execute("PRAGMA user_version").fetchone()[0] == old
+        plain.close()
+    restored = open_catalogue(copy)  # The copy is upgraded when it is used.
+    assert restored.execute("PRAGMA user_version").fetchone()[0] == old + 1
+    restored.close()
 
 
 def test_backup_never_overwrites_or_enters_a_source(media, state, db, tmp_path):

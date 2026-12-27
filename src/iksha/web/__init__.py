@@ -600,7 +600,7 @@ class Handler(BaseHTTPRequestHandler):
         try:
             handle = LocalFiles().open(paths.text(row["path"]))
         except OSError as error:
-            raise LookupError("the file cannot be opened now") from error
+            raise LookupError("Iksha cannot reach this file now. Its drive may be off or not answering. Try again in a moment.") from error
         if signature(LocalFiles().fstat(handle)) != (row["size"], row["mtime_ns"], row["ctime_ns"]):
             handle.close()
             raise LookupError("the file changed; scan its folder again")

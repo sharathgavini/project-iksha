@@ -1,6 +1,6 @@
 # Handoff: continue from here
 
-For the next coding session. Written on 27 December 2026 at checkpoint 24. Follow `AGENTS.md` first. If this file and the code disagree, trust the code and correct this file.
+For the next coding session. Written on 27 December 2026 at checkpoint 25. Follow `AGENTS.md` first. If this file and the code disagree, trust the code and correct this file.
 
 ## What we want to achieve
 
@@ -13,7 +13,7 @@ The owner parked the duplicate review on 27 December 2026: "Let's build the solu
 1. Work on the branch `claude/hopeful-ramanujan-e8auqz`. Draft pull request #1 belongs to it. `main` holds only the original documents, so a new clone has to switch branches first.
 2. Run `git status`, `git pull --ff-only` and `git log -5 --oneline`. Compare with `.iksha/checkpoint.json`.
 3. Find out where you are:
-   - **On the owner's computer (Windows):** follow "Local sessions" in `AGENTS.md`. The owner's catalogue is expected in a folder named `state` next to the repository folder, so `..\state`. Check that it holds `catalogue.iksha.db`. If it is not there, ask. Never create a second catalogue by mistake.
+   - **On the owner's computer (Windows):** follow "Local sessions" in `AGENTS.md`. The owner's catalogue may belong to another clone, so `..\state` can be missing. The file `Iksha.cmd` on the desktop names the right folder after `--state`. Check that it holds `catalogue.iksha.db`, and use that folder in the commands below. If you cannot find it, ask. Never create a second catalogue by mistake.
    - **In the cloud:** use generated files only. The library cannot be reached from there.
 4. Run the tests: `uv run pytest`. On Windows some tests are skipped because they need another system.
 5. Continue with "Next steps".
@@ -28,23 +28,21 @@ The owner parked the duplicate review on 27 December 2026: "Let's build the solu
 | Desktop icon, Add folder | The icon works on Windows. The Browse window was not confirmed |
 | Clips with labels | Built and tested with generated videos |
 | Review page (dark, blurry, still, very short videos) | Built. Not tried on real videos |
-| Find by words | Built at checkpoint 23. Not tried on the real library |
+| Find by words | Works on the owner's library: first search 6 s, later ones under 0.5 s |
 | Find by what videos show | Built at checkpoint 23. Tested only with a stand-in that knows three colours. **No real model is connected** |
 | Speech search, Windows installer | Not started |
 
 ## Next steps, in order
 
-1. **Try Find by words on the real library.** Make a backup first (see "Commands"). Start Iksha, search for words that occur in folder names, and check that results, pictures, filters and playback work. Measure how long the first and second search take. The first one builds the index.
-2. **Look at the computer.** Find the graphics card, its memory, the free disk space and the Python version. Tell the owner in plain words what this means for models.
-3. **Connect the first real picture model.** The suggestion is CLIP ViT-B/32 in ONNX format, about 600 MB. It also runs without a graphics card. **The owner has not agreed to a download yet.** Ask once, with source, size, licence and target folder. After a yes:
+1. **Connect the first real picture model.** The suggestion is CLIP ViT-B/32 in ONNX format, about 600 MB. It also runs without a graphics card. The owner's computer has an NVIDIA RTX 5070 Ti with 16 GB, so stronger models fit too. **The owner has not agreed to a download yet.** Ask once, with source, size, licence and target folder. After a yes:
    - Write a small worker program that reads one JSON line per request and writes one JSON line per answer. `tests/colour_model.py` is a working example of the contract, and `PictureRequest` in `src/iksha/providers.py` defines it.
    - Give the worker its own environment, so that Iksha itself keeps having no dependencies.
    - Keep the weights outside the repository and outside all scanned folders. Record source, licence and SHA-256.
    - Select it in `providers.json` in the state folder. `select_model` in `tests/test_find.py` shows the format.
    - Test the worker with a few pictures whose content is known, before any large run.
-4. **Let it see one small folder.** Use "Let Iksha see videos" on the Find page. Report seconds per hour of video, and let the owner judge the results. Do not start with the whole library.
-5. **Tune with the owner.** Ask for about ten searches and which results were right. Then decide on the time between pictures (`EVERY` in `src/iksha/moments.py`), a stronger model, or fixed labels.
-6. **After that:** search what people say (the transcription contract exists, nothing uses it), filter out moments that were already used (V05), and a Windows installer (O03).
+2. **Let it see one small folder.** Use "Let Iksha see videos" on the Find page. Report seconds per hour of video, and let the owner judge the results. Do not start with the whole library.
+3. **Tune with the owner.** Ask for about ten searches and which results were right. Then decide on the time between pictures (`EVERY` in `src/iksha/moments.py`), a stronger model, or fixed labels.
+4. **After that:** search what people say (the transcription contract exists, nothing uses it), filter out moments that were already used (V05), and a Windows installer (O03).
 
 ## Commands
 
@@ -64,7 +62,7 @@ uv run python tools/check_ledger.py
 - `coverage` prints no file names, so its output can be shared. Most other commands print private paths.
 - Only one long job can run at a time. Close the owner's Iksha window before you pull or start a job.
 - Long jobs can be stopped and continued. Finished work is kept. Do not watch them all the time, because that uses the owner's allowance.
-- The owner's catalogue took many hours to build. Make a backup before the first run of code that changes the database format.
+- The owner's catalogue took many hours to build. Make a backup before the first run of code that changes the database format. Only `backup` leaves an old format as it is; every other command upgrades it. To try something, use a copy of the catalogue.
 
 ## Where to find things
 
