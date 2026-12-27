@@ -1,0 +1,60 @@
+"""Build a Windows folder that starts Iksha without installing anything: python tools/windows/build.py OUT_FOLDER
+
+It makes OUT_FOLDER/iksha-windows and a zip of it. It needs uv and the internet, and also works on other systems.
+Do not publish the result: the licences have to be checked first (O01).
+"""
+
+from __future__ import annotations
+
+import shutil
+import subprocess
+import sys
+import tempfile
+import zipfile
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+REPOSITORY = HERE.parents[1]
+NAME = "iksha-windows"
+PYTHON = "cpython-3.12-windows-x86_64-none"
+
+
+def windows_text(raw: bytes) -> bytes:
+    """Windows can misread a .cmd file with other line ends, and Git may have changed them."""
+    return raw.replace(b"\r\n", b"\n").replace(b"\n", b"\r\n")
+
+
+def leave_out(folder: str, names: list[str]) -> list[str]:
+    """Bytecode is made again when needed. On other systems uv adds a link that leads out of the folder."""
+    return [name for name in names if name == "__pycache__" or Path(folder, name).is_symlink()]
+
+
+def build(out: Path) -> Path:
+    out.mkdir(parents=True, exist_ok=True)
+    if any(out.iterdir()):
+        raise SystemExit(f"{out} is not empty. Choose a new folder, because nothing is deleted here.")
+    target = out / NAME
+    with tempfile.TemporaryDirectory(prefix="iksha-build-", ignore_cleanup_errors=True) as temp:
+        pythons, wheels = Path(temp, "python"), Path(temp, "wheel")
+        # Neither the registry nor the user's own Python folder is touched.
+        subprocess.run(["uv", "python", "install", PYTHON, "--install-dir", str(pythons), "--no-bin", "--no-registry"],
+                       check=True)
+        subprocess.run(["uv", "build", "--wheel", "--out-dir", str(wheels), str(REPOSITORY)], check=True)
+        # uv may add a second name for the same folder, so the real one is looked up.
+        [python] = {folder.resolve() for folder in pythons.glob("cpython-*")}
+        shutil.copytree(python, target / "python", ignore=leave_out)
+        # Unpacking is enough for a wheel without dependencies. An installer would add the path of this computer.
+        [wheel] = wheels.glob("iksha-*.whl")
+        with zipfile.ZipFile(wheel) as packed:
+            packed.extractall(target / "python/Lib/site-packages")
+    (target / "Setup.cmd").write_bytes(windows_text((HERE / "Setup.cmd").read_bytes()))
+    shutil.copyfile(REPOSITORY / "LICENSE", target / "LICENSE")
+    shutil.copyfile(target / "python/LICENSE.txt", target / "LICENSE-Python.txt")
+    return Path(shutil.make_archive(str(target), "zip", out, NAME))
+
+
+if __name__ == "__main__":
+    if len(sys.argv) != 2:
+        raise SystemExit(__doc__)
+    made = build(Path(sys.argv[1]).resolve())
+    print(f"Made {made} ({made.stat().st_size / 1e6:.0f} MB)")

@@ -37,3 +37,24 @@ jobs:
       - run: uv run --locked --python ${{ matrix.python }} pytest -rs
       - run: uv run --locked --python ${{ matrix.python }} iksha demo
       - run: python tools/check_ledger.py
+  # The folder is only built and tried here. It is never uploaded.
+  windows-setup:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+    steps:
+      # A SHA-256 clone, as above.
+      - run: |
+          git init -q --object-format=sha256 .
+          git fetch -q --depth 1 "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" "$GITHUB_REF"
+          git -c advice.detachedHead=false checkout -q FETCH_HEAD
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -q uv
+      - run: python tools/windows/build.py build/windows
+      # Only the zip is left, so nothing can use the place where it was built.
+      - run: mv build/windows/iksha-windows.zip . && rm -r build
+      - run: python tools/windows/check.py iksha-windows.zip

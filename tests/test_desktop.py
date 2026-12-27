@@ -1,10 +1,12 @@
 """Using Iksha without a command line: adding folders on the page, and the icon that starts it."""
 
 import os
+import runpy
 import subprocess
 import sys
 import threading
 import time
+from pathlib import Path
 
 import pytest
 
@@ -199,3 +201,16 @@ def test_start_works_before_the_first_scan(tmp_path, monkeypatch, capsys):
     assert main(["--state", str(tmp_path / "s"), "start"]) == 0
     assert (tmp_path / "s").is_dir() and len(opened) == (os.name == "nt")
     assert "http://127.0.0.1" in capsys.readouterr().out
+
+
+def test_windows_folder_gets_a_readable_setup_and_deletes_nothing(tmp_path):
+    folder = Path(__file__).parents[1] / "tools/windows"
+    tool = runpy.run_path(str(folder / "build.py"))
+    for raw in (b"a\nb\n", b"a\r\nb\r\n"):  # Git may change line ends.
+        assert tool["windows_text"](raw) == b"a\r\nb\r\n"
+    assert (folder / "Setup.cmd").read_bytes().isascii()
+    fixture.write(tmp_path / "iksha-windows/mine.txt", "x", 5)
+    before = snapshot(tmp_path)
+    with pytest.raises(SystemExit, match="not empty"):
+        tool["build"](tmp_path)
+    assert snapshot(tmp_path) == before
