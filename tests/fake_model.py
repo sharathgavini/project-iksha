@@ -3,7 +3,7 @@
 import json
 import sys
 
-request = json.load(sys.stdin)
+request = json.loads(sys.stdin.readline())
 mode = open(request["weights"]).read()
 answers = {
     "good": {"tags": [{label: 0.5 for label in request["labels"]} for _ in request["frames"]]},

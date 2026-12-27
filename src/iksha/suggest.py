@@ -14,7 +14,7 @@ from collections import Counter
 from . import paths
 from .db import transaction
 from .footage import LOOK, LOOK_STAGES
-from .stages import canonical
+from .stages import Stage, canonical
 
 # First guesses, tried on generated videos only. The owner's decisions show whether they fit.
 BLACK, PLAIN, UNSHARP, STILL = 32, 12, 3, 4  # Of 255.
@@ -181,17 +181,17 @@ def decide(db: sqlite3.Connection, content_id: int, decision: str | None, now=ti
             db.execute("INSERT OR REPLACE INTO review_decisions VALUES(?,?,?)", (content_id, decision, now()))
 
 
-def places(db: sqlite3.Connection) -> list[dict]:
-    """Folders with videos that were not looked at yet, including those in folders inside them."""
+def places(db: sqlite3.Connection, stages: list[Stage] = LOOK_STAGES) -> list[dict]:
+    """Folders with videos that these stages have not tried yet, including those in folders inside them."""
     folders = {r["dir_id"]: r for r in db.execute("SELECT dir_id, parent_id, path FROM directories")}
-    stage = LOOK_STAGES[-1]
+    stage = stages[-1]
     sums: dict[int, list[int]] = {}
     for row in db.execute(
         "SELECT dir_id, count(*) files, sum(size) bytes FROM locations WHERE state='present' AND kind='video' AND size>0 "
         "AND (content_id IS NULL OR content_id NOT IN (SELECT content_id FROM stage_results WHERE stage=? AND version=? "
         "AND settings=? AND state IN ('done','failed') "
         "UNION SELECT content_id FROM stage_results WHERE stage=? AND version=? AND state='failed')) GROUP BY dir_id",
-        (stage.name, stage.version, canonical(stage.settings), LOOK_STAGES[0].name, LOOK_STAGES[0].version)):
+        (stage.name, stage.version, canonical(stage.settings), stages[0].name, stages[0].version)):
         at, seen = row["dir_id"], set()
         while at in folders and at not in seen:
             seen.add(at)

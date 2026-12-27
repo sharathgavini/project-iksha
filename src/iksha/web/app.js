@@ -77,7 +77,7 @@ function folderRows(items) {
 const FOLDER_HEADS = [["Folder"], ["State"], ["Files", "number"], ["Size", "number"], ["Folders listed", "number"],
   ["Dates not read yet", "number"], ["Complete as of"]];
 
-const JOBS = { dates: "Reading dates", duplicates: "Checking duplicates", look: "Looking at videos" };
+const JOBS = { dates: "Reading dates", duplicates: "Checking duplicates", look: "Looking at videos", see: "Learning what videos show" };
 
 function duration(value) {
   const minutes = Math.round(value / 60);
@@ -393,28 +393,34 @@ function suggestion(item) {
       }, label)))));
 }
 
-async function askLook(event) {
+async function askLook(event, kind = "look") {
   const button = event.currentTarget;
   button.disabled = true;
   try {
-    const { places } = await api("/api/look/places");
-    showCard(lookCard(places), places.length ? "look-folder" : "look-close");
+    const { places } = await api(`/api/${kind}/places`);
+    showCard(lookCard(places, kind), places.length ? "look-folder" : "look-close");
   } catch (error) { status.textContent = error.message; }
   button.disabled = false;
 }
 
-function lookCard(places) {
+const LOOK = {
+  look: ["Look at videos", "Iksha measures brightness, sharpness, movement and sound.", "Files are only read. Nothing is sent anywhere, and no AI is used.", "Start looking"],
+  see: ["Let Iksha see videos", "The selected model looks at one picture about every four seconds.", "Files are only read. The sound is not used.", "Start"],
+};
+
+function lookCard(places, kind) {
+  const [title, what, note, start] = LOOK[kind];
   const close = el("button", { type: "button", id: "look-close", onclick: () => showCard(null) }, places.length ? "Cancel" : "Close");
-  if (!places.length) return el("article", { "aria-label": "Look at videos" }, el("p", {}, "There are no videos left to look at."), close);
+  if (!places.length) return el("article", { "aria-label": title }, el("p", {}, "There are no videos left to look at."), close);
   const picker = el("select", { id: "look-folder", required: true }, el("option", { value: "" }, "Choose a folder"),
     places.map((place) => el("option", { value: place.dir_id }, `${place.path} (${count(place.files, "video")}, ${size(place.bytes)})`)));
-  return el("article", { "aria-label": "Look at videos" }, el("h3", {}, "Look at videos"),
-    el("p", {}, "Iksha measures brightness, sharpness, movement and sound. Start with one folder to see how long it takes. "
+  return el("article", { "aria-label": title }, el("h3", {}, title),
+    el("p", {}, what, " Start with one folder to see how long it takes. "
       + "You can stop at any time and continue later."),
-    el("p", { class: "note" }, "Files are only read. Nothing is sent anywhere, and no AI is used."),
-    el("form", { class: "stack", onsubmit: (event) => { event.preventDefault(); startJob("look", { dir_id: Number(picker.value) }); } },
+    el("p", { class: "note" }, note),
+    el("form", { class: "stack", onsubmit: (event) => { event.preventDefault(); startJob(kind, { dir_id: Number(picker.value) }); } },
       el("label", { for: picker.id }, "Folder, including the folders inside it"), picker,
-      el("div", { class: "actions" }, el("button", { type: "submit" }, "Start looking"), close)));
+      el("div", { class: "actions" }, el("button", { type: "submit" }, start), close)));
 }
 
 async function review() {
@@ -440,6 +446,103 @@ async function review() {
       : counts.looked ? "Nothing to check in the videos that Iksha has looked at." : "Press “Look at videos” to begin."),
     data.judged.length > 0 && table("How well the hints fit your decisions", [["Hint"], ...JUDGE.map(([, label]) => [label, "number"])],
       data.judged.map((row) => el("tr", {}, el("td", {}, row.text), JUDGE.map(([value]) => el("td", { class: "number" }, row[value]))))),
+  ];
+}
+
+const KIND = { video: "Videos", photo: "Photos", audio: "Sound", "": "Everything" };
+const plainQuery = (values) => new URLSearchParams(Object.entries(values).filter(([, value]) => value)).toString();
+let pictures = 0; // Answers to an older search are dropped.
+
+const when = (file) => [file.taken ? clockTime(file.taken).slice(0, 16) : "no date", file.camera, file.event].join(" · ");
+const typed = (text) => text.split(",").join(" ").slice(0, 60);
+
+function hit(file, range, note, labels) {
+  const name = fileName(file.path);
+  const at = range ? clock3(range.best ?? range.start) : null;
+  const from = range ? `/${clock3(range.start)}` : "";
+  return el("article", { class: "hit", "aria-label": range ? `${name} at ${minutes(range.start)}` : name },
+    el("a", { href: `#recording/${file.content_id}${from}`, tabindex: "-1", "aria-hidden": "true" }, el("img", {
+      src: `/media/preview?id=${file.content_id}${at === null ? "" : `&at=${at}`}`, alt: "", loading: "lazy",
+      onerror: (event) => { event.target.hidden = true; },
+    })),
+    el("div", {},
+      el("a", { class: "path", href: `#recording/${file.content_id}${from}`, title: file.path },
+        range ? `${minutes(range.start)} to ${minutes(range.end)} in ${name}` : name),
+      el("p", { class: "note path" }, when(file)), note && el("p", { class: "note" }, note),
+      labels && range.end > range.start && el("button", {
+        class: "small", "aria-label": `Save ${minutes(range.start)} to ${minutes(range.end)} of ${name} as a clip`,
+        onclick: async (event) => {
+          const button = event.currentTarget;
+          button.disabled = true;
+          try {
+            await api("/api/clip", { content_id: file.content_id, start: clock3(range.start), end: clock3(range.end), labels });
+            button.textContent = "Saved";
+            status.textContent = "Clip saved. You can change it on the page of the recording.";
+          } catch (error) { button.disabled = false; status.textContent = error.message; }
+        },
+      }, "Save as clip")));
+}
+
+/* Comes after the other results, because the model may need some seconds to start. */
+async function findPictures(values, box) {
+  const mine = ++pictures;
+  if (values.q) box.replaceChildren(el("h3", {}, "Seen in the picture"), el("p", { class: "note" }, "Searching…"));
+  let data;
+  try {
+    data = await api(`/api/find/pictures?${plainQuery(values)}`);
+  } catch (error) { data = { ready: true, moments: [], seen: 0, reason: error.message }; }
+  if (mine !== pictures) return;
+  const see = el("button", { id: "see", disabled: jobRunning, onclick: (event) => askLook(event, "see") }, "Let Iksha see videos");
+  const leaves = data.destination && data.destination !== "this computer" && `Pictures and words are sent to ${data.destination}. `;
+  box.replaceChildren(...[
+    el("h3", {}, "Seen in the picture"),
+    !data.ready ? el("p", { class: "note" }, `Not possible yet: ${data.reason}. The search by names, places and labels works without it.`)
+      : el("div", { class: "actions" }, see, el("span", { class: "note" }, leaves, `${count(data.seen, "video")} seen so far.`)),
+    data.ready && data.reason && el("p", {}, data.reason),
+    el("div", { id: "card" }),
+    data.moments.length > 0 && el("p", { class: "note" }, "Best first. The model always names something, even if nothing really fits. The times are estimates."),
+    data.moments.length > 0 && el("div", { class: "hits" }, data.moments.map((found) => hit(found.file, found, null, [typed(values.q)]))),
+    data.ready && values.q && data.seen > 0 && !data.moments.length && !data.reason && el("p", {}, "Nothing in this selection was seen yet."),
+  ].filter(Boolean));
+}
+
+async function find(...parts) {
+  const [q = "", kind = "video", camera = "", year = "", folder = ""] = parts.map((part) => (part === undefined ? undefined : decodeURIComponent(part)));
+  const values = { q, kind: kind === "all" ? "" : kind, camera, year, folder };
+  const data = await api(`/api/find?${plainQuery(values)}`);
+  const select = (id, label, items, value) => [el("label", { for: id }, label), el("select", { id },
+    items.map(([key, text]) => el("option", { value: key, selected: key === value }, text)))];
+  const input = (id, label, value, extra) => [el("label", { for: id }, label), el("input", { id, value, maxlength: "300", ...extra })];
+  const form = el("form", { role: "search", onsubmit: (event) => {
+    event.preventDefault();
+    const field = (id) => document.getElementById(id).value.trim();
+    const next = `#find/${[field("find-q"), field("find-kind") || "all", field("find-camera"), field("find-year"), field("find-folder")]
+      .map(encodeURIComponent).join("/")}`;
+    if (location.hash === next) render(); else location.hash = next;
+  } },
+  el("div", { class: "actions" }, input("find-q", "What are you looking for?", q, { type: "search", placeholder: "group ride from behind in rain" }),
+    el("button", { type: "submit" }, "Find")),
+  el("div", { class: "actions filters" },
+    select("find-kind", "Show", Object.entries(KIND), values.kind),
+    select("find-camera", "Camera", [["", "Any"], ...data.cameras.map((name) => [name, name])], camera),
+    select("find-year", "Year", [["", "Any"], ...data.years.map((name) => [name, name])], year),
+    input("find-folder", "Folder contains", folder, { type: "text" })));
+  const box = el("section", { "aria-label": "Seen in the picture" });
+  findPictures(values, box);
+  const asked = q || camera || year || folder;
+  const matches = data.partial && data.total + data.clips.length > 0;
+  return [
+    el("h2", {}, "Find"), form, box,
+    asked && el("h3", {}, "Found by name, place, date or label"),
+    asked && data.missing.length > 0 && el("p", {}, `Not found anywhere: ${data.missing.join(", ")}.`),
+    asked && matches && el("p", {}, "No file has all of the words. These have most of them."),
+    asked && data.clips.length > 0 && el("h4", {}, "Your clips"),
+    asked && data.clips.length > 0 && el("div", { class: "hits" }, data.clips.map((clip) => hit(clip.file, clip, clip.labels.join(", ")))),
+    asked && data.files.length > 0 && el("h4", {}, `Files (${data.total.toLocaleString()})`),
+    asked && el("div", { class: "hits" }, data.files.map((file) => hit(file, null, file.copies > 1 && `${file.copies} copies`))),
+    asked && data.total > data.files.length && el("p", {}, `Showing the newest ${data.files.length}. Add a word or a filter to narrow it down.`),
+    asked && !data.total && !data.clips.length && el("p", {}, "No names, places or labels fit. Try fewer words, or show everything instead of videos only."),
+    !asked && el("p", { class: "note" }, "You can use names of folders, events, cameras, months and your own clip labels. The more words fit, the better."),
   ];
 }
 
@@ -698,9 +801,9 @@ async function eventPage(year, name) {
 
 let page = {};
 const SECTION = {
-  review: "review", library: "library", event: "library", clock: "library", duplicates: "duplicates", recordings: "recordings", recording: "recordings", clips: "clips",
+  find: "find", review: "review", library: "library", event: "library", clock: "library", duplicates: "duplicates", recordings: "recordings", recording: "recordings", clips: "clips",
 };
-const PAGES = { review, library, event: eventPage, clock, duplicates, folder, recordings, recording, clips: clipList };
+const PAGES = { find, review, library, event: eventPage, clock, duplicates, folder, recordings, recording, clips: clipList };
 
 async function act(path, body, message) {
   try {

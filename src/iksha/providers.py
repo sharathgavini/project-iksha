@@ -107,8 +107,25 @@ class EmbeddingRequest:
         return {"vectors": [[_number(v, -1e6, 1e6) for v in row] for row in rows]}
 
 
-Request = TagRequest | TranscriptRequest | EmbeddingRequest
-FIELDS = {"vision-tags": {"labels", "times", "frames"}, "transcription": {"audio"}, "embeddings": {"texts"}}
+@dataclass(frozen=True, slots=True)
+class PictureRequest:
+    """Pictures and texts in, one vector for each out, first those of the pictures. All lie in one space."""
+    frames: tuple[Frame, ...]
+    texts: tuple[str, ...]
+    capability = "picture-search"
+
+    def fields(self) -> dict:
+        return {"texts": list(self.texts), "frames": [base64.b64encode(f.jpeg).decode() for f in self.frames]}
+
+    def parse(self, answer: dict) -> dict:
+        rows = _list(answer, "vectors", len(self.frames) + len(self.texts))
+        if any(not isinstance(r, list) or not 1 <= len(r) <= 4096 or len(r) != len(rows[0]) for r in rows):
+            raise StageError("the provider returned vectors of the wrong length")
+        return {"vectors": [[_number(v, -1e6, 1e6) for v in row] for row in rows]}
+
+
+Request = TagRequest | TranscriptRequest | EmbeddingRequest | PictureRequest
+FIELDS = {"picture-search": {"texts", "frames"}, "vision-tags": {"labels", "times", "frames"}, "transcription": {"audio"}, "embeddings": {"texts"}}
 
 
 def _list(answer: dict, name: str, length: int | None = None) -> list:
@@ -144,6 +161,9 @@ class Provider(Protocol):
 
     def answer(self, request: Request) -> dict: ...
 
+    def close(self) -> None:
+        """Free what the provider holds. It starts again when it is asked again."""
+
 
 def ask(provider: Provider, request: Request) -> dict:
     """The only way to use a provider: checks the capability first and validates the answer after."""
@@ -156,12 +176,18 @@ def ask(provider: Provider, request: Request) -> dict:
 
 
 class LocalProcess:
-    """A model in a child process. It reads one JSON request and writes one JSON answer."""
+    """A model in a child process. It reads one JSON request per line and writes one JSON answer per line.
+
+    It stays open between requests, because loading a model takes much longer than using it.
+    """
 
     def __init__(self, name: str, capability: str, command: list[str], weights: str, revision: str, timeout: float):
         self.command, self.weights, self.timeout = command, Path(weights), timeout
         self._digest: str | None = None
         self._base = (name, capability, revision)
+        self._process: subprocess.Popen | None = None
+        self._used = False
+        self._lock = threading.Lock()
 
     @property
     def info(self) -> Info:
@@ -172,50 +198,90 @@ class LocalProcess:
         self._weights_digest()
 
     def _weights_digest(self) -> str:
+        """The hash of the weights: one file, or a folder with all files that belong to the model."""
         if self._digest is None:
             try:
-                with open(self.weights, "rb") as handle:
-                    self._digest = hashlib.file_digest(handle, "sha256").hexdigest()
+                files = sorted(f for f in self.weights.iterdir() if f.is_file()) if self.weights.is_dir() else [self.weights]
+                hashes = []
+                for file in files:
+                    with open(file, "rb") as handle:
+                        hashes.append(hashlib.file_digest(handle, "sha256").hexdigest())
+                if not hashes:
+                    raise FileNotFoundError(self.weights)
             except OSError as error:
                 raise Unavailable(f"the weights of {self._base[0]} are not installed; nothing was downloaded") from error
+            self._digest = hashes[0] if files == [self.weights] else hashlib.sha256(
+                "\n".join(f"{h} {f.name}" for h, f in zip(hashes, files, strict=True)).encode()).hexdigest()
         return self._digest
 
-    def answer(self, request: Request) -> dict:
+    def _start(self) -> subprocess.Popen:
         # No proxies, tokens or other settings are passed on. The flags keep common libraries offline.
         environment = {k: v for k, v in os.environ.items() if k.upper() in ("PATH", "SYSTEMROOT", "TEMP", "TMP", "LANG")}
         environment |= {"HF_HUB_OFFLINE": "1", "TRANSFORMERS_OFFLINE": "1", "HF_HUB_DISABLE_TELEMETRY": "1"}
-        body = json.dumps({"task": request.capability, "weights": str(self.weights), **request.fields()}).encode()
         try:
-            process = subprocess.Popen(self.command, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                                       stderr=subprocess.DEVNULL, env=environment)
+            return subprocess.Popen(self.command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                                    env=environment, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         except OSError as error:
             raise Unavailable(f"{self._base[0]} could not be started") from error
+
+    def answer(self, request: Request) -> dict:
+        body = json.dumps({"task": request.capability, "weights": str(self.weights), **request.fields()}).encode() + b"\n"
+        with self._lock:
+            line = self._exchange(body) if self._used else None
+            # A program may end after each answer. Then the next request starts it again, once.
+            return _decode(line or self._exchange(body))
+
+    def _exchange(self, body: bytes) -> bytes | None:
+        """One line out and one line in. None if a process that was used before has ended."""
+        again, self._used = self._used, False
+        self._process = process = self._process or self._start()
         expired = threading.Event()
         timer = threading.Timer(self.timeout, lambda: (expired.set(), process.kill()))
         writer = threading.Thread(target=_feed, args=(process.stdin, body), daemon=True)
         timer.start()
         writer.start()
         try:
-            output = process.stdout.read(MAX_ANSWER + 1)
-            code = process.wait() if len(output) <= MAX_ANSWER else 1
+            line = process.stdout.readline(MAX_ANSWER + 1)
+            code = 0 if line.endswith(b"\n") or len(line) > MAX_ANSWER else process.wait()
+        except BaseException:
+            self._end()
+            raise
         finally:
             timer.cancel()
+        if line.endswith(b"\n") and not expired.is_set():
+            writer.join()
+            self._used = True
+            return line
+        self._end()
+        if expired.is_set():
+            raise Unavailable(f"{self._base[0]} took longer than {self.timeout:.0f} seconds")
+        if again and not line:
+            return None
+        if code or not line:
+            raise Unavailable(f"{self._base[0]} stopped without an answer")
+        return line
+
+    def _end(self) -> None:
+        process, self._process, self._used = self._process, None, False
+        if process:
             process.kill()
             process.wait()
             process.stdout.close()
-            writer.join()
-        if expired.is_set():
-            raise Unavailable(f"{self._base[0]} took longer than {self.timeout:.0f} seconds")
-        if code:
-            raise Unavailable(f"{self._base[0]} stopped without an answer")
-        return _decode(output)
+            try:
+                process.stdin.close()
+            except OSError:
+                pass  # It ended before it had read everything.
+
+    def close(self) -> None:
+        with self._lock:
+            self._end()
 
 
 def _feed(pipe, body: bytes) -> None:
     try:
         pipe.write(body)
-        pipe.close()
-    except OSError:
+        pipe.flush()
+    except (OSError, ValueError):
         pass  # The process ended early. Its exit code tells the rest.
 
 
@@ -226,6 +292,9 @@ class Endpoint:
                  credential_env: str | None, timeout: float):
         self.url, self.model, self.credential_env, self.timeout = urlsplit(url), model, credential_env, timeout
         self.info = Info(name, capability, revision, self.url.netloc, tuple(sorted(send)), {"model": model, "url": url})
+
+    def close(self) -> None:
+        pass  # Every request has its own connection.
 
     def check(self) -> None:
         if self.credential_env and not os.environ.get(self.credential_env):

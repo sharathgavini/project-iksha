@@ -12,8 +12,8 @@ Written by Claude Code at the owner's request. It records what the prototype doe
 | D02 Where scanning runs | On the computer that runs Iksha, reading the share over the network | Is that fast enough on the real NAS, or should scanning run on the NAS? |
 | D03 File identity | SHA-256 to find copies, a byte comparison to confirm them | Should a protected backup count as the copy you keep? |
 | D04 Stack | Python standard library, SQLite, plain HTML and JavaScript | Does the interface need more than this? |
-| D05 Search | Nothing built | What should search find first: dates, places, objects or speech? |
-| D07 Adapters | Local program or explicit HTTP address, JSON in and out | Is this contract right for the first real model? |
+| D05 Search | Words over names, places, dates and labels, and pictures through a chosen model | Is one picture every four seconds enough, and should speech come next? |
+| D07 Adapters | Local program that stays open, one line of JSON per request, or explicit HTTP address | Is this contract right for the first real model? |
 
 ## Storage and scanning
 
@@ -200,6 +200,20 @@ The limits, such as how dark is dark, are applied when the list is shown. Changi
 - **Cost:** the catalogue grows by about 20 bytes per measured picture.
 - **First guesses:** the limits were chosen with generated videos. The page counts how often you agree with each hint, which shows the ones that need to change.
 
+### Two searches, shown apart
+The Find page searches words in folder names, file names, events, cameras, dates and your own labels. With a model it also searches what the pictures show.
+- **Why apart:** a name or label is a fact, and a model's answer is a guess. Mixing them would hide which is which.
+- **Words need no model:** the search works on folders as they are already named. If no file has all words, those with most of them are shown, and the page says so.
+- **Limits:** there are no synonyms and no spelling correction for words.
+
+### Pictures and words become numbers that can be compared
+The model turns each picture into a row of numbers. A search turns the words into numbers too, and compares them with all pictures.
+- **Alternative:** score fixed labels such as rain or group. Every new label would mean looking at every video again. Here a new question takes seconds.
+- **One picture about every four seconds:** Iksha jumps to the nearest full picture, so it reads a small part of the file and not the whole video. Something shorter can be missed.
+- **Ranges are estimates:** their ends lie halfway to the next picture. A gap that was not looked at always ends a range.
+- **Always a best match:** the scores have no fixed meaning, so a moment is shown if it clearly stands out from the others. The page says that a match may still be wrong.
+- **Cost:** about 1.4 KB per picture in the catalogue. All rows are compared one by one, which took 1.4 seconds for 100,000 generated pictures. A larger library may need a special index.
+
 ### No fallback between providers
 If the chosen provider fails, that step stops for the run. Iksha never tries another one.
 - **Alternative:** switch automatically. It is more convenient, but private footage could reach a service you did not choose.
@@ -225,5 +239,5 @@ Iksha itself opens no outside connection in local mode. This was tested with the
 
 - Mapped drives, and how fast videos are looked at on a real NAS. Owner tests over SMB from Windows listed about 900 files per second and compared copies at 189 MB/s on average, without errors.
 - Whether dates are right on real files, which nobody has checked by eye. In owner tests, JPEG, CR3, ARW, HEIC, MOV, MP4 and INSV files from Canon, Sony, Apple, DJI, Insta360 and Google cameras gave dates and camera names. HDR and 360 previews were not checked.
-- Any real model, its accuracy or GPU use.
+- Any real model, its accuracy or GPU use. The picture search was tested with a stand-in that only knows three colours.
 - Libraries beyond about 160,000 files. The library view took about six seconds to build with 163,000 generated entries.

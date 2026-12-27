@@ -20,9 +20,10 @@ from http import HTTPStatus
 from http.cookies import CookieError, SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib import resources
+from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-from .. import clips, duplicates, library, paths, report, suggest
+from .. import clips, duplicates, find, library, moments, paths, providers, report, suggest
 from ..db import CatalogueError, open_catalogue
 from ..content import ContentReader
 from ..desktop import DesktopError, FolderDialog
@@ -30,6 +31,7 @@ from ..enumerate import LocalFiles, signature
 from ..jobs import KINDS, Job, JobBusy
 from ..media import Previews, StageError, ToolMissing
 from ..scanner import ScanBusy, Scanner, Scope
+from ..stages import StageUnavailable, canonical
 
 HOST = "127.0.0.1"
 MAX_BODY = 10_000
@@ -121,6 +123,43 @@ def suggestions(server, db, query) -> dict:
 
 def look_places(server, db, query) -> dict:
     return {"places": suggest.places(db)}
+
+
+def _index(server, db) -> dict:
+    items = server.remember("library", db, _library)["items"]
+    return server.remember("find", db, lambda db: find.build(db, items))
+
+
+def _filters(query) -> dict:
+    out = {name: query.get(name, "") for name in ("kind", "camera", "year", "folder")}
+    if any(len(v) > 300 for v in (*out.values(), query.get("q", ""))) or out["kind"] not in ("", *find.KINDS):
+        raise BadRequest("this search is too long or not possible")
+    return out
+
+
+def search(server, db, query) -> dict:
+    index = _index(server, db)
+    return {**find.search(index, query.get("q", ""), find.allowed(index, **_filters(query))), **find.options(index)}
+
+
+def search_pictures(server, db, query) -> dict:
+    """Moments by what they show. Without a model the page still works, so the reason is part of the answer."""
+    index, wanted = _index(server, db), query.get("q", "").strip()
+    only = find.allowed(index, **_filters(query))
+    try:
+        provider = server.picture_model()
+        info, step = provider.info, moments.stage(provider)
+        seen = db.execute("SELECT count(*) FROM stage_results WHERE stage=? AND version=? AND settings=? AND state='done'",
+                          (step.name, step.version, canonical(step.settings))).fetchone()[0]
+        hits = moments.search(db, provider, wanted, only) if wanted and seen else []
+    except (providers.ConfigError, StageUnavailable, StageError) as error:
+        return {"ready": False, "reason": str(error), "seen": 0, "moments": []}
+    return {"ready": True, "reason": None, "model": info.name, "destination": info.destination, "seen": seen, "moments": [
+        {**h, "file": find.show(index["entries"][h["content_id"]])} for h in hits if h["content_id"] in index["entries"]]}
+
+
+def see_places(server, db, query) -> dict:
+    return {"places": suggest.places(db, moments.stages(server.picture_model()))}
 
 
 def plan(server, db, query) -> dict:
@@ -255,7 +294,8 @@ def stop_job(server, db, body) -> dict:
 READ: dict[str, Callable] = {"/api/plan": plan, "/api/overview": overview, "/api/folder": folder, "/api/duplicates": groups,
                              "/api/recordings": recordings, "/api/recording": recording, "/api/clips": all_clips,
                              "/api/library": library_overview, "/api/library/event": library_event,
-                             "/api/suggestions": suggestions, "/api/look/places": look_places}
+                             "/api/suggestions": suggestions, "/api/look/places": look_places,
+                             "/api/find": search, "/api/find/pictures": search_pictures, "/api/see/places": see_places}
 WRITE: dict[str, Callable] = {
     "/api/judge": judge, "/api/decision": decide, "/api/protect": protect, "/api/unprotect": unprotect, "/api/recheck": recheck,
     "/api/main": add_main, "/api/main/remove": remove_main, "/api/scan": rescan, "/api/pause": stop_scan,
@@ -304,12 +344,28 @@ class ReviewServer(ThreadingHTTPServer):
         self._views: dict[str, tuple[tuple, float, dict]] = {}
         self._watch = None  # A connection that notices when any other one changed the catalogue.
         self.edits = 0
+        self._model: tuple[int | None, providers.Provider] | None = None
+        self._model_lock = threading.Lock()
         self._lock = threading.Lock()
         self.previews = Previews(state)
         super().__init__((HOST, port), Handler)
         self.hosts = {f"{HOST}:{self.server_port}", f"localhost:{self.server_port}"}
         self.cookie = f"iksha_{self.server_port}"  # Cookies are shared between ports, so the name is not.
         self.address = f"http://{HOST}:{self.server_port}/?token={self.token}"
+
+    def picture_model(self) -> providers.Provider:
+        """The selected model. It stays loaded, so that only the first search has to wait for it."""
+        with self._model_lock:
+            try:
+                changed = (Path(self.state) / providers.SETTINGS_FILE).stat().st_mtime_ns
+            except OSError:
+                changed = None
+            if self._model is None or self._model[0] != changed:
+                if self._model:
+                    self._model[1].close()
+                    self._model = None
+                self._model = (changed, providers.load_settings(self.state).select("picture-search"))
+            return self._model[1]
 
     def handle_error(self, request, client_address) -> None:
         if not isinstance(sys.exception(), ConnectionError):  # The browser closed a connection, which is normal.
@@ -418,6 +474,10 @@ class ReviewServer(ThreadingHTTPServer):
     def close(self) -> None:
         """Pause a running scan, so that it can be resumed, stop a running job and stop listening."""
         self.dialog.close()
+        with self._model_lock:
+            if self._model:
+                self._model[1].close()
+                self._model = None
         if self.job and self.job.running:
             self.job.stop()
             self.job.join(timeout=10)
@@ -552,7 +612,12 @@ class Handler(BaseHTTPRequestHandler):
         self._open(row).close()
         digest = db.execute("SELECT digest FROM contents WHERE content_id=?", (row["content_id"],)).fetchone()[0]
         length = item["metadata"]["duration"] if item["metadata"] else None
-        self._reply(HTTPStatus.OK, self.server.previews.get(digest, paths.text(row["path"]), length), "image/jpeg")
+        at = query.get("at")
+        if at is not None:
+            if not (length and re.fullmatch(r"\d{1,6}(\.\d{1,3})?", at, re.ASCII) and float(at) <= length):
+                raise BadRequest("this time is not part of the recording")
+            at = min(float(at), max(0.0, length - 0.05))
+        self._reply(HTTPStatus.OK, self.server.previews.get(digest, paths.text(row["path"]), length, at), "image/jpeg")
 
     def _play(self, db, query) -> None:
         """Send a file, or the part of it that the player asked for."""
@@ -596,7 +661,8 @@ class Handler(BaseHTTPRequestHandler):
             self._json(HTTPStatus.BAD_REQUEST, {"error": str(error)})
         except LookupError as error:
             self._json(HTTPStatus.NOT_FOUND, {"error": str(error.args[0] if error.args else error)})
-        except (ScanBusy, JobBusy, DesktopError, paths.PathError, CatalogueError, StageError, ToolMissing) as error:
+        except (ScanBusy, JobBusy, DesktopError, paths.PathError, CatalogueError, StageError, StageUnavailable,
+                providers.ConfigError) as error:
             self._json(HTTPStatus.CONFLICT, {"error": str(error)})
         else:
             if data is not None:  # Media routes have already answered.

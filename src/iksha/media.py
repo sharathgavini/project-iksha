@@ -262,12 +262,12 @@ class Previews:
         self._slots = threading.Semaphore(workers)
         self._lock = threading.Lock()
 
-    def path(self, digest: bytes) -> Path:
-        return self.folder / f"{digest.hex()}-{PREVIEW_WIDTH}.jpg"
+    def path(self, digest: bytes, at: float | None = None) -> Path:
+        return self.folder / f"{digest.hex()}-{PREVIEW_WIDTH}{'' if at is None else f'-{round(at * 1000)}'}.jpg"
 
-    def get(self, digest: bytes, path: str, duration: float | None) -> bytes:
-        """Return the preview, making it if needed. The caller has already checked the path."""
-        target = self.path(digest)
+    def get(self, digest: bytes, path: str, duration: float | None, at: float | None = None) -> bytes:
+        """Return the preview, or the picture at a time. The caller has already checked the path and the time."""
+        target = self.path(digest, at)
         try:
             data = target.read_bytes()
             os.utime(target)  # Marks it as recently used.
@@ -275,7 +275,7 @@ class Previews:
         except FileNotFoundError:
             pass
         with self._slots:
-            seek = ["-ss", f"{min(1.0, duration / 10):.3f}"] if duration else []
+            seek = ["-ss", f"{min(1.0, duration / 10) if at is None else at:.3f}"] if duration else []
             with picture_input(path) as (opened, upright):
                 data = run_tool("ffmpeg", [
                     "-nostdin", *seek, *opened, "-map", "0:v:0", "-frames:v", "1", "-an",

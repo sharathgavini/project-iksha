@@ -199,4 +199,4 @@ def test_switching_models_keeps_results_and_corrections(video, db, tmp_path):  #
     changed = Analyzer(db, [METADATA, tag_stage(settings(entries, "one").select("vision-tags"), ["rain", "pov"])])
     assert changed.run()["tags"]["unavailable"] == 1
     assert "stopped without an answer" in changed.problems["tags"]
-    assert providers.FIELDS.keys() == {"vision-tags", "transcription", "embeddings"}
+    assert providers.FIELDS.keys() == {"vision-tags", "transcription", "embeddings", "picture-search"}

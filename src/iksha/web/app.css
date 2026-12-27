@@ -80,3 +80,11 @@ progress { accent-color: var(--accent); width: 12rem; }
 .suggestion ul { margin: .5rem 0; padding-left: 1.25rem; }
 .suggestion .path { min-width: 0; }
 .small { min-height: 0; padding: .1rem .5rem; font-size: .875rem; }
+.hits { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr)); gap: 1rem; }
+.hit { margin: 0; padding: .5rem; min-width: 0; }
+.hit img { width: 100%; height: 9rem; object-fit: contain; margin-bottom: .5rem; }
+.hit p { margin: .15rem 0; }
+.hit .path, #find-q { min-width: 0; }
+#find-q { flex: 1 1 18rem; }
+.filters { margin-block: .75rem; }
+.filters select, .filters input { max-width: 100%; }

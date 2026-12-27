@@ -4,7 +4,7 @@ import json
 import socket
 import sys
 
-request = json.load(sys.stdin)
+request = json.loads(sys.stdin.readline())
 try:
     socket.create_connection(("192.0.2.1", 80), timeout=3)
 except OSError as error:

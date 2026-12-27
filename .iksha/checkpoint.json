@@ -1,21 +1,22 @@
 {
  "schema_version": 1,
- "checkpoint": 22,
- "outcome": "Main folders suggest which copy to keep in many groups at once, and the extra copies can be saved as a list",
+ "checkpoint": 23,
+ "outcome": "Find page: search by words now, and by what videos show once a model is selected",
  "branch": "claude/hopeful-ramanujan-e8auqz",
- "verified_base": "8f9c381",
+ "verified_base": "f79cdcf",
  "task_ids": [
-  "C03",
-  "C04"
+  "V04",
+  "A01",
+  "A02"
  ],
  "commands": [
   "uv run pytest",
   "GitHub Actions workflow: tests"
  ],
  "results": [
-  "281 passed, 8 skipped as root on Python 3.12 and 3.13; 282 passed, 7 skipped as an unprivileged user",
-  "4,500 generated groups among 150,000 contents: 0.9 s",
-  "Browser check with 1,500 generated groups: one main folder settles 1,000 of them and the saved list matches"
+  "295 passed, 8 skipped as root on Python 3.12 and 3.13; 296 passed, 7 skipped as an unprivileged user",
+  "Generated catalogue: word search over 150,000 files 0.05 to 0.3 s, picture search over 100,000 moments 1.4 s",
+  "Browser check: search, open at the moment, save as clip; no script errors and no outside requests"
  ],
  "skipped_checks": [
   "Real footage: whether the hints are right, and speed on the NAS",
@@ -32,5 +33,5 @@
   "A different volume mounted at the same path is reconciled as if its files replaced the old ones; history is kept",
   "A bind mount of a folder nested inside a source is not recognised as overlapping the state folder"
  ],
- "next_step": "Owner marks the main folder and checks a sample of the saved list by eye"
+ "next_step": "Owner chooses the first real picture model; then connect it and test it with real pictures"
 }

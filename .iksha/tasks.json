@@ -738,10 +738,12 @@
    ],
    "size": "L",
    "verification_environment": "cloud (generated fixtures) + owner GPU",
-   "status": "proposed",
+   "status": "active",
    "owner_acceptance": "pending",
    "blockers": [],
-   "evidence": []
+   "evidence": [
+    "Find page: words over folders, names, events, cameras, dates and labels, with filters. Moments by picture through a provider, opened at their time. Tested with a stand-in model that knows three colours, so quality is not proven"
+   ]
   },
   {
    "id": "V05",
@@ -784,7 +786,7 @@
     "D07"
    ],
    "evidence": [
-    "A01.1 done as a prototype. D07 stays open."
+    "Fourth capability picture-search: pictures and words in one space"
    ]
   },
   {
