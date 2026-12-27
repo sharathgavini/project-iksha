@@ -47,7 +47,7 @@ On 27 December 2026 the owner said: "I don't need that capability altogether." I
 - **Approval:** go through the finished tickets with the owner in small groups, first those that the owner uses every day. The owner chose this on 27 December 2026. Accepted: listing the library (I02, I03, I04), duplicates (C01 to C04), Library page and clips (H01, R02), models and privacy (A01, A02, A05, A06, T01). They stay open until D02 to D04 and D07 are decided. Not shown to the owner yet: I01, I05 to I10 and the Review page (R03).
 - **V05 is skipped:** the owner does not want to hide used moments now. Do not propose it again.
 - **In the cloud, 27 December 2026 (checkpoint 43):**
-  1. Mac jobs: the three jobs of `a93213e` still waited for a machine after 9 minutes. Nothing is proven on a Mac yet.
+  1. Mac jobs: GitHub had no free Mac with an Apple chip and gave up on the three jobs of `a93213e` after 15 minutes. This says nothing about Iksha, and nothing is proven on a Mac yet. One test job now uses an Intel Mac instead, which is another pool.
   2. Done: `footage.py` reads a video again if its end is missing, and stores nothing if the two readings differ.
   3. Done: the Find page says when the processor does the work.
   4. Done: `uninstall.ps1` and `uninstall.sh`. The installation shows how to update and how to remove at its end. The `install` job on GitHub now also updates and removes Iksha (`tools/check_remove.py`). The Mac file passes its tests on Linux. The Windows file was only started up to its question.
