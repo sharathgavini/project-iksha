@@ -110,6 +110,64 @@ def test_icon(media, db, state, tmp_path, capsys):
     assert (folder / "Iksha.cmd").read_text() == "mine"
 
 
+def make_new_icon(state, folder):
+    folder.mkdir(exist_ok=True)
+    return main(["--state", str(state), "shortcut", "--new", "--folder", str(folder)])
+
+
+def test_a_new_icon_needs_no_catalogue(tmp_path, capsys):
+    state, folder = tmp_path / "new state", tmp_path / "desk"
+    assert make_new_icon(state, folder) == 0
+    assert f'--state "{os.path.abspath(state)}" start' in (folder / "Iksha.cmd").read_text("utf-8")
+    db = open_catalogue(state)
+    assert db.execute("SELECT count(*) FROM roots").fetchone()[0] == 0
+    db.close()
+    assert "new, empty catalogue" in capsys.readouterr().out
+
+
+def test_a_new_icon_keeps_an_existing_catalogue(media, db, state, tmp_path, capsys):
+    scan(db, media[0])
+    count = "SELECT count(*) FROM locations"
+    before = db.execute(count).fetchone()[0]
+    for _ in range(2):  # Setup may be run again.
+        assert make_new_icon(state, tmp_path / "desk") == 0
+    assert db.execute(count).fetchone()[0] == before > 0
+    assert "new, empty catalogue" not in capsys.readouterr().out
+
+
+def test_without_new_a_missing_catalogue_is_still_an_error(tmp_path, capsys):
+    assert main(["--state", str(tmp_path / "typo"), "shortcut", "--folder", str(tmp_path)]) == 1
+    assert "no catalogue" in capsys.readouterr().err
+    assert not (tmp_path / "typo").exists() and not (tmp_path / "Iksha.cmd").exists()
+
+
+def test_a_new_icon_never_hides_another_catalogue(db, state, tmp_path, capsys):
+    """Setup on a computer that already uses Iksha must not lead to an empty library."""
+    folder = tmp_path / "desk"
+    assert make_new_icon(state, folder) == 0
+    icon = (folder / "Iksha.cmd").read_bytes()
+    assert make_new_icon(tmp_path / "second", folder) == 1
+    assert "another catalogue" in capsys.readouterr().err
+    (folder / "Iksha.cmd").write_text("mine")
+    assert make_new_icon(tmp_path / "second", folder) == 1
+    assert (folder / "Iksha.cmd").read_text() == "mine" and not (tmp_path / "second").exists()
+    (folder / "Iksha.cmd").write_bytes(icon.replace(sys.executable.encode(), b"/old place/python"))
+    assert make_new_icon(state, folder) == 0  # The program was moved, but the catalogue is the same.
+    assert (folder / "Iksha.cmd").read_bytes() == icon
+
+
+def test_a_new_icon_says_what_is_missing_without_ffmpeg(tmp_path, monkeypatch, capsys):
+    monkeypatch.setenv("PATH", str(tmp_path))
+    for name in ("IKSHA_FFMPEG", "IKSHA_FFPROBE"):
+        monkeypatch.delenv(name, raising=False)
+    assert make_new_icon(tmp_path / "s", tmp_path / "desk") == 0
+    assert "FFmpeg is not installed" in capsys.readouterr().out
+    monkeypatch.setenv("IKSHA_FFMPEG", "here")
+    monkeypatch.setenv("IKSHA_FFPROBE", "here")
+    assert make_new_icon(tmp_path / "s", tmp_path / "desk") == 0
+    assert "FFmpeg" not in capsys.readouterr().out
+
+
 @pytest.mark.skipif(os.name != "nt", reason="needs Windows")
 def test_icon_starts_iksha_on_windows(tmp_path):
     """The real file is run. Its last word is changed, because the page would wait forever."""

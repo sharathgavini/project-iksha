@@ -16,10 +16,10 @@ from .backup import backup
 from .content import ContentReader
 from .footage import LOOK_STAGES
 from .progress import amount, console
-from .db import CatalogueError, open_catalogue
+from .db import FILE_NAME, CatalogueError, open_catalogue
 from .scanner import ScanBusy, Scanner, Scope
 from .jobs import JobBusy, exclusive
-from .media import DATE_STAGES, METADATA, STAGES, StageError, ToolMissing
+from .media import DATE_STAGES, METADATA, STAGES, StageError, ToolMissing, tool
 from .stages import Analyzer
 
 EXIT = {"complete": 0, "partial": 3, "paused": 4, "cancelled": 4}
@@ -285,10 +285,29 @@ def do_protect(args) -> int:
 
 
 def do_shortcut(args) -> int:
-    open_catalogue(args.state).close()  # A typing mistake must not lead to an icon with an empty library.
-    print(f"Made {desktop.make_icon(args.state, Path(args.folder) if args.folder else desktop.desktop_folder())}")
+    if not args.new:
+        open_catalogue(args.state).close()  # A typing mistake must not lead to an icon with an empty library.
+    folder = Path(args.folder) if args.folder else desktop.desktop_folder()
+    if args.new:
+        desktop.check_icon(args.state, folder, same_catalogue=True)  # Before anything is created.
+        found = Path(args.state, FILE_NAME).exists()
+        open_catalogue(args.state, create=True).close()
+        print(f"{'Kept the catalogue that is already' if found else 'Made a new, empty catalogue'} in {args.state}")
+    print(f"Made {desktop.make_icon(args.state, folder)}")
     print("Double-click it to start Iksha.")
+    if args.new:
+        print_missing_tools()
     return 0
+
+
+def print_missing_tools() -> None:
+    try:
+        for name in ("ffmpeg", "ffprobe"):
+            tool(name)
+    except ToolMissing:
+        print("\nFFmpeg is not installed on this computer. Iksha works, but without it there are no preview pictures, "
+              "\nno dates and lengths of videos, no clips, and no search by what videos show or say."
+              "\nYou can install FFmpeg later. Then start Iksha again.")
 
 
 def do_start(args) -> int:
@@ -513,8 +532,9 @@ def parser() -> argparse.ArgumentParser:
     command("review", do_review, "open the local review interface", as_json=False).add_argument(
         "--port", type=int, default=0, help="default: any free port")
     command("start", do_start, "open Iksha in the browser, also before the first scan", as_json=False)
-    command("shortcut", do_shortcut, "make a desktop icon that starts Iksha (Windows)", as_json=False).add_argument(
-        "--folder", help="where to put it (default: the desktop)")
+    icon = command("shortcut", do_shortcut, "make a desktop icon that starts Iksha (Windows)", as_json=False)
+    icon.add_argument("--folder", help="where to put it (default: the desktop)")
+    icon.add_argument("--new", action="store_true", help="also create an empty catalogue if there is none")
     made = command("fixture", do_fixture, "generate a synthetic media tree", as_json=False)
     made.add_argument("folder")
     made.add_argument("--video", action="store_true", help="add playable test clips, using ffmpeg")

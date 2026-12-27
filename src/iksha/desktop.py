@@ -75,18 +75,31 @@ def desktop_folder() -> Path:
         return Path(os.path.expandvars(winreg.QueryValueEx(key, "Desktop")[0]))
 
 
-def make_icon(state: str, folder: Path) -> Path:
-    """Write a small file that starts Iksha with this catalogue. Never replaces a file of someone else."""
+def quoted(value: str) -> str:
+    """A path for a .cmd file."""
+    if '"' in value or "\n" in value or "\r" in value:
+        raise DesktopError("this path cannot be used in a double-click file")
+    return '"' + value.replace("%", "%%") + '"'
+
+
+def check_icon(state: str, folder: Path, same_catalogue: bool = False) -> Path:
+    """Where the icon goes. Refuses a file of someone else and, if asked, an icon of another catalogue."""
     if not folder.is_dir():
         raise DesktopError(f"no such folder: {folder}")
     target = folder / ICON_NAME
-    if target.exists() and MARK not in target.read_text("utf-8", "replace"):
-        raise DesktopError(f"{target} already exists and was not made by Iksha")
+    if target.exists():
+        text = target.read_text("utf-8", "replace")
+        if MARK not in text:
+            raise DesktopError(f"{target} already exists and was not made by Iksha")
+        if same_catalogue and f"--state {quoted(os.path.abspath(state))} start" not in text:
+            raise DesktopError(f"{target} opens another catalogue, so it was left as it is. "
+                               "To start with a new one, rename that icon first")
+    return target
 
-    def quoted(value: str) -> str:
-        if '"' in value or "\n" in value or "\r" in value:
-            raise DesktopError("this path cannot be used in a double-click file")
-        return '"' + value.replace("%", "%%") + '"'
+
+def make_icon(state: str, folder: Path) -> Path:
+    """Write a small file that starts Iksha with this catalogue. Never replaces a file of someone else."""
+    target = check_icon(state, folder)
     lines = ["@echo off", MARK, "chcp 65001 >nul", "title Iksha",
              # -P: a folder named iksha next to this file must not be run instead.
              f"{quoted(sys.executable)} -P -m iksha --state {quoted(os.path.abspath(state))} start",
