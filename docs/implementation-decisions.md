@@ -2,13 +2,13 @@
 
 Written by Claude Code at the owner's request. It records what the prototype does and why.
 
-**This file approves nothing.** D01–D05 and D07 are still open. The choices below are what the code does today, so that the owner has something concrete to accept, change or reject. Test evidence and pending checks are in `.iksha/tasks.json`.
+**This file approves nothing.** D01 and D06 are decided. D02–D05 and D07 are still open. The choices below are what the code does today, so that the owner has something concrete to accept, change or reject. Test evidence and pending checks are in `.iksha/tasks.json`.
 
 ## Decisions for the owner
 
 | Decision | What the prototype does | Main question |
 | --- | --- | --- |
-| D01 Release scope | Read-only catalogue, duplicate review, library view, manual clips | Is this the first release, or only part of it? |
+| D01 Release scope | Finding moments by words and pictures, clips, and duplicate review as it is now | Decided on 27 December 2026 |
 | D02 Where scanning runs | On the computer that runs Iksha, reading the share over the network | Is that fast enough on the real NAS, or should scanning run on the NAS? |
 | D03 File identity | SHA-256 to find copies, a byte comparison to confirm them | Should a protected backup count as the copy you keep? |
 | D04 Stack | Python standard library, SQLite, plain HTML and JavaScript | Does the interface need more than this? |
@@ -254,6 +254,13 @@ It was built, tried with a real model and removed, because you do not need it.
 If the chosen provider fails, that step stops for the run. Iksha never tries another one.
 - **Alternative:** switch automatically. It is more convenient, but private footage could reach a service you did not choose.
 - **Cost:** you may have to run the analysis again.
+
+### The picture model is downloaded by a separate setup
+`tools/picture_model/install.py` says what it downloads, from where, how large it is and under which licence. It starts only after a yes. Iksha itself still never downloads anything.
+- **Fixed versions:** every model file and package must have a fingerprint that is stored in the project. A changed file is refused.
+- **Selected last:** the model is chosen only after it answered a test question. A failed setup leaves the settings as they were, and the next try continues the download.
+- **Alternative:** put the model into the Windows folder. That needs no internet, but makes the folder about 80 times larger, and we would pass on the model ourselves.
+- **Limit:** if the page of the publisher disappears, new setups fail. Existing ones keep working.
 
 ### The model library may not report its use
 ONNX Runtime tells Windows by default how it is used, and Windows may send that to Microsoft. `picture_model.py` switches this off before it loads a model.

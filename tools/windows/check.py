@@ -70,8 +70,9 @@ def check_page(command: str, env: dict[str, str], cwd: Path) -> None:
         browser = urllib.request.build_opener(urllib.request.ProxyHandler({}), jar)
         assert b"<main" in browser.open(address, timeout=30).read()
         base = address.split("/?")[0]
-        for route in ("/app.js", "/api/library", "/api/find?q=test", "/api/find/pictures?q=test"):
+        for route in ("/app.js", "/api/library", "/api/find?q=test"):
             browser.open(base + route, timeout=30).read()
+        assert "Set up picture search.cmd" in json.load(browser.open(base + "/api/find/pictures?q=test", timeout=30))["reason"]
         assert json.load(browser.open(base + "/api/overview", timeout=30))["roots"] == []
     finally:
         timer.cancel()
@@ -109,6 +110,11 @@ def main(archive: Path) -> None:
 
         print("== The icon opens the page before the first scan", flush=True)
         check_page(double_click(icon), env, desktop)
+
+        print("== The picture search is not set up without a yes", flush=True)
+        text = run(double_click(folder / "Set up picture search.cmd"), env, desktop, expect=1)
+        assert "Apache-2.0" in text and "Nothing was downloaded or changed" in text
+        assert not (local / "iksha/picture-search").exists() and not (local / "iksha/providers.json").exists()
 
         print("== Folder window and program come from the unpacked folder", flush=True)
         code = "import tkinter; tkinter.Tk().destroy(); import iksha; print(ascii(iksha.__file__))"

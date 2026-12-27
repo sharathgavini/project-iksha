@@ -90,7 +90,7 @@ function outcome(job) {
   if (job.state === "stopped") return `${JOBS[job.kind]} was stopped. Finished work is kept. Start it again to continue.`;
   const { new: fresh, problems, notes } = job.result;
   return [`${JOBS[job.kind]} is finished: ${fresh ? `${count(fresh, "new result")}` : "nothing new to read"}.`,
-    problems && `${count(problems, "file")} could not be read or compared. Some may be damaged. If the drive was disconnected, connect it and start again.`,
+    problems && `${count(problems, "file")} could not be read or compared. If files changed since the last scan, scan again. If the drive was disconnected, connect it and start again. Otherwise some may be damaged.`,
     ...notes].filter(Boolean).join(" ");
 }
 

@@ -26,7 +26,7 @@ from urllib.parse import parse_qs, urlsplit
 from .. import clips, duplicates, find, library, moments, paths, providers, report, suggest
 from ..db import CatalogueError, open_catalogue
 from ..content import ContentReader
-from ..desktop import DesktopError, FolderDialog
+from ..desktop import DesktopError, FolderDialog, picture_setup
 from ..enumerate import LocalFiles, signature
 from ..jobs import KINDS, Job, JobBusy
 from ..media import Previews, StageError, ToolMissing
@@ -153,7 +153,10 @@ def search_pictures(server, db, query) -> dict:
                           (step.name, step.version, canonical(step.settings))).fetchone()[0]
         hits = moments.search(db, provider, wanted, only, index=server.moments) if wanted and seen else []
     except (providers.ConfigError, StageUnavailable, StageError) as error:
-        return {"ready": False, "reason": str(error), "seen": 0, "moments": []}
+        reason = str(error)
+        if (file := picture_setup()) and not providers.load_settings(server.state).use.get("picture-search"):
+            reason = f"there is no picture model yet. To get one, double-click {paths.show(file)} and then search again"
+        return {"ready": False, "reason": reason, "seen": 0, "moments": []}
     return {"ready": True, "reason": None, "model": info.name, "destination": info.destination, "seen": seen, "moments": [
         {**h, "file": find.show(index["entries"][h["content_id"]])} for h in hits if h["content_id"] in index["entries"]]}
 

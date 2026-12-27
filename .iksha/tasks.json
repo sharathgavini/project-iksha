@@ -20,8 +20,8 @@
   {
    "id": "D01",
    "topic": "Release scope",
-   "status": "open",
-   "provisional": "Tested catalogue with duplicate review first"
+   "status": "accepted",
+   "provisional": null
   },
   {
    "id": "D02",
@@ -96,12 +96,12 @@
    ],
    "size": "S",
    "verification_environment": "owner decision",
-   "status": "active",
-   "owner_acceptance": "pending",
-   "blockers": [
-    "D01"
-   ],
-   "evidence": []
+   "status": "done",
+   "owner_acceptance": "accepted in chat, 27 December 2026",
+   "blockers": [],
+   "evidence": [
+    "D01, chosen by the owner on 27 December 2026: The first release finds moments in my own videos by words and pictures, and saves them as clips. Duplicate review is included as it is now, but not developed further. It includes an easy setup for the picture model. Left out: speech search, hiding used moments, clip export, and deleting or moving files"
+   ]
   },
   {
    "id": "P03",
@@ -1087,7 +1087,9 @@
    "blockers": [
     "Windows validation"
    ],
-   "evidence": []
+   "evidence": [
+    "Picture model setup, 27 December 2026, on the owner's computer with the Python of the built Windows folder and a new state folder: packages and two small files were downloaded, the three large model files were copied from an earlier download. 56 s. Three generated videos were then seen, and three searches each found the right one first. The full 1.5 GB download with this program was not tried"
+   ]
   },
   {
    "id": "O03.1",

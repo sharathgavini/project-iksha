@@ -75,6 +75,12 @@ def desktop_folder() -> Path:
         return Path(os.path.expandvars(winreg.QueryValueEx(key, "Desktop")[0]))
 
 
+def picture_setup() -> str | None:
+    """The file that sets up the picture model, if Iksha runs from the Windows folder."""
+    file = Path(sys.executable).parent.parent / "Set up picture search.cmd"
+    return str(file) if file.is_file() else None
+
+
 def quoted(value: str) -> str:
     """A path for a .cmd file."""
     if '"' in value or "\n" in value or "\r" in value:

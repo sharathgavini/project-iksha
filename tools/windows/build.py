@@ -47,7 +47,12 @@ def build(out: Path) -> Path:
         [wheel] = wheels.glob("iksha-*.whl")
         with zipfile.ZipFile(wheel) as packed:
             packed.extractall(target / "python/Lib/site-packages")
-    (target / "Setup.cmd").write_bytes(windows_text((HERE / "Setup.cmd").read_bytes()))
+    for name in ("Setup.cmd", "Set up picture search.cmd"):
+        (target / name).write_bytes(windows_text((HERE / name).read_bytes()))
+    # Only the small programs. The model itself is downloaded later, if the person wants it.
+    (target / "picture_model").mkdir()
+    for name in ("install.py", "picture_model.py", "requirements.txt"):
+        shutil.copyfile(REPOSITORY / "tools/picture_model" / name, target / "picture_model" / name)
     shutil.copyfile(REPOSITORY / "LICENSE", target / "LICENSE")
     shutil.copyfile(target / "python/LICENSE.txt", target / "LICENSE-Python.txt")
     return Path(shutil.make_archive(str(target), "zip", out, NAME))
