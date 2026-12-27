@@ -1,6 +1,6 @@
 # Handoff: continue from here
 
-For the next coding session. Written on 27 December 2026 at checkpoint 28. Follow `AGENTS.md` first. If this file and the code disagree, trust the code and correct this file.
+For the next coding session. Written on 27 December 2026 at checkpoint 29. Follow `AGENTS.md` first. If this file and the code disagree, trust the code and correct this file.
 
 ## What we want to achieve
 

@@ -214,6 +214,11 @@ The model turns each picture into a row of numbers. A search turns the words int
 - **Always a best match:** the scores have no fixed meaning, so a moment is shown if it clearly stands out from the others. The page says that a match may still be wrong.
 - **Cost:** about 1.4 KB per picture in the catalogue.
 
+### A drive that drops out is not a damaged file
+If a file cannot be analysed, Iksha checks whether the drive still answers. If it does not, nothing is stored and a later run tries that video again. A single picture that cannot be read is tried twice.
+- **Why:** your NAS stopped answering for a short time twice in one day. Without this check, a video could have been marked as damaged, or as finished with moments missing.
+- **Cost:** pictures from a file that really is damaged are read twice.
+
 ### Every picture is compared, but thousands at a time
 Iksha keeps the numbers of all pictures in memory and stores each column as one very large whole number. One multiplication then works on thousands of pictures at once.
 - **Measured:** 262,000 generated pictures, about as many as your library would give, take 1.1 seconds per search. The first search after a start takes about 13 seconds, because Iksha loads the model, the names and all numbers.

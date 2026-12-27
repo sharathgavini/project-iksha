@@ -129,6 +129,42 @@ def test_moments_are_found_by_what_they_show(colours, state, db):
 
 
 @needs_ffmpeg
+def test_a_drive_that_drops_out_leaves_no_failed_or_incomplete_video(colours, state, db, monkeypatch):
+    catalogued(db, colours)
+    select_model(state)
+    real, tried, away = moments.still, [], []
+
+    def drops(path, time, *rest):
+        tried.append((path, time))
+        if tried.count((path, time)) == 1 and len(tried) % 2:  # Every second picture fails at first.
+            raise StageError("Input/output error")
+        if away:
+            raise StageError("Input/output error")
+        return real(path, time, *rest)
+
+    class Gone:
+        def open(self, path):
+            raise OSError(53, "The network path was not found")
+
+    def see():
+        job = Job(state, "see")
+        job.join(60)
+        rows = db.execute("SELECT state, output FROM stage_results WHERE stage='moments'").fetchall()
+        return job.result, [(r["state"], len(json.loads(r["output"])["at"])) for r in rows]
+
+    monkeypatch.setattr(moments, "still", drops)
+    away.append(True)
+    with monkeypatch.context() as patch:
+        patch.setattr(moments, "LocalFiles", Gone)
+        assert see() == ({"new": 0, "problems": 3, "notes": []}, [])  # Nothing is stored, so nothing is wrong for good.
+    away.clear()
+    tried.clear()
+    result, kept = see()
+    assert (result["new"], result["problems"]) == (3, 0)
+    assert sorted(kept) == [("done", 1), ("done", 2), ("done", 3)]  # One picture for every four seconds.
+
+
+@needs_ffmpeg
 def test_a_model_starts_once_for_many_requests(colours, state, db):
     select_model(state)
     provider = load_settings(state).select("picture-search")

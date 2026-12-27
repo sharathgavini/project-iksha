@@ -1,9 +1,9 @@
 {
  "schema_version": 1,
- "checkpoint": 28,
- "outcome": "Search by picture is fast enough for the whole library, with exactly the same results",
+ "checkpoint": 29,
+ "outcome": "A drive that drops out during a long job no longer leaves failed or incomplete videos",
  "branch": "claude/hopeful-ramanujan-e8auqz",
- "verified_base": "c446932",
+ "verified_base": "b8db9f1",
  "task_ids": [
   "V04"
  ],
@@ -12,9 +12,8 @@
   "uv run python tools/check_ledger.py"
  ],
  "results": [
-  "Windows, Python 3.12: 311 tests, 304 passed, 7 skipped because they need another system",
-  "262,000 generated moments with the real lengths of the owner's videos: 1.1 s per search, 13 s for the first after a start, about 930 MB of memory for the whole program",
-  "Old and new search gave the same results in 20 of 20 comparisons, 12 of them with real pictures"
+  "Windows, Python 3.12 and 3.13: 313 tests, 306 passed, 7 skipped because they need another system",
+  "Both new tests fail without the change"
  ],
  "skipped_checks": [
   "Real footage: whether the hints are right, and speed on the NAS",
@@ -32,5 +31,5 @@
   "A bind mount of a folder nested inside a source is not recognised as overlapping the state folder",
   "At 08b8d1c one GitHub job (Linux, Python 3.13) failed. The same program code passed at d2631b6 and in three rounds on Windows with 3.13. One test is probably unstable; which one is not known, because the log needs a sign-in"
  ],
- "next_step": "Ask the owner which folders Iksha may look at next (HANDOFF.md, step 1)"
+ "next_step": "Let Iksha look at the owner's cycling folders (approved), then ask the owner to judge searches (HANDOFF.md)"
 }

@@ -15,6 +15,7 @@ from array import array
 from concurrent.futures import ThreadPoolExecutor
 
 from .columns import Block
+from .enumerate import LocalFiles
 from .footage import blocks
 from .media import VIDEO_DETAILS, media_input, tool_output
 from .providers import Frame, PictureRequest, Provider, ask
@@ -72,6 +73,11 @@ def stage(provider: Provider, every: float = EVERY, most: int = MOST) -> Stage:
 
         def take(time: float) -> Frame | StageError | None:
             try:
+                return still(job.path, time)
+            except StageError:
+                # Was it the drive? Then this raises OSError, and the video is tried again in a later run.
+                LocalFiles().open(job.path).close()
+            try:  # The drive may have been away for a moment only. Without this, a part would be missing for good.
                 return still(job.path, time)
             except StageError as error:
                 return error

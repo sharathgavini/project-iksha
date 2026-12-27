@@ -14,7 +14,7 @@ from dataclasses import dataclass, field
 from typing import Any, BinaryIO
 
 from . import paths
-from .content import guarded, scope_filter
+from .content import check_same, guarded, scope_filter
 from .db import transaction
 from .enumerate import LocalFiles, signature
 from .ownership import new_owner, process_gone
@@ -144,8 +144,12 @@ class Analyzer:
                     if signature(info) != (row["size"], row["mtime_ns"], row["ctime_ns"]):
                         continue
                     with self._renewed(result_id):
-                        output = canonical(stage.run(
-                            StageInput(handle, paths.text(row["path"]), info.st_size, outputs, context, tick)))
+                        try:
+                            output = canonical(stage.run(
+                                StageInput(handle, paths.text(row["path"]), info.st_size, outputs, context, tick)))
+                        except StageError:  # A drive that stops answering must not count as a damaged file.
+                            check_same(self.files, paths.text(row["path"]), handle, info)
+                            raise
             except OSError:
                 continue  # Unreadable or changed during the stage. Another copy may still work.
             except StageUnavailable as problem:

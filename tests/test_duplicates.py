@@ -18,7 +18,7 @@ from iksha.companions import group_key
 from iksha.content import ContentReader
 from iksha.db import open_catalogue
 from iksha.enumerate import LocalFiles
-from iksha.stages import Analyzer, Stage
+from iksha.stages import Analyzer, Stage, StageError
 
 
 def quiet(db, files=None):
@@ -523,6 +523,28 @@ def test_failures_are_bounded_and_a_lost_lease_cannot_publish(tmp_path, state, d
 
 
 # Command line and upgrades
+
+def test_a_drive_that_stops_answering_is_not_a_damaged_file(media, db):
+    scan(db, media[0])
+    ContentReader(db).identify_unread()
+
+    class Drive(LocalFiles):
+        away = False
+
+        def lstat(self, path):
+            if self.away:
+                raise OSError(53, "The network path was not found")
+            return super().lstat(path)
+
+    drive = Drive()
+
+    def read(job):
+        drive.away = True
+        raise StageError("Input/output error")
+    counts = Analyzer(db, [Stage("look", "1", read, frozenset({"video"}))], files=drive).run()["look"]
+    assert counts["failed"] == 0 and counts["unavailable"] > 0
+    assert db.execute("SELECT count(*) FROM stage_results").fetchone()[0] == 0  # It is simply tried again next time.
+
 
 def test_command_line_report(media, state, capsys):
     root, _ = media

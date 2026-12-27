@@ -36,9 +36,14 @@ def guarded(files: LocalFiles, path: str) -> Iterator[tuple[BinaryIO, os.stat_re
     with files.open(path) as handle:
         before = files.fstat(handle)
         yield handle, before
-        after, named = files.fstat(handle), files.lstat(path)
-        if not signature(before) == signature(after) == signature(named) or not os.path.samestat(before, named):
-            raise Unstable(errno.EAGAIN, "file changed while it was being read", path)
+        check_same(files, path, handle, before)
+
+
+def check_same(files: LocalFiles, path: str, handle: BinaryIO, before: os.stat_result) -> None:
+    """Raise OSError if an open file changed, was replaced or cannot be reached any more."""
+    after, named = files.fstat(handle), files.lstat(path)
+    if not signature(before) == signature(after) == signature(named) or not os.path.samestat(before, named):
+        raise Unstable(errno.EAGAIN, "file changed while it was being read", path)
 
 
 def chunks(handle: BinaryIO) -> Iterator[bytes]:
