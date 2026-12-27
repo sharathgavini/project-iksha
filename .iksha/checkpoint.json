@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "checkpoint": 36,
- "outcome": "Finished parts checked on the owner's library, and three groups accepted. The model library no longer reports its use",
+ "outcome": "Finished parts checked on the owner's library, and four groups accepted. The model library no longer reports its use",
  "branch": "claude/hopeful-ramanujan-e8auqz",
  "verified_base": "8d152e8",
  "task_ids": [
@@ -41,5 +41,5 @@
   "FFmpeg can end without an error when a drive stops in the middle. footage.py does not check for it",
   "One GitHub job (Linux, Python 3.13) failed once at 08b8d1c, for a reason that is not known. That is before the test above existed"
  ],
- "next_step": "Ask the owner about models and privacy (A01, A02, A05, A06, T01), then about D01"
+ "next_step": "Settle D01 with the owner: what the first release includes"
 }

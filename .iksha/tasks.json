@@ -549,7 +549,7 @@
    "size": "M",
    "verification_environment": "cloud (generated fixtures) + owner Windows/SMB",
    "status": "needs-local-validation",
-   "owner_acceptance": "pending",
+   "owner_acceptance": "accepted in chat, 27 December 2026",
    "blockers": [],
    "evidence": [
     "tests/test_offline.py: scan, verify, analysis with a fake local model, missing weights, preview and playback in a Linux namespace without a network; no connection except the test's own to the review page. Pending: a real model, the owner's Windows computer and the SMB audit.",
@@ -900,7 +900,7 @@
    "size": "M",
    "verification_environment": "cloud (generated fixtures)",
    "status": "review",
-   "owner_acceptance": "pending",
+   "owner_acceptance": "accepted in chat, 27 December 2026",
    "blockers": [
     "D07"
    ],
@@ -925,7 +925,7 @@
    "size": "M",
    "verification_environment": "cloud (generated fixtures) + owner GPU",
    "status": "review",
-   "owner_acceptance": "pending",
+   "owner_acceptance": "accepted in chat, 27 December 2026",
    "blockers": [
     "D07"
    ],
@@ -993,7 +993,7 @@
    "size": "M",
    "verification_environment": "cloud (generated fixtures) (mock endpoint)",
    "status": "review",
-   "owner_acceptance": "pending",
+   "owner_acceptance": "accepted in chat, 27 December 2026",
    "blockers": [
     "D07"
    ],
@@ -1018,7 +1018,7 @@
    "size": "S",
    "verification_environment": "cloud (generated fixtures)",
    "status": "review",
-   "owner_acceptance": "pending",
+   "owner_acceptance": "accepted in chat, 27 December 2026",
    "blockers": [],
    "evidence": [
     "A06.1 done. Closing depends on T01."
