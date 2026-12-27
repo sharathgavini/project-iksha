@@ -51,7 +51,7 @@ On 27 December 2026 the owner said: "I don't need that capability altogether." I
   2. Done: `footage.py` reads a video again if its end is missing, and stores nothing if the two readings differ.
   3. Done: the Find page says when the processor does the work.
   4. Done: `uninstall.ps1` and `uninstall.sh`. The installation shows how to update and how to remove at its end. The `install` job on GitHub now also updates and removes Iksha (`tools/check_remove.py`). Passed on a Mac at `99f6946` and on Windows at `b052a44`.
-  5. Showing the finished tickets, in small groups: I01, I05 and I06 were accepted on 27 December 2026. I07 and I08 were shown and wait for an answer. Then I09 and I10. Record each answer in the tracker.
+  5. Showing the finished tickets, in small groups: I01 and I05 to I08 were accepted on 27 December 2026. I09 and I10 were shown and wait for an answer. Record each answer in the tracker.
 - **Only on the owner's computer:** scanning the library again (one new folder waits for it), updating the owner's own Iksha (it is still at `671bccb`), the Review page on real videos (R03), and removing the trial folders. Ask before each.
 
 ### Later
