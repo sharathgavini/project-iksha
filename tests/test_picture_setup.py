@@ -2,7 +2,6 @@
 
 import hashlib
 import http.server
-import importlib.util
 import io
 import json
 import os
@@ -15,6 +14,7 @@ from pathlib import Path
 
 import pytest
 
+import iksha.setup
 from iksha import media, web
 from iksha.cli import main
 from iksha.db import open_catalogue
@@ -64,9 +64,7 @@ def source():
 
 @pytest.fixture
 def setup(source, monkeypatch, tmp_path):
-    spec = importlib.util.spec_from_file_location("picture_setup", TOOL / "install.py")
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
+    module = iksha.setup
     monkeypatch.setattr(module, "SOURCE", source.address)
     monkeypatch.setattr(module, "FILES", {n: (len(d), hashlib.sha256(d).hexdigest()) for n, d in FILES.items()})
     monkeypatch.setattr(module, "SPACE", 1000)
@@ -76,13 +74,13 @@ def setup(source, monkeypatch, tmp_path):
     def packages(folder):
         module.made.append(folder)
         return Path(sys.executable)
-    module.made = []
+    monkeypatch.setattr(module, "made", [], raising=False)
     monkeypatch.setattr(module, "make_environment", packages)
     program = tmp_path / "program.py"
     program.write_text("import json, sys\nfor line in sys.stdin:\n    print(json.dumps({'vectors': [[1.0, 0.0]] * "
                        "len(json.loads(line)['texts'])}), flush=True)\n")
     monkeypatch.setattr(module, "PROGRAM", program)
-    module.run = lambda state, answer="yes": module.main(["--state", str(state)], ask=lambda question: answer)
+    monkeypatch.setattr(module, "run", lambda state, answer="yes": module.setup(state, lambda question: answer), raising=False)
     return module
 
 
@@ -106,7 +104,7 @@ def test_nothing_happens_without_a_clear_yes(setup, source, state, answer):
 def test_nobody_there_to_answer_means_no(setup, source, state):
     def ask(question):
         raise EOFError
-    assert setup.main(["--state", str(state)], ask=ask) == 1 and source.asked == []
+    assert setup.setup(state, ask) == 1 and source.asked == []
 
 
 def test_a_wrong_file_is_refused_and_nothing_is_selected(setup, source, state, capsys):
@@ -175,7 +173,7 @@ def test_the_page_names_the_setup_file_if_there_is_one(state, monkeypatch, tmp_p
     threading.Thread(target=server.serve_forever, args=(0.01,), daemon=True).start()
     try:
         page = Client(server)
-        assert "no provider is selected" in page.get("/api/find/pictures")["reason"]
+        assert "iksha setup" in page.get("/api/find/pictures")["reason"]
         (tmp_path / "python").mkdir()
         (tmp_path / "Set up picture search.cmd").touch()
         monkeypatch.setattr(sys, "executable", str(tmp_path / "python/python.exe"))
@@ -195,14 +193,14 @@ def without_ffmpeg(setup, monkeypatch, tmp_path):
     monkeypatch.delenv("IKSHA_FFMPEG", raising=False)
     monkeypatch.delenv("IKSHA_FFPROBE", raising=False)
     monkeypatch.setattr(media, "own_tools", None)
-    setup.tried = []
+    monkeypatch.setattr(setup, "tried", [], raising=False)
     monkeypatch.setattr(setup, "try_program", setup.tried.append)
     return setup
 
 
 def answers(setup, state, *given):
     left = list(given)
-    code = setup.main(["--state", str(state)], ask=lambda question: left.pop(0))
+    code = setup.setup(state, lambda question: left.pop(0))
     assert not left
     return code
 
@@ -258,3 +256,37 @@ def test_iksha_uses_its_own_ffmpeg_only_if_there_is_no_other(state, monkeypatch,
     assert media.tool("ffmpeg") == str(own)
     other.touch(mode=0o755)
     assert Path(media.tool("ffmpeg")) == other
+
+
+# The command
+
+def test_setup_is_a_command_that_asks(setup, source, state, monkeypatch):
+    monkeypatch.setattr("builtins.input", lambda question: "no")
+    assert main(["--state", str(state), "setup"]) == 1 and source.asked == []
+
+
+def test_yes_can_be_given_with_the_command(setup, source, state, monkeypatch):
+    def ask(question):
+        raise AssertionError("asked although the answer was given")
+    monkeypatch.setattr("builtins.input", ask)
+    assert main(["--state", str(state), "setup", "--yes"]) == 0
+    assert load_settings(state).use["picture-search"]
+
+
+def test_messages_name_the_command_without_a_windows_folder(state):
+    open_catalogue(state, create=True).close()
+    server = web.serve(str(state))
+    try:
+        assert "iksha setup" in web.search_pictures(server, open_catalogue(state), {})["reason"]
+    finally:
+        server.close()
+
+
+@pytest.mark.skipif(not shutil.which("uv"), reason="needs uv")
+def test_the_package_brings_the_model_program(tmp_path):
+    """An installed Iksha has no folder "tools"."""
+    subprocess.run(["uv", "build", "--wheel", "-q", "--out-dir", str(tmp_path), str(TOOL.parents[1])], check=True)
+    [wheel] = tmp_path.glob("*.whl")
+    with zipfile.ZipFile(wheel) as packed:
+        for name in ("picture_model.py", "requirements.txt"):
+            assert packed.read(f"iksha/picture_model/{name}") == (TOOL / name).read_bytes()

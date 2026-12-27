@@ -1,4 +1,4 @@
-"""Set up FFmpeg and the search by picture: python tools/picture_model/install.py [--state FOLDER]
+"""Set up FFmpeg and the search by picture: iksha setup
 
 This is the only part of Iksha that downloads anything. It says what, asks first, and gets fixed versions only.
 Everything goes into the folders "ffmpeg" and "picture-search" next to the catalogue. Windows itself is not changed.
@@ -6,7 +6,6 @@ Everything goes into the folders "ffmpeg" and "picture-search" next to the catal
 
 from __future__ import annotations
 
-import argparse
 import hashlib
 import json
 import os
@@ -18,10 +17,12 @@ import zipfile
 from collections.abc import Callable
 from pathlib import Path
 
-from iksha import media, paths, providers
-from iksha.stages import StageError, StageUnavailable
+from . import media, providers
+from .stages import StageError, StageUnavailable
 
-HERE = Path(__file__).resolve().parent
+HERE = Path(__file__).resolve().parent / "picture_model"  # The package brings a copy of tools/picture_model.
+if not HERE.is_dir():
+    HERE = Path(__file__).resolve().parents[2] / "tools/picture_model"
 PROGRAM = HERE / "picture_model.py"
 NAME = "siglip2-base-patch16-224"
 PAGE = "https://huggingface.co/onnx-community/siglip2-base-patch16-224-ONNX"
@@ -217,26 +218,20 @@ def install(state: Path, ask: Callable[[str], str]) -> int:
     fresh = state / f"{providers.SETTINGS_FILE}.new"
     fresh.write_text(json.dumps(settings, indent=1), "utf-8")
     os.replace(fresh, state / providers.SETTINGS_FILE)
-    print("\nThe model works. Open Iksha, go to Find and press \"Let Iksha see videos\".")
+    print("\nThe model works. Open Iksha with \"iksha start\", go to Find and press \"Let Iksha see videos\".")
     if not has_ffmpeg():
         print("FFmpeg is still missing. Iksha needs it to read pictures from videos.")
     return 0
 
 
-def main(arguments: list[str] | None = None, ask: Callable[[str], str] = input) -> int:
-    parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    parser.add_argument("--state", type=Path, default=paths.default_state_dir(), help="folder with the catalogue")
-    state = Path(os.path.abspath(parser.parse_args(arguments).state))
+def setup(state: str | Path, ask: Callable[[str], str]) -> int:
+    state = Path(os.path.abspath(state))
     try:
         if not (3, 12) <= sys.version_info[:2] <= (3, 13):
-            raise SetupError("This setup needs Python 3.12 or 3.13.")
+            raise SetupError("This setup needs Python 3.12 or 3.13. With uv, add --python 3.12 when you install Iksha.")
         media.use_tools(state)
         install_ffmpeg(state, ask)
         return install(state, ask)
     except (SetupError, providers.ConfigError, OSError) as error:
         print(error, file=sys.stderr)
         return 1
-
-
-if __name__ == "__main__":
-    raise SystemExit(main())

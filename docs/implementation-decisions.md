@@ -256,7 +256,7 @@ If the chosen provider fails, that step stops for the run. Iksha never tries ano
 - **Cost:** you may have to run the analysis again.
 
 ### The picture model is downloaded by a separate setup
-`tools/picture_model/install.py` says what it downloads, from where, how large it is and under which licence. It starts only after a yes. Iksha itself still never downloads anything.
+`iksha setup` says what it downloads, from where, how large it is and under which licence. It starts only after a yes. No other part of Iksha downloads anything. `--yes` answers every question, for setups without a person.
 - **Fixed versions:** every model file and package must have a fingerprint that is stored in the project. A changed file is refused.
 - **Selected last:** the model is chosen only after it answered a test question. A failed setup leaves the settings as they were, and the next try continues the download.
 - **Alternative:** put the model into the Windows folder. That needs no internet, but makes the folder about 80 times larger, and we would pass on the model ourselves.

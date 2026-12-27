@@ -154,8 +154,10 @@ def search_pictures(server, db, query) -> dict:
         hits = moments.search(db, provider, wanted, only, index=server.moments) if wanted and seen else []
     except (providers.ConfigError, StageUnavailable, StageError) as error:
         reason = str(error)
-        if (file := picture_setup()) and not providers.load_settings(server.state).use.get("picture-search"):
-            reason = f"there is no picture model yet. To get one, double-click {paths.show(file)} and then search again"
+        # Broken settings raise another error. Reading them again here would fail once more.
+        if isinstance(error, providers.Unavailable) and not providers.load_settings(server.state).use.get("picture-search"):
+            how = f"double-click {paths.show(file)}" if (file := picture_setup()) else 'run "iksha setup"'
+            reason = f"there is no picture model yet. To get one, {how} and then search again"
         return {"ready": False, "reason": reason, "seen": 0, "moments": []}
     return {"ready": True, "reason": None, "model": info.name, "destination": info.destination, "seen": seen, "moments": [
         {**h, "file": find.show(index["entries"][h["content_id"]])} for h in hits if h["content_id"] in index["entries"]]}

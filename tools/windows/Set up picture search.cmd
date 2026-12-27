@@ -10,7 +10,7 @@ if not exist "%PYTHON%" (
     pause
     exit /b 1
 )
-"%PYTHON%" -P "%~dp0picture_model\install.py" %*
+"%PYTHON%" -P -m iksha %* setup
 set "RESULT=%errorlevel%"
 echo.
 if not "%RESULT%"=="0" echo The picture search was not set up. The message above says why.

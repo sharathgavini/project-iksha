@@ -308,7 +308,17 @@ def print_missing_tools() -> None:
         print("\nFFmpeg is not installed on this computer. Iksha works, but without it there are no preview pictures, "
               "\nno dates and lengths of videos, no clips, and no search by what videos show."
               "\n" + (f"To get FFmpeg, double-click {paths.show(file)}." if (file := desktop.picture_setup())
-                      else "You can install FFmpeg later. Then start Iksha again."))
+                      else "To get FFmpeg, run: iksha setup"))
+
+
+def do_setup(args) -> int:
+    from .setup import setup  # Needed once, so it does not slow down every start.
+
+    def agree(question: str) -> str:
+        print(f"{question}yes")
+        return "yes"
+
+    return setup(args.state, agree if args.yes else input)
 
 
 def do_start(args) -> int:
@@ -533,6 +543,8 @@ def parser() -> argparse.ArgumentParser:
     command("review", do_review, "open the local review interface", as_json=False).add_argument(
         "--port", type=int, default=0, help="default: any free port")
     command("start", do_start, "open Iksha in the browser, also before the first scan", as_json=False)
+    prepare = command("setup", do_setup, "get FFmpeg and the model for the search by picture, after asking", as_json=False)
+    prepare.add_argument("--yes", action="store_true", help="answer every question with yes")
     icon = command("shortcut", do_shortcut, "make a desktop icon that starts Iksha (Windows)", as_json=False)
     icon.add_argument("--folder", help="where to put it (default: the desktop)")
     icon.add_argument("--new", action="store_true", help="also create an empty catalogue if there is none")

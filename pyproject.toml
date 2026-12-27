@@ -26,3 +26,8 @@ faulthandler_exit_on_timeout = true
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/iksha"]
+
+# The setup copies this program next to the catalogue. It never runs inside Iksha itself.
+[tool.hatch.build.targets.wheel.force-include]
+"tools/picture_model/picture_model.py" = "iksha/picture_model/picture_model.py"
+"tools/picture_model/requirements.txt" = "iksha/picture_model/requirements.txt"

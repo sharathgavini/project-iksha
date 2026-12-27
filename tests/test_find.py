@@ -306,7 +306,7 @@ def test_page_finds_words_without_a_model_and_moments_with_one(page, state):
     data = ask_page(page, q="rain ride", kind="video")
     assert data["total"] == 1 and data["years"] == ["2026"] and "_text" not in data["files"][0]
     pictures = ask_page(page, "/api/find/pictures", q="blue")
-    assert not pictures["ready"] and "no provider is selected" in pictures["reason"]
+    assert not pictures["ready"] and "iksha setup" in pictures["reason"]
     assert page.send("GET", "/api/see/places")[0].status in (400, 409, 503)
     assert page.send("GET", "/api/find?kind=virus")[0].status == 400
     assert page.send("GET", f"/api/find?q={'x' * 301}")[0].status == 400

@@ -1094,7 +1094,8 @@
    ],
    "evidence": [
     "Picture model setup, 27 December 2026, on the owner's computer with the Python of the built Windows folder and a new state folder: packages and two small files were downloaded, the three large model files were copied from an earlier download. 56 s. Three generated videos were then seen, and three searches each found the right one first. The full 1.5 GB download with this program was not tried",
-    "FFmpeg, 27 December 2026: the owner chose that the setup downloads it. Tried with the built Windows folder and no other FFmpeg on the path: 119 MB downloaded from the publisher, fingerprint checked, a generated video was seen, found and shown as a preview. Together with the check of the model 45 s"
+    "FFmpeg, 27 December 2026: the owner chose that the setup downloads it. Tried with the built Windows folder and no other FFmpeg on the path: 119 MB downloaded from the publisher, fingerprint checked, a generated video was seen, found and shown as a preview. Together with the check of the model 45 s",
+    "The owner wants a command-line install, and a container or standalone setup for other computers instead of a zip (27 December 2026). iksha setup now replaces the separate setup script"
    ]
   },
   {
