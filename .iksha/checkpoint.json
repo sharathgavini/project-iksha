@@ -39,5 +39,5 @@
   "One GitHub job (Linux, Python 3.13) failed once at 08b8d1c, for a reason that is not known. That is before the test above existed",
   "Measurements for the Review page from before checkpoint 43 may be cut off. They were not checked again"
  ],
- "next_step": "Record the owner's answer about I09 and I10, then take the next task from HANDOFF.md"
+ "next_step": "On the owner's computer, asking before each step: update Iksha, scan the library again, try the Review page on real videos (R03)"
 }

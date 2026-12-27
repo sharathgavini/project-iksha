@@ -367,7 +367,7 @@
    "size": "M",
    "verification_environment": "cloud (generated fixtures)",
    "status": "review",
-   "owner_acceptance": "pending",
+   "owner_acceptance": "accepted in chat, 27 December 2026",
    "blockers": [],
    "evidence": [
     "I09.1 done with a counting test double. No real inference was run."
@@ -389,7 +389,7 @@
    "size": "M",
    "verification_environment": "cloud (generated fixtures)",
    "status": "review",
-   "owner_acceptance": "pending",
+   "owner_acceptance": "accepted in chat, 27 December 2026",
    "blockers": [],
    "evidence": [
     "I10.1 done."
