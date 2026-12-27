@@ -23,10 +23,10 @@ The owner parked the duplicate review on 27 December 2026: "Let's build the solu
 | Part | State |
 | --- | --- |
 | Scan, resume, rescan, history | Works on the owner's library over SMB |
-| Dates, cameras, events (Library page) | Works on the owner's library. Nobody has checked the dates by eye |
+| Dates, cameras, events (Library page) | Works on the owner's library. Dates agree with the file names for 99.7 % of 12,096 files that have both. 18 % of the files have no date |
 | Duplicates | Works on the owner's library. Fully compared, nothing deleted. Parked |
 | Desktop icon, Add folder | The icon works on Windows. The Browse window was not confirmed |
-| Clips with labels | Built and tested with generated videos |
+| Clips with labels | Tried with three real videos on a copy of the catalogue. They stay the same after a new scan |
 | Review page (dark, blurry, still, very short videos) | Built. Not tried on real videos |
 | Find by words | Works on the owner's library: first search 6 s, later ones under 0.5 s |
 | Find by what videos show | Works with SigLIP 2 on the whole library: 18,876 videos, 281 hours. First search 6 s, later ones 1 s. Quality was judged only on cycling videos |
@@ -40,7 +40,7 @@ On 27 December 2026 the owner said: "I don't need that capability altogether." I
 
 ### Next
 
-- **Approval:** go through the finished tickets with the owner in small groups, first those that the owner uses every day. The owner chose this on 27 December 2026. Accepted: listing the library (I02, I03, I04). They stay open until D01 to D04 are decided. Next groups: duplicates, Library page and clips, models and privacy.
+- **Approval:** go through the finished tickets with the owner in small groups, first those that the owner uses every day. The owner chose this on 27 December 2026. Accepted: listing the library (I02, I03, I04) and duplicates (C01 to C04). They stay open until D01 to D04 are decided. Next groups: Library page and clips, models and privacy.
 - **V05 is skipped:** the owner does not want to hide used moments now. Do not propose it again.
 - **`footage.py`:** FFmpeg can end without an error when the drive stops in the middle. `footage.py` does not notice that, so a measurement may be cut off. Found by reading, not tested.
 

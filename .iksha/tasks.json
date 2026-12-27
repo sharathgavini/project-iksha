@@ -414,7 +414,8 @@
    "owner_acceptance": "pending",
    "blockers": [],
    "evidence": [
-    "iksha library and the Library page: one event across cameras, clock correction per camera, name collisions, missing dates and time zones, and editing projects found by extension. No file is moved or changed (tests/test_library.py). Editor links inside project files are not read."
+    "iksha library and the Library page: one event across cameras, clock correction per camera, name collisions, missing dates and time zones, and editing projects found by extension. No file is moved or changed (tests/test_library.py). Editor links inside project files are not read.",
+    "Owner library, 27 December 2026: 2,749 events, 1,087 with several cameras. 82 % of the files have a date. For 12,096 files with a date inside the file and another one in the name, both name the same day for 12,059 (99.7 %). 3 dates lie in the future"
    ]
   },
   {
@@ -481,7 +482,8 @@
    "owner_acceptance": "pending",
    "blockers": [],
    "evidence": [
-    "Suggested ranges open at their start and can be saved as editable clips (tests/test_suggest.py, tests/test_media.py). Limits are first guesses until the owner has given examples for R01."
+    "Suggested ranges open at their start and can be saved as editable clips (tests/test_suggest.py, tests/test_media.py). Limits are first guesses until the owner has given examples for R01.",
+    "Copy of the owner's catalogue, 27 December 2026: three clips on real videos were saved, one was edited, and all were unchanged after a full scan (182 s) that also found 30 new files"
    ]
   },
   {
@@ -569,7 +571,7 @@
    "size": "M",
    "verification_environment": "cloud (generated fixtures)",
    "status": "review",
-   "owner_acceptance": "pending",
+   "owner_acceptance": "accepted in chat, 27 December 2026",
    "blockers": [],
    "evidence": [
     "C01.1 and C01.2 done.",
@@ -592,7 +594,7 @@
    "size": "M",
    "verification_environment": "cloud (generated fixtures)",
    "status": "review",
-   "owner_acceptance": "pending",
+   "owner_acceptance": "accepted in chat, 27 December 2026",
    "blockers": [],
    "evidence": [
     "C02.1 done by file name within one folder. RAW and JPEG files kept in separate folders are not paired."
@@ -614,7 +616,7 @@
    "size": "S",
    "verification_environment": "cloud (generated fixtures)",
    "status": "review",
-   "owner_acceptance": "pending",
+   "owner_acceptance": "accepted in chat, 27 December 2026",
    "blockers": [],
    "evidence": [
     "C03.1 done. Owner to confirm how protected copies affect the count."
@@ -637,7 +639,7 @@
    "size": "L",
    "verification_environment": "cloud (generated fixtures) + owner review",
    "status": "review",
-   "owner_acceptance": "pending",
+   "owner_acceptance": "accepted in chat, 27 December 2026",
    "blockers": [],
    "evidence": [
     "C04.1 and C04.2 done on generated files. Closing depends on I05 and the owner."
