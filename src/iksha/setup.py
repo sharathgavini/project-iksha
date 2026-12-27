@@ -202,10 +202,13 @@ def read_settings(state: Path) -> dict:
         return json.loads(json.dumps(providers.DEFAULT))
 
 
-def try_model(settings: dict) -> None:
+def try_model(settings: dict) -> bool:
+    """Ask the model something. True if it says that the processor did the work."""
     provider = providers.parse_settings(settings).select("picture-search")
     try:
-        providers.ask(provider, providers.PictureRequest((), ("a dog",)))
+        request = providers.PictureRequest((), ("a dog",))
+        providers.ask(provider, request)  # This checks the answer, but passes on only the numbers.
+        return provider.answer(request).get("processor") is True
     finally:
         provider.close()
 
@@ -225,7 +228,10 @@ def choose_way(settings: dict) -> None:
     """The graphics card first, then the processor. A bad driver can end the whole program, so each gets its own start."""
     entry = settings["providers"][NAME]
     try:
-        return try_model(settings)
+        if try_model(settings):  # The page also looks for --cpu, to say that this takes longer.
+            entry["command"].append("--cpu")
+            print("There is no graphics card that the model can use. The processor does the work, which is slower.")
+        return
     except (StageError, StageUnavailable):
         first = reason(entry)
     entry["command"].append("--cpu")

@@ -84,7 +84,7 @@ class Model:
             read = self.words.encode_batch([self.sentence.format(" ".join(t.lower().split())) for t in request["texts"]])
             rows += self._run("text", {"input_ids": np.array([r.ids for r in read], np.int64),
                                        "attention_mask": np.array([r.attention_mask for r in read], np.int64)}).tolist()
-        return {"vectors": rows}
+        return {"vectors": rows, "processor": self.runs["vision"].get_providers()[0] == "CPUExecutionProvider"}
 
 
 def main() -> None:

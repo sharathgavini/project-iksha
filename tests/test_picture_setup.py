@@ -166,6 +166,23 @@ def test_a_crash_with_the_graphics_card_leads_to_the_processor(setup, state, cap
     assert "bad driver" in text and "slower" in text
 
 
+@pytest.mark.parametrize("processor", [True, False])
+def test_the_page_says_when_the_processor_does_the_work(processor, setup, state, capsys):
+    """The program may take the processor without a failure, for example on every Mac. Only the program knows."""
+    setup.PROGRAM.write_text(setup.PROGRAM.read_text().replace("{'vectors'", f"{{'processor': {processor}, 'vectors'"))
+    open_catalogue(state, create=True).close()
+    assert setup.run(state) == 0
+    assert ("slower" in capsys.readouterr().out) == processor
+    server = web.serve(str(state))
+    threading.Thread(target=server.serve_forever, args=(0.01,), daemon=True).start()
+    try:
+        data = Client(server).get("/api/find/pictures")
+        assert data["ready"] and data["processor"] is processor
+    finally:
+        server.shutdown()
+        server.close()
+
+
 def test_too_little_space_is_said_before_the_download(setup, source, state, monkeypatch, capsys):
     monkeypatch.setattr(setup, "SPACE", 10**18)
     assert setup.run(state) == 1

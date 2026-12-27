@@ -159,7 +159,8 @@ def search_pictures(server, db, query) -> dict:
             how = f"double-click {paths.show(file)}" if (file := picture_setup()) else 'run "iksha setup"'
             reason = f"there is no picture model yet. To get one, {how} and then search again"
         return {"ready": False, "reason": reason, "seen": 0, "moments": []}
-    return {"ready": True, "reason": None, "model": info.name, "destination": info.destination, "seen": seen, "moments": [
+    return {"ready": True, "reason": None, "model": info.name, "destination": info.destination, "seen": seen,
+            "processor": "--cpu" in getattr(provider, "command", ()), "moments": [
         {**h, "file": find.show(index["entries"][h["content_id"]])} for h in hits if h["content_id"] in index["entries"]]}
 
 
