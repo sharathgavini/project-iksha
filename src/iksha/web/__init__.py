@@ -151,7 +151,7 @@ def search_pictures(server, db, query) -> dict:
         info, step = provider.info, moments.stage(provider)
         seen = db.execute("SELECT count(*) FROM stage_results WHERE stage=? AND version=? AND settings=? AND state='done'",
                           (step.name, step.version, canonical(step.settings))).fetchone()[0]
-        hits = moments.search(db, provider, wanted, only) if wanted and seen else []
+        hits = moments.search(db, provider, wanted, only, index=server.moments) if wanted and seen else []
     except (providers.ConfigError, StageUnavailable, StageError) as error:
         return {"ready": False, "reason": str(error), "seen": 0, "moments": []}
     return {"ready": True, "reason": None, "model": info.name, "destination": info.destination, "seen": seen, "moments": [
@@ -346,6 +346,7 @@ class ReviewServer(ThreadingHTTPServer):
         self.edits = 0
         self._model: tuple[int | None, providers.Provider] | None = None
         self._model_lock = threading.Lock()
+        self.moments = moments.Index()
         self._lock = threading.Lock()
         self.previews = Previews(state)
         super().__init__((HOST, port), Handler)

@@ -1,25 +1,20 @@
 {
  "schema_version": 1,
- "checkpoint": 27,
- "outcome": "The owner judged both models. SigLIP 2 is selected for now. Whole scenes work better than single words",
+ "checkpoint": 28,
+ "outcome": "Search by picture is fast enough for the whole library, with exactly the same results",
  "branch": "claude/hopeful-ramanujan-e8auqz",
- "verified_base": "d2631b6",
+ "verified_base": "c446932",
  "task_ids": [
-  "A02",
-  "V03",
   "V04"
  ],
  "commands": [
   "uv run pytest, one process per test file",
-  "uv run python tools/check_ledger.py",
-  "tools/picture_model/check.py for both models"
+  "uv run python tools/check_ledger.py"
  ],
  "results": [
-  "Windows, Python 3.12: 304 tests, 297 passed, 7 skipped because they need another system",
-  "Both models: 8 of 8 known pictures; graphics card and processor agree. Pictures per second on the card: CLIP about 200, SigLIP 2 about 150",
-  "One ride, 23 videos, 19 minutes, over SMB: 42 s with CLIP, 38 s with SigLIP 2, which ran second and may have gained from cached files",
-  "Estimate, not measured: about 10 hours for all 300 hours of video",
-  "Owner's judgement of ten searches: SigLIP 2 better 3, CLIP better 2, both good 3, neither right 2"
+  "Windows, Python 3.12: 311 tests, 304 passed, 7 skipped because they need another system",
+  "262,000 generated moments with the real lengths of the owner's videos: 1.1 s per search, 13 s for the first after a start, about 930 MB of memory for the whole program",
+  "Old and new search gave the same results in 20 of 20 comparisons, 12 of them with real pictures"
  ],
  "skipped_checks": [
   "Real footage: whether the hints are right, and speed on the NAS",
@@ -35,9 +30,7 @@
   "The duplicate report checks each listed copy live, which may be slow on a disconnected share",
   "A different volume mounted at the same path is reconciled as if its files replaced the old ones; history is kept",
   "A bind mount of a folder nested inside a source is not recognised as overlapping the state folder",
-  "The owner's own catalogue still has format 9. The first normal start upgrades it to 10; a checked backup exists",
-  "The whole library gives about 280,000 pictures. A search compares them one by one, so it may take 4 seconds or more",
   "At 08b8d1c one GitHub job (Linux, Python 3.13) failed. The same program code passed at d2631b6 and in three rounds on Windows with 3.13. One test is probably unstable; which one is not known, because the log needs a sign-in"
  ],
- "next_step": "Let the owner try Find in their own Iksha, then ask about more folders (HANDOFF.md, step 1)"
+ "next_step": "Ask the owner which folders Iksha may look at next (HANDOFF.md, step 1)"
 }

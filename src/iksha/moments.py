@@ -10,9 +10,11 @@ import json
 import math
 import sqlite3
 import sys
+import threading
 from array import array
 from concurrent.futures import ThreadPoolExecutor
 
+from .columns import Block
 from .footage import blocks
 from .media import VIDEO_DETAILS, media_input, tool_output
 from .providers import Frame, PictureRequest, Provider, ask
@@ -102,25 +104,52 @@ def stages(provider: Provider) -> list[Stage]:
     return [VIDEO_DETAILS, stage(provider)]
 
 
+class Index:
+    """The numbers of all moments that a model has seen, kept in memory between searches."""
+
+    TOGETHER = 256  # Recordings in one block. After new results, only the last blocks are read again.
+
+    def __init__(self):
+        self._blocks: dict[tuple, tuple[Block | None, list[tuple]]] = {}
+        self._lock = threading.Lock()
+
+    def refresh(self, db: sqlite3.Connection, step: Stage, dimensions: int) -> list[tuple[Block | None, list[tuple]]]:
+        """Only results of exactly this model and setting. Numbers of different models do not fit together."""
+        with self._lock:
+            # A finished result never changes, so its number is enough to recognise it.
+            ids = [r[0] for r in db.execute(
+                "SELECT result_id FROM stage_results WHERE stage=? AND version=? AND settings=? AND state='done' "
+                "ORDER BY result_id", (step.name, step.version, canonical(step.settings)))]
+            keys = [(dimensions, *ids[i:i + self.TOGETHER]) for i in range(0, len(ids), self.TOGETHER)]
+            self._blocks = {key: self._blocks.get(key) or self._load(db, *key) for key in keys}
+            return list(self._blocks.values())
+
+    @staticmethod
+    def _load(db: sqlite3.Connection, dimensions: int, *ids: int) -> tuple[Block | None, list[tuple]]:
+        numbers, recordings, first = bytearray(), [], 0
+        for row in db.execute(f"SELECT content_id, output FROM stage_results WHERE result_id IN ({','.join('?' * len(ids))})", ids):
+            data = json.loads(row["output"])
+            if data["dimensions"] == dimensions:
+                numbers += base64.b64decode(data["vectors"])
+                recordings.append((row["content_id"], data["duration"], data["at"], first))
+                first += len(data["at"])
+        return (Block(bytes(numbers), dimensions) if recordings else None), recordings
+
+
 def search(db: sqlite3.Connection, provider: Provider, words: str, only: set[int] | None = None,
-           limit: int = 40, spread: int = 200) -> list[dict]:
+           limit: int = 40, spread: int = 200, index: Index | None = None) -> list[dict]:
     """Time ranges that fit the words best. There is always a best one, even if nothing really fits."""
     wanted = ask(provider, PictureRequest((), (words,)))["vectors"][0]
     needle = list(_unpack(_pack([wanted])))
-    step = stage(provider)
+    present = {r[0] for r in db.execute("SELECT DISTINCT content_id FROM locations WHERE state='present'")}
+    allowed = present if only is None else present & only
     scored = []
-    # Only results of exactly this model and setting are compared. Numbers of different models do not fit together.
-    for row in db.execute(
-        "SELECT content_id, output FROM stage_results s WHERE stage=? AND version=? AND settings=? AND state='done' "
-        "AND EXISTS(SELECT 1 FROM locations l WHERE l.content_id=s.content_id AND l.state='present')",
-        (step.name, step.version, canonical(step.settings))):
-        if only is not None and row["content_id"] not in only:
-            continue
-        data = json.loads(row["output"])
-        size, rows = data["dimensions"], _unpack(data["vectors"])
-        if size == len(needle):
-            scores = array("d", (math.sumprod(needle, rows[i:i + size]) / FULL**2 for i in range(0, len(rows), size)))
-            scored.append((row["content_id"], data["duration"], data["at"], scores))
+    for block, recordings in (index or Index()).refresh(db, stage(provider), len(needle)):
+        chosen = [r for r in recordings if r[0] in allowed]
+        if chosen:
+            sums = block.scores(needle)
+            scored += [(content_id, length, times, array("d", (v / FULL**2 for v in sums[first:first + len(times)])))
+                       for content_id, length, times, first in chosen]
     every = sorted(s for *_, scores in scored for s in scores)
     if not every:
         return []
@@ -128,6 +157,8 @@ def search(db: sqlite3.Connection, provider: Provider, words: str, only: set[int
     least = max(every[-spread:][0], (every[-1] + every[len(every) // 2]) / 2)
     out = {}
     for content_id, length, times, scores in scored:
+        if max(scores) < least:
+            continue
         for found in _ranges(times, scores, least, length):
             out[(content_id, found["start"])] = {"content_id": content_id, **found}  # The same time twice says nothing new.
     return sorted(out.values(), key=lambda r: (-r["score"], r["content_id"], r["start"]))[:limit]

@@ -212,7 +212,15 @@ The model turns each picture into a row of numbers. A search turns the words int
 - **One picture about every four seconds:** Iksha jumps to the nearest full picture, so it reads a small part of the file and not the whole video. Something shorter can be missed.
 - **Ranges are estimates:** their ends lie halfway to the next picture. A gap that was not looked at always ends a range.
 - **Always a best match:** the scores have no fixed meaning, so a moment is shown if it clearly stands out from the others. The page says that a match may still be wrong.
-- **Cost:** about 1.4 KB per picture in the catalogue. All rows are compared one by one, which took 1.4 seconds for 100,000 generated pictures. A larger library may need a special index.
+- **Cost:** about 1.4 KB per picture in the catalogue.
+
+### Every picture is compared, but thousands at a time
+Iksha keeps the numbers of all pictures in memory and stores each column as one very large whole number. One multiplication then works on thousands of pictures at once.
+- **Measured:** 262,000 generated pictures, about as many as your library would give, take 1.1 seconds per search. The first search after a start takes about 13 seconds, because Iksha loads the model, the names and all numbers.
+- **Same results:** the sums are exact, so nothing is found or missed that was not before.
+- **Alternative:** NumPy. It is several times faster still, but would be the first package that Iksha needs.
+- **Alternative:** a search index that only looks at likely pictures. It takes almost no time, but can miss moments.
+- **Cost:** about 1.6 KB of memory per picture with SigLIP 2, so about 430 MB for your library while Iksha runs. If a library is several times larger, NumPy is the next step.
 
 ### Real models run in a separate small program
 `tools/picture_model` runs CLIP or SigLIP 2 with ONNX Runtime, on the graphics card through DirectML. Iksha starts it like any other local program.

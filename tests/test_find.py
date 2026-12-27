@@ -1,7 +1,10 @@
 """Find files by words and moments by what they show. The model in these tests knows three colours only."""
 
 import json
+import math
 import os
+import random
+import struct
 import sys
 import threading
 import urllib.parse
@@ -11,8 +14,10 @@ import pytest
 
 from conftest import scan, snapshot
 from iksha import clips, find, library, moments, providers, web
+from iksha.columns import Block
 from iksha.content import ContentReader
 from iksha.jobs import Job
+from iksha.moments import FULL
 from iksha.media import DATE_STAGES, run_tool
 from iksha.providers import PictureRequest, Unavailable, ask, load_settings
 from iksha.stages import Analyzer, StageError
@@ -147,6 +152,85 @@ def test_invalid_vectors_are_refused(answer):
         PictureRequest((), ("a", "b")).parse(answer)
     with pytest.raises(StageError):
         moments._pack([[0.0, 0.0]])
+
+
+@pytest.mark.parametrize("rows", [1, 3, 4, 5, 130])
+def test_blocks_give_exactly_the_sums_of_products(rows):
+    make = random.Random(rows)
+    ends = (-FULL, FULL, 0, 1, -1)
+    lines = [[make.choice(ends) if make.random() < 0.3 else make.randint(-FULL, FULL) for _ in range(768)] for _ in range(rows)]
+    block = Block(b"".join(struct.pack("<768h", *line) for line in lines), 768)
+    for needle in ([0] * 768, [FULL] + [0] * 767, [-FULL] + [0] * 767, [make.randint(-3000, 3000) for _ in range(768)]):
+        assert list(block.scores(needle)) == [math.sumprod(needle, line) for line in lines]
+    # The largest sums that numbers of length 1 can lead to, in both directions.
+    even = round(FULL / math.sqrt(4096))
+    for sign in (1, -1):
+        assert list(Block(struct.pack("<4096h", *[FULL] * 4096), 4096).scores([sign * even] * 4096)) == [sign * even * FULL * 4096]
+
+
+def test_blocks_refuse_incomplete_rows():
+    for data in (b"", b"123", b"1234"):
+        with pytest.raises(ValueError):
+            Block(data, 4)
+
+
+class Fixed:
+    """A model whose answer is always the same row of numbers."""
+    info = providers.Info("fixed", "picture-search", "1", "this computer", ())
+
+    def __init__(self, row):
+        self.row = row
+
+    def answer(self, request):
+        return {"vectors": [self.row] * len(request.texts)}
+
+
+def one_by_one(db, provider, only=None):
+    """The search as it was first written, from row to row."""
+    needle, scored = list(moments._unpack(moments._pack([provider.row]))), []
+    for row in db.execute("SELECT content_id, output FROM stage_results WHERE state='done' AND stage='moments' ORDER BY result_id"):
+        data = json.loads(row["output"])
+        rows = moments._unpack(data["vectors"])
+        if (only is None or row["content_id"] in only) and data["dimensions"] == len(needle):
+            scored.append((row["content_id"], data["duration"], data["at"], [
+                math.sumprod(needle, rows[i:i + len(needle)]) / FULL**2 for i in range(0, len(rows), len(needle))]))
+    every = sorted(s for *_, scores in scored for s in scores)
+    least = max(every[-200:][0], (every[-1] + every[len(every) // 2]) / 2)
+    out = {(c, f["start"]): {"content_id": c, **f} for c, length, times, scores in scored
+           for f in moments._ranges(times, scores, least, length)}
+    return sorted(out.values(), key=lambda r: (-r["score"], r["content_id"], r["start"]))[:40]
+
+
+def test_the_index_finds_the_same_as_row_by_row_and_reads_only_what_is_new(state, db, monkeypatch):
+    make = random.Random(1)
+    row = lambda size=24: [make.gauss(0.3, 1) for _ in range(size)]
+    provider, index, loads = Fixed(row()), moments.Index(), []
+    step, load = moments.stage(provider), moments.Index._load
+    monkeypatch.setattr(moments.Index, "TOGETHER", 8)
+    monkeypatch.setattr(moments.Index, "_load", staticmethod(lambda db, *key: loads.append(len(key) - 1) or load(db, *key)))
+    db.execute("PRAGMA foreign_keys=OFF")
+
+    def add(number, size=24):
+        count = make.randint(1, 30)
+        output = {"at": [4.0 * i + 2 for i in range(count)], "vectors": moments._pack([row(size) for _ in range(count)]),
+                  "dimensions": size, "duration": 4.0 * count}
+        db.execute("INSERT INTO stage_results(content_id, stage, version, settings, inputs, context, state, output) "
+                   "VALUES(?,?,?,?,'','','done',?)", (number, step.name, step.version, moments.canonical(step.settings), json.dumps(output)))
+        db.execute("INSERT INTO locations(dir_id, path, kind, ext, size, mtime_ns, ctime_ns, dev, ino, nlink, first_seen_at, last_seen_at, "
+                   "last_enum, content_id) VALUES(1,?,'video','mp4',1,1,1,'','',1,1,1,1,?)", (str(number).encode(), number))
+
+    for number in range(1, 21):
+        add(number, 24 if number != 5 else 12)  # One result does not fit and is left out.
+    assert moments.search(db, provider, "x", index=index) == one_by_one(db, provider) != []
+    assert moments.search(db, provider, "x", {3, 4, 9}, index=index) == one_by_one(db, provider, {3, 4, 9})
+    assert loads == [8, 8, 4]
+    add(21)
+    provider.row = row()
+    assert moments.search(db, provider, "x", index=index) == one_by_one(db, provider)
+    assert loads == [8, 8, 4, 5]
+    db.execute("UPDATE locations SET state='missing' WHERE content_id=2")
+    assert moments.search(db, provider, "x", index=index) == one_by_one(db, provider, set(range(1, 22)) - {2})
+    assert len(loads) == 4 and moments.search(db, provider, "x", set(), index=index) == []
 
 
 def test_ranges_do_not_claim_more_than_was_seen():

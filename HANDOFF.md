@@ -1,6 +1,6 @@
 # Handoff: continue from here
 
-For the next coding session. Written on 27 December 2026 at checkpoint 27. Follow `AGENTS.md` first. If this file and the code disagree, trust the code and correct this file.
+For the next coding session. Written on 27 December 2026 at checkpoint 28. Follow `AGENTS.md` first. If this file and the code disagree, trust the code and correct this file.
 
 ## What we want to achieve
 
@@ -34,10 +34,9 @@ The owner parked the duplicate review on 27 December 2026: "Let's build the solu
 
 ## Next steps, in order
 
-1. **Look at more folders, as the owner wants.** SigLIP 2 is selected in `providers.json` in the owner's state folder. The models are in a folder named `models` next to it, each with a `SOURCE.json`, and `models/environment` holds the packages for `tools/picture_model`. CLIP is installed too. The whole library may take about 10 hours, so ask before that.
-2. **Make the search fast enough for that.** 280,000 pictures are compared one by one, which may take 4 seconds or more. Measure it with generated data first.
-3. **Tune with the owner.** Ask for about ten searches and which results were right. Then decide on the time between pictures (`EVERY` in `src/iksha/moments.py`), a stronger model, or fixed labels.
-4. **After that:** search what people say (the transcription contract exists, nothing uses it), filter out moments that were already used (V05), and a Windows installer (O03).
+1. **Look at more folders, as the owner wants.** SigLIP 2 is selected in `providers.json` in the owner's state folder. The models are in a folder named `models` next to it, each with a `SOURCE.json`, and `models/environment` holds the packages for `tools/picture_model`. CLIP is installed too. The whole library may take about 10 hours, so ask before that. The search is ready for it: about 1 second per search, and 13 for the first.
+2. **Tune with the owner.** Ask for about ten searches and which results were right. Then decide on the time between pictures (`EVERY` in `src/iksha/moments.py`), a stronger model, or fixed labels.
+3. **After that:** search what people say (the transcription contract exists, nothing uses it), filter out moments that were already used (V05), and a Windows installer (O03).
 
 ## Commands
 
@@ -68,7 +67,7 @@ uv run python tools/check_ledger.py
 | `src/iksha/stages.py`, `jobs.py` | Analysis steps with stored results, long jobs |
 | `src/iksha/library.py`, `exif.py`, `containers.py`, `media.py` | Dates, cameras, events, FFmpeg |
 | `src/iksha/footage.py`, `suggest.py` | Measurements and hints for the Review page |
-| `src/iksha/find.py`, `moments.py` | Search by words and by pictures |
+| `src/iksha/find.py`, `moments.py`, `columns.py` | Search by words and by pictures, and the fast comparison |
 | `src/iksha/providers.py` | Contracts for models, local programs and endpoints |
 | `src/iksha/web/` | The review page: one Python server, one script, one style sheet |
 | `docs/implementation-decisions.md` | Every decision with alternatives and costs. The owner asked for it, so keep it current |
