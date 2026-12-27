@@ -95,7 +95,7 @@ def main(archive: Path) -> None:
         print("== Setup, twice", flush=True)
         setup = double_click(folder / "Setup.cmd", "--folder", desktop)
         text = run(setup, env, folder)
-        assert "new, empty catalogue" in text and "FFmpeg is not installed" in text and "Setup is done" in text
+        assert "new, empty catalogue" in text and "FFmpeg is not installed" in text and "Set up picture search.cmd" in text and "Setup is done" in text
         assert catalogue.is_file()
         assert "Kept the catalogue" in run(setup, env, folder)
         icon = desktop / "Iksha.cmd"
@@ -114,6 +114,7 @@ def main(archive: Path) -> None:
         print("== The picture search is not set up without a yes", flush=True)
         text = run(double_click(folder / "Set up picture search.cmd"), env, desktop, expect=1)
         assert "Apache-2.0" in text and "Nothing was downloaded or changed" in text
+        assert "FFmpeg 9.1" in text and "GPL" in text and not (local / "iksha/ffmpeg").exists()
         assert not (local / "iksha/picture-search").exists() and not (local / "iksha/providers.json").exists()
 
         print("== Folder window and program come from the unpacked folder", flush=True)

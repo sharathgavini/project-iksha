@@ -284,7 +284,9 @@ Iksha itself opens no outside connection in local mode. This was tested with the
 - **Alternative:** an installer. People know it, and it can update and remove itself. But it needs another tool, and Windows warns about it unless it is signed, which costs money.
 - **Cost:** after moving the folder, `Setup.cmd` has to run again. Updating means unpacking a new folder.
 - **Your catalogue is safe:** an existing one is kept. If the icon on the desktop opens another catalogue, setup stops and says so.
-- **FFmpeg is not inside,** because its licence needs your decision. Setup says what does not work without it.
+- **FFmpeg is not inside.** The owner decided on 27 December 2026 that the setup downloads it from its publisher, after a question. So we do not pass on a program under the GPL ourselves. Only `ffmpeg.exe` and `ffprobe.exe` are kept, with their licence.
+- **Which FFmpeg is used:** an installed one first, then the one from the setup. Dates, previews and results can differ a little between versions.
+- **Limit:** the version is fixed at 9.1. A security fix in FFmpeg needs a new version of Iksha.
 - **Not ready to publish:** some licence texts of parts inside Python are missing, and the name and licence of Iksha are open (O01).
 
 ## Development

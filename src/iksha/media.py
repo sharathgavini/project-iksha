@@ -39,8 +39,19 @@ class ToolMissing(StageUnavailable):
     """An optional external program is not installed. Everything else keeps working."""
 
 
+own_tools: Path | None = None  # Where the setup puts FFmpeg. One program uses one state folder.
+
+
+def use_tools(state: str | Path) -> None:
+    global own_tools
+    own_tools = Path(os.path.abspath(state), "ffmpeg")
+
+
 def tool(name: str) -> str:
+    """A program that is installed on this computer comes first, then the one from the setup."""
     found = os.environ.get(f"IKSHA_{name.upper()}") or shutil.which(name)
+    if not found and own_tools and (own := own_tools / (name + (".exe" if os.name == "nt" else ""))).is_file():
+        found = str(own)
     if not found:
         raise ToolMissing(f"{name} is not installed")
     return found

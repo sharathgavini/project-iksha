@@ -42,7 +42,7 @@ On 27 December 2026 the owner said: "I don't need that capability altogether." I
 
 - **First release (D01), decided by the owner on 27 December 2026:** "The first release finds moments in my own videos by words and pictures, and saves them as clips. Duplicate review is included as it is now, but not developed further." It includes an easy setup for the picture model. Not included: clip export.
 - **Setup of the picture model:** built (`tools/picture_model/install.py`, and "Set up picture search.cmd" in the Windows folder). Tried on the owner's computer with generated videos. Not tried: the full 1.5 GB download, and another computer.
-- **Still missing for other people:** FFmpeg in the Windows folder, which needs the owner's decision.
+- **FFmpeg:** the owner chose on 27 December 2026 that the same setup downloads it, with a fixed version and its own question. Built and tried with the real download. It goes next to the catalogue, and an installed FFmpeg is always used first.
 - **Approval:** go through the finished tickets with the owner in small groups, first those that the owner uses every day. The owner chose this on 27 December 2026. Accepted: listing the library (I02, I03, I04), duplicates (C01 to C04), Library page and clips (H01, R02), models and privacy (A01, A02, A05, A06, T01). They stay open until D02 to D04 and D07 are decided. Not shown to the owner yet: I01, I05 to I10 and the Review page (R03).
 - **V05 is skipped:** the owner does not want to hide used moments now. Do not propose it again.
 - **`footage.py`:** FFmpeg can end without an error when the drive stops in the middle. `footage.py` does not notice that, so a measurement may be cut off. Found by reading, not tested.
@@ -111,6 +111,6 @@ uv run python tools/check_ledger.py
 
 ## Open questions for the owner
 
-- May FFmpeg be part of the Windows folder? Its licence needs a decision. The name and licence of the project (O01) come before any release.
+- The name and licence of the project (O01) come before any release.
 - Which ten searches matter most?
 - D02 to D05 and D07 are still open. The prototype's choices are not approvals.

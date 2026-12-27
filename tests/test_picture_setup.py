@@ -3,22 +3,37 @@
 import hashlib
 import http.server
 import importlib.util
+import io
 import json
+import os
 import shutil
 import subprocess
 import sys
 import threading
+import zipfile
 from pathlib import Path
 
 import pytest
 
-from iksha import web
+from iksha import media, web
+from iksha.cli import main
 from iksha.db import open_catalogue
 from iksha.providers import SETTINGS_FILE, load_settings
 from test_review import Client
 
 TOOL = Path(__file__).parents[1] / "tools/picture_model"
 FILES = {"config.json": b"{}", "onnx/vision_model.onnx": b"v" * 300_000, "onnx/text_model.onnx": b"t" * 200_000}
+
+
+def packed(names):
+    out = io.BytesIO()
+    with zipfile.ZipFile(out, "w") as file:
+        for name in names:
+            file.writestr(name, name)
+    return out.getvalue()
+
+
+FFMPEG = packed(["f/LICENSE", "f/README.txt", "f/bin/ffmpeg.exe", "f/bin/ffprobe.exe", "f/bin/ffplay.exe", "../evil.exe"])
 
 
 @pytest.fixture
@@ -37,7 +52,7 @@ def source():
         def log_message(self, *args):
             pass
 
-    asked, files = [], dict(FILES)
+    asked, files = [], {**FILES, "ffmpeg.zip": FFMPEG}
     server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
     server.cut, server.asked, server.files = None, asked, files
     server.address = f"http://127.0.0.1:{server.server_port}/files/"
@@ -55,6 +70,8 @@ def setup(source, monkeypatch, tmp_path):
     monkeypatch.setattr(module, "SOURCE", source.address)
     monkeypatch.setattr(module, "FILES", {n: (len(d), hashlib.sha256(d).hexdigest()) for n, d in FILES.items()})
     monkeypatch.setattr(module, "SPACE", 1000)
+    monkeypatch.setattr(module, "WINDOWS", False)  # Tests of FFmpeg switch this on.
+    monkeypatch.setattr(module, "FFMPEG", (source.address + "ffmpeg.zip", len(FFMPEG), hashlib.sha256(FFMPEG).hexdigest()))
 
     def packages(folder):
         module.made.append(folder)
@@ -166,3 +183,78 @@ def test_the_page_names_the_setup_file_if_there_is_one(state, monkeypatch, tmp_p
     finally:
         server.shutdown()
         server.close()
+
+
+# FFmpeg
+
+@pytest.fixture
+def without_ffmpeg(setup, monkeypatch, tmp_path):
+    """A Windows computer that has no FFmpeg yet. The files in the zip are not real programs."""
+    monkeypatch.setattr(setup, "WINDOWS", True)
+    monkeypatch.setenv("PATH", str(tmp_path / "nothing"))
+    monkeypatch.delenv("IKSHA_FFMPEG", raising=False)
+    monkeypatch.delenv("IKSHA_FFPROBE", raising=False)
+    monkeypatch.setattr(media, "own_tools", None)
+    setup.tried = []
+    monkeypatch.setattr(setup, "try_program", setup.tried.append)
+    return setup
+
+
+def answers(setup, state, *given):
+    left = list(given)
+    code = setup.main(["--state", str(state)], ask=lambda question: left.pop(0))
+    assert not left
+    return code
+
+
+def test_ffmpeg_is_downloaded_after_its_own_question(without_ffmpeg, source, state, tmp_path, capsys):
+    assert answers(without_ffmpeg, state, "yes", "no") == 1
+    folder = Path(state) / "ffmpeg"
+    assert sorted(f.name for f in folder.iterdir()) == ["LICENSE", "README.txt", "ffmpeg.exe", "ffprobe.exe"]
+    assert [n for n, _ in source.asked] == ["ffmpeg.zip"] and {f.name for f in without_ffmpeg.tried} == {"ffmpeg.exe", "ffprobe.exe"}
+    assert not list(tmp_path.rglob("evil.exe")) and not list(Path(state).rglob("*.zip*"))
+    text = capsys.readouterr().out
+    assert "GPL" in text and source.address in text and "MB" in text
+
+
+def test_no_to_ffmpeg_still_offers_the_model(without_ffmpeg, source, state, capsys):
+    assert answers(without_ffmpeg, state, "no", "yes") == 0
+    assert "ffmpeg.zip" not in [n for n, _ in source.asked] and not (Path(state) / "ffmpeg").exists()
+    assert "FFmpeg is still missing" in capsys.readouterr().out
+
+
+def test_an_installed_ffmpeg_is_not_replaced(without_ffmpeg, source, state, monkeypatch):
+    monkeypatch.setenv("IKSHA_FFMPEG", "mine")
+    monkeypatch.setenv("IKSHA_FFPROBE", "mine")
+    assert answers(without_ffmpeg, state, "no") == 1 and source.asked == []
+
+
+def test_a_wrong_ffmpeg_is_refused(without_ffmpeg, source, state, capsys):
+    source.files["ffmpeg.zip"] = b"x" * len(FFMPEG)
+    assert answers(without_ffmpeg, state, "yes") == 1
+    assert not (Path(state) / "ffmpeg").exists() and "not the expected file" in capsys.readouterr().err
+
+
+def test_an_ffmpeg_that_does_not_start_is_not_kept(without_ffmpeg, state, monkeypatch, capsys):
+    def broken(file):
+        raise without_ffmpeg.SetupError("does not start")
+    monkeypatch.setattr(without_ffmpeg, "try_program", broken)
+    assert answers(without_ffmpeg, state, "yes") == 1
+    assert not (Path(state) / "ffmpeg").exists() and "does not start" in capsys.readouterr().err
+
+
+def test_iksha_uses_its_own_ffmpeg_only_if_there_is_no_other(state, monkeypatch, tmp_path, capsys):
+    monkeypatch.setattr(media, "own_tools", None)
+    monkeypatch.delenv("IKSHA_FFMPEG", raising=False)
+    monkeypatch.setenv("PATH", str(tmp_path))
+    with pytest.raises(media.ToolMissing):
+        media.tool("ffmpeg")
+    ending = ".exe" if os.name == "nt" else ""
+    own, other = Path(state) / f"ffmpeg/ffmpeg{ending}", tmp_path / f"ffmpeg{ending}"
+    own.parent.mkdir(parents=True)
+    own.touch()
+    open_catalogue(state, create=True).close()
+    assert main(["--state", str(state), "summary"]) == 0
+    assert media.tool("ffmpeg") == str(own)
+    other.touch(mode=0o755)
+    assert Path(media.tool("ffmpeg")) == other

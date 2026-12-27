@@ -1,7 +1,7 @@
-"""Set up the search by picture: python tools/picture_model/install.py [--state FOLDER]
+"""Set up FFmpeg and the search by picture: python tools/picture_model/install.py [--state FOLDER]
 
 This is the only part of Iksha that downloads anything. It says what, asks first, and gets fixed versions only.
-Everything goes into the folder "picture-search" next to the catalogue. Windows itself is not changed.
+Everything goes into the folders "ffmpeg" and "picture-search" next to the catalogue. Windows itself is not changed.
 """
 
 from __future__ import annotations
@@ -14,10 +14,11 @@ import shutil
 import subprocess
 import sys
 import urllib.request
+import zipfile
 from collections.abc import Callable
 from pathlib import Path
 
-from iksha import paths, providers
+from iksha import media, paths, providers
 from iksha.stages import StageError, StageUnavailable
 
 HERE = Path(__file__).resolve().parent
@@ -34,6 +35,11 @@ FILES = {  # Size and SHA-256. The large ones were compared with the page of the
     "onnx/text_model.onnx": (1129469657, "baf12d941beabafafb14f7b4adb38dc15be18681b964a84410ec53d9d65e6293"),
 }
 SPACE = 3_000_000_000
+WINDOWS = os.name == "nt"
+# Size and SHA-256 as the publisher shows them.
+FFMPEG = ("https://github.com/GyanD/codexffmpeg/releases/download/9.1/ffmpeg-9.1-essentials_build.zip", 119467219,
+          "b9bbbb3acece000cbeec994f856649354e52c773807841e78908374b24d658fd")
+PROGRAMS = ("ffmpeg.exe", "ffprobe.exe")
 
 
 class SetupError(Exception):
@@ -45,11 +51,11 @@ def digest(path: Path) -> str:
         return hashlib.file_digest(file, "sha256").hexdigest()
 
 
-def download(name: str, size: int, expected: str, target: Path, part: Path) -> None:
+def download(url: str, size: int, expected: str, target: Path, part: Path) -> None:
     """One file, continued where an earlier try ended. It gets its real name only after its content was checked."""
     done = part.stat().st_size if part.exists() else 0
     if done < size:
-        request = urllib.request.Request(SOURCE + name, headers={"User-Agent": "picture-setup"})
+        request = urllib.request.Request(url, headers={"User-Agent": "picture-setup"})
         if done:
             request.add_header("Range", f"bytes={done}-")
         try:
@@ -69,6 +75,72 @@ def download(name: str, size: int, expected: str, target: Path, part: Path) -> N
         part.unlink()
         raise SetupError(f"{target.name} is not the expected file, so it was deleted. Try again later.")
     os.replace(part, target)
+
+
+def agreed(ask: Callable[[str], str]) -> bool:
+    try:
+        answer = ask("Download and set up? Type yes: ")
+    except EOFError:  # Nobody is there to answer.
+        answer = ""
+    if answer.strip().lower() in ("y", "yes"):
+        return True
+    print("Nothing was downloaded or changed.\n")
+    return False
+
+
+def check_space(folder: Path, needed: int) -> None:
+    existing = next(p for p in (folder, *folder.parents) if p.exists())
+    if shutil.disk_usage(existing).free < needed:
+        raise SetupError(f"There is not enough free space. Setup needs about {needed / 1e9:.1f} GB.")
+
+
+def has_ffmpeg() -> bool:
+    try:
+        return bool(media.tool("ffmpeg") and media.tool("ffprobe"))
+    except media.ToolMissing:
+        return False
+
+
+def try_program(file: Path) -> None:
+    try:
+        subprocess.run([str(file), "-version"], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=60)
+    except (OSError, subprocess.SubprocessError) as error:
+        raise SetupError(f"{file.name} does not start on this computer, so FFmpeg was not set up.") from error
+
+
+def install_ffmpeg(state: Path, ask: Callable[[str], str]) -> None:
+    """FFmpeg for Iksha only. An installed one is always kept and used."""
+    if not WINDOWS or has_ffmpeg():
+        return
+    url, size, expected = FFMPEG
+    folder, work = state / "ffmpeg", state / "ffmpeg-download"
+    print("FFmpeg is missing. Iksha needs it for previews, for dates and lengths of videos, and to see what videos show.\n\n"
+          f"  Program   FFmpeg 9.1, licence GPL version 3, {size / 1e6:.0f} MB to download\n"
+          f"  From      {url}\n"
+          f"  Goes to   {folder}\n\n"
+          "Only Iksha uses it. It is not installed for the whole computer.")
+    if not agreed(ask):
+        return
+    check_space(folder, 600_000_000)
+    ready = work / "ready"
+    shutil.rmtree(ready, ignore_errors=True)
+    ready.mkdir(parents=True)
+    try:
+        download(url, size, expected, work / "ffmpeg.zip", work / "ffmpeg.zip.part")
+        with zipfile.ZipFile(work / "ffmpeg.zip") as packed:
+            for name in packed.namelist():
+                # Only these files, and never at a place that the zip chooses.
+                if (short := name.rsplit("/", 1)[-1]) in (*PROGRAMS, "LICENSE", "README.txt"):
+                    with packed.open(name) as source, open(ready / short, "wb") as out:
+                        shutil.copyfileobj(source, out)
+        for program in PROGRAMS:
+            try_program(ready / program)
+        shutil.rmtree(folder, ignore_errors=True)  # Only an incomplete one can be here.
+        os.replace(ready, folder)
+    finally:
+        if not (work / "ffmpeg.zip.part").exists():  # An interrupted download is kept, to continue it.
+            shutil.rmtree(work, ignore_errors=True)
+    print("FFmpeg works.\n")
 
 
 def make_environment(folder: Path) -> Path:
@@ -123,23 +195,17 @@ def install(state: Path, ask: Callable[[str], str]) -> int:
           f"  From      {PAGE}\n"
           "  Packages  about 0.1 GB from pypi.org, with their own licences\n"
           f"  Goes to   {folder}\n\n"
-          "Only this download uses the internet. Your files and searches stay on this computer.")
-    try:
-        answer = ask("Download and set up? Type yes: ")
-    except EOFError:  # Nobody is there to answer.
-        answer = ""
-    if answer.strip().lower() not in ("y", "yes"):
-        print("Nothing was downloaded or changed.")
+          "Only this setup uses the internet. Your files and searches stay on this computer.")
+    if not agreed(ask):
         return 1
-    existing = next(p for p in (folder, *folder.parents) if p.exists())
-    if missing and shutil.disk_usage(existing).free < SPACE:
-        raise SetupError(f"There is not enough free space. Setup needs about {SPACE / 1e9:.0f} GB.")
+    if missing:
+        check_space(folder, SPACE)
     for place in (model, parts):
         place.mkdir(parents=True, exist_ok=True)
     python = make_environment(environment)
     for name, (length, expected) in missing.items():
         file = Path(name).name
-        download(name, length, expected, model / file, parts / f"{file}.part")
+        download(SOURCE + name, length, expected, model / file, parts / f"{file}.part")
     program = folder / "picture_model.py"
     shutil.copyfile(PROGRAM, program)
     settings["providers"][NAME] = {
@@ -152,7 +218,7 @@ def install(state: Path, ask: Callable[[str], str]) -> int:
     fresh.write_text(json.dumps(settings, indent=1), "utf-8")
     os.replace(fresh, state / providers.SETTINGS_FILE)
     print("\nThe model works. Open Iksha, go to Find and press \"Let Iksha see videos\".")
-    if not shutil.which("ffmpeg"):
+    if not has_ffmpeg():
         print("FFmpeg is still missing. Iksha needs it to read pictures from videos.")
     return 0
 
@@ -164,6 +230,8 @@ def main(arguments: list[str] | None = None, ask: Callable[[str], str] = input) 
     try:
         if not (3, 12) <= sys.version_info[:2] <= (3, 13):
             raise SetupError("This setup needs Python 3.12 or 3.13.")
+        media.use_tools(state)
+        install_ffmpeg(state, ask)
         return install(state, ask)
     except (SetupError, providers.ConfigError, OSError) as error:
         print(error, file=sys.stderr)

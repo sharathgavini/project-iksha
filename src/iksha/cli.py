@@ -19,7 +19,7 @@ from .progress import amount, console
 from .db import FILE_NAME, CatalogueError, open_catalogue
 from .scanner import ScanBusy, Scanner, Scope
 from .jobs import JobBusy, exclusive
-from .media import DATE_STAGES, METADATA, STAGES, StageError, ToolMissing, tool
+from .media import DATE_STAGES, METADATA, STAGES, StageError, ToolMissing, tool, use_tools
 from .stages import Analyzer
 
 EXIT = {"complete": 0, "partial": 3, "paused": 4, "cancelled": 4}
@@ -307,7 +307,8 @@ def print_missing_tools() -> None:
     except ToolMissing:
         print("\nFFmpeg is not installed on this computer. Iksha works, but without it there are no preview pictures, "
               "\nno dates and lengths of videos, no clips, and no search by what videos show."
-              "\nYou can install FFmpeg later. Then start Iksha again.")
+              "\n" + (f"To get FFmpeg, double-click {paths.show(file)}." if (file := desktop.picture_setup())
+                      else "You can install FFmpeg later. Then start Iksha again."))
 
 
 def do_start(args) -> int:
@@ -547,6 +548,7 @@ def main(argv: list[str] | None = None) -> int:
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(errors="backslashreplace")
     args = parser().parse_args(argv)
+    use_tools(args.state)
     try:
         if args.command in ("fingerprint", "verify", "analyze") and not getattr(args, "plan", False):
             open_catalogue(args.state).close()  # A clear message if there is none.
