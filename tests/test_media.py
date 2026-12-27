@@ -1,12 +1,14 @@
 import json
 import os
 import shutil
+import sys
 import threading
+import time
 
 import pytest
 
 from conftest import scan, snapshot
-from iksha import clips, fixture, paths, providers, web
+from iksha import clips, fixture, media, paths, providers, web
 from iksha.content import ContentReader
 from iksha.media import METADATA, STAGES, Previews, parse_probe, run_tool
 from iksha.stages import Analyzer, StageError, StageInput
@@ -256,3 +258,15 @@ def test_playback_and_clip_routes(video, state, db, tmp_path):
     finally:
         server.shutdown()
         server.close()
+
+
+def test_a_tool_is_stopped_together_with_what_it_started(tmp_path, monkeypatch):
+    """Chocolatey puts a small program in front of FFmpeg. If only that one ends, reading would wait forever."""
+    # The arguments begin with "-v error", so Python runs this file.
+    (tmp_path / "error").write_text("import subprocess, sys\nsubprocess.run([sys.executable, '-c', 'import time; time.sleep(30)'])\n")
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(media, "tool", lambda name: sys.executable)
+    began = time.monotonic()
+    with pytest.raises(StageError, match="took longer than 2 seconds"):
+        media.run_tool("ffmpeg", [], timeout=2)
+    assert time.monotonic() - began < 20

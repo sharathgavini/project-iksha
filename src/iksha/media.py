@@ -6,6 +6,7 @@ import json
 import math
 import os
 import shutil
+import signal
 import struct
 import subprocess
 import tempfile
@@ -54,17 +55,30 @@ def run_tool(name: str, arguments: list[str], timeout: float = 60) -> bytes:
     return output
 
 
+def _stop(process: subprocess.Popen) -> None:
+    """Stop a tool and everything that it started. Some installers put a small program in front of FFmpeg."""
+    if process.poll() is None:
+        if os.name == "nt":
+            subprocess.run([Path(os.environ["SYSTEMROOT"], "System32", "taskkill.exe"), "/F", "/T", "/PID", str(process.pid)],
+                           stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False,
+                           creationflags=subprocess.CREATE_NO_WINDOW)
+        else:
+            os.killpg(process.pid, signal.SIGKILL)
+    process.kill()
+
+
 @contextmanager
 def tool_output(name: str, arguments: list[str], timeout: float) -> Iterator[BinaryIO]:
     """The output of a tool while it runs. The tool ends with the block, and its failure is raised there."""
     with tempfile.TemporaryFile() as errors:
         process = subprocess.Popen(
-            [tool(name), "-v", "error", *arguments], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=errors)
+            [tool(name), "-v", "error", *arguments], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=errors,
+            start_new_session=True)  # Its own group, so that _stop can reach all of it.
         expired = threading.Event()
 
         def stop() -> None:
             expired.set()
-            process.kill()
+            _stop(process)
 
         timer = threading.Timer(timeout, stop)
         timer.start()
@@ -80,7 +94,7 @@ def tool_output(name: str, arguments: list[str], timeout: float) -> Iterator[Bin
                 raise broken from None
         finally:
             timer.cancel()
-            process.kill()
+            _stop(process)
             process.wait()
             process.stdout.close()
         if code:

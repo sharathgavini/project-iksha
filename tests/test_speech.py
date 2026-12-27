@@ -25,12 +25,13 @@ MODEL = [sys.executable, str(Path(__file__).with_name("speech_model.py"))]
 
 def video(path, length, tone=None, late=0):
     """A generated video. Its tone sounds from one second to another; without a tone it has no sound at all."""
+    # Not AAC: FFmpeg 9.1 can hang when it writes AAC and the sound becomes silent.
     path.parent.mkdir(parents=True, exist_ok=True)
     sound = []
     if tone:
         first, last = (t - late for t in tone)
         sound = ["-itsoffset", str(late), "-f", "lavfi", "-i",
-                 f"aevalsrc='0.5*sin(2*PI*440*t)*between(t,{first},{last})':s=16000:d={length - late}", "-c:a", "aac"]
+                 f"aevalsrc='0.5*sin(2*PI*440*t)*between(t,{first},{last})':s=16000:d={length - late}", "-c:a", "alac"]
     run_tool("ffmpeg", ["-nostdin", "-f", "lavfi", "-i", f"color=red:s=64x64:r=10:d={length}", *sound, "-c:v", "mpeg4", str(path)])
     return path
 
@@ -222,7 +223,7 @@ def test_sound_that_ends_before_the_picture_is_accepted(root, db, counting, monk
     monkeypatch.setattr(speech, "PIECE", 4.0)
     monkeypatch.setattr(speech, "OVERLAP", 1.0)
     run_tool("ffmpeg", ["-nostdin", "-f", "lavfi", "-i", "color=red:s=64x64:r=10:d=12", "-f", "lavfi", "-i",
-                        "sine=d=2:r=16000,volume=4", "-c:v", "mpeg4", "-c:a", "aac", str(root / "short.mp4")])
+                        "sine=d=2:r=16000,volume=4", "-c:v", "mpeg4", "-c:a", "alac", str(root / "short.mp4")])
     assert analyse(db, root, counting)["ran"] == 1
     [segment] = stored(db)[0][1]["segments"]
     assert segment["end"] == pytest.approx(2, abs=0.2) and counting.calls == 1  # Nothing is asked about no sound.

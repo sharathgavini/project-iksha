@@ -18,11 +18,12 @@
   "uv run python tools/check_ledger.py"
  ],
  "results": [
-  "Linux, Python 3.12 and 3.13: 343 tests, 335 passed, 8 skipped because they need Windows or a user without root rights",
+  "Linux, Python 3.12 and 3.13: 344 tests, 336 passed, 8 skipped because they need Windows or a user without root rights",
   "Speech program: 7 passed",
   "The Windows folder works on a GitHub Windows runner at 05f7594",
   "Browser check of the Find page at two widths without errors",
-  "The run over the owner's whole library, started on 27 December 2026 at 12:52, is not recorded here yet"
+  "The run over the owner's whole library, started on 27 December 2026 at 12:52, is not recorded here yet",
+  "At 1dcc45a and 0eef71a the Windows tests hung: FFmpeg 9.1 can hang when it writes AAC sound that becomes silent. Only a test did that. Media and speech tests also pass on Linux with FFmpeg 9.1"
  ],
  "skipped_checks": [
   "Any real speech model: words, Hindi, wind, engine noise, speed",

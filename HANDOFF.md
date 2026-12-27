@@ -111,6 +111,8 @@ uv run python tools/check_ledger.py
 - Text on the page has to explain why something is missing. A number that shrinks without a reason looks like data loss.
 - Check pages in a real browser, not only with tests. Look at narrow windows and at script errors too.
 - Try every command before you give it to the owner.
+- On Windows, `ffmpeg` can be a small starter program (Chocolatey). Stopping only that one leaves the real FFmpeg running, and Iksha would wait forever. `media._stop` ends both.
+- GitHub's Windows machines get the newest FFmpeg, Linux an old one. If only Windows fails, try the new FFmpeg first.
 - Search by picture needs a whole scene. "Cycling in the rain" works, "rain" does not. Something is always shown as best, so test with footage that really contains it.
 
 ## How the owner likes to work
