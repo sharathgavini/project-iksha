@@ -50,8 +50,8 @@ On 27 December 2026 the owner said: "I don't need that capability altogether." I
   1. Mac jobs: the `install` job passed on a Mac with an Apple chip at `99f6946`: install, three videos seen and found, update, removal, and the catalogue stayed. GitHub often has no free Mac and cancels such jobs after 15 minutes. Then start the jobs again with the next push. An Intel Mac (`macos-15-intel`) is no way out: installing FFmpeg took more than 10 minutes there. The tests on a Mac passed at `99f6946` except seven, because Homebrew's FFmpeg cannot write Vorbis sound. The generated video now uses Opus.
   2. Done: `footage.py` reads a video again if its end is missing, and stores nothing if the two readings differ.
   3. Done: the Find page says when the processor does the work.
-  4. Done: `uninstall.ps1` and `uninstall.sh`. The installation shows how to update and how to remove at its end. The `install` job on GitHub now also updates and removes Iksha (`tools/check_remove.py`). Works on a Mac at `99f6946`. On Windows, the removal there began although Iksha was open and stopped halfway. The commit after it fixes that; its `install` job shows whether it works.
-  5. Showing the finished tickets, in small groups: first I01, I05 and I06, then I07 and I08, then I09 and I10. Record each answer in the tracker.
+  4. Done: `uninstall.ps1` and `uninstall.sh`. The installation shows how to update and how to remove at its end. The `install` job on GitHub now also updates and removes Iksha (`tools/check_remove.py`). Passed on a Mac at `99f6946` and on Windows at `b052a44`.
+  5. Showing the finished tickets, in small groups: I01, I05 and I06 were accepted on 27 December 2026. I07 and I08 were shown and wait for an answer. Then I09 and I10. Record each answer in the tracker.
 - **Only on the owner's computer:** scanning the library again (one new folder waits for it), updating the owner's own Iksha (it is still at `671bccb`), the Review page on real videos (R03), and removing the trial folders. Ask before each.
 
 ### Later

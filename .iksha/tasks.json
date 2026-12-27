@@ -186,7 +186,7 @@
    "size": "S",
    "verification_environment": "cloud (generated fixtures)",
    "status": "review",
-   "owner_acceptance": "pending",
+   "owner_acceptance": "accepted in chat, 27 December 2026",
    "blockers": [],
    "evidence": [
     "I01.1 done. Closing needs owner acceptance and P05."
@@ -276,7 +276,7 @@
    "size": "M",
    "verification_environment": "owner LAN with SMB share",
    "status": "review",
-   "owner_acceptance": "pending",
+   "owner_acceptance": "accepted in chat, 27 December 2026",
    "blockers": [],
    "evidence": [
     "Owner test 1, Windows 11 over a UNC path at commit ff9a370: two scans of more than 100,000 files at about 900 files per second, 0 errors, repeat scan equally fast, source sizes, dates and paths unchanged.",
@@ -300,7 +300,7 @@
    "size": "M",
    "verification_environment": "cloud (generated fixtures)",
    "status": "review",
-   "owner_acceptance": "pending",
+   "owner_acceptance": "accepted in chat, 27 December 2026",
    "blockers": [],
    "evidence": [
     "Folder coverage and outstanding analysis shown per folder: tests/test_rescan.py::test_folder_map_after_restart, tests/test_duplicates.py::test_command_line_report"
@@ -1101,7 +1101,7 @@
     "Owner's decision, 27 December 2026: a standalone setup with one command for Windows and Mac. No container and no zip",
     "install.ps1, 27 December 2026: passed on a clean GitHub Windows machine at 4870aab with the full download of the model. The installed Iksha listed three generated videos, saw them, and three searches each found the right one first. Two earlier runs failed, because the model program ended without an answer. Setup now starts it a second time without the graphics card. Installing again over an old version was tried on the owner's computer in a separate folder: 9 s, new code in place, settings kept",
     "install.sh, 27 December 2026: passed on a clean GitHub Mac with an Apple chip at 99f6946, with the full download of the model. Three generated videos were listed, seen and found first",
-    "Update and removal: passed on the same Mac, the catalogue and every other file in its folder stayed the same (tools/check_remove.py, tests/test_uninstall.py). On Windows the first try at 99f6946 failed, because the removal began although Iksha was open. It now looks for running programs first"
+    "Update and removal: passed on GitHub's Windows machine at b052a44 and on a Mac with an Apple chip at 99f6946. The catalogue and every other file in its folder stayed the same (tools/check_remove.py, tests/test_uninstall.py)"
    ]
   },
   {

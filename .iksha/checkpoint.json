@@ -16,7 +16,7 @@
  ],
  "results": [
   "Linux, Python 3.12 and 3.13: 360 passed, 8 skipped",
-  "GitHub at 99f6946: install, update and removal passed on a Mac with an Apple chip. Linux and Windows tests passed. The Windows removal failed and was changed after that",
+  "GitHub: install, update and removal passed on Windows at b052a44 and on a Mac with an Apple chip at 99f6946. Linux and Windows tests passed at b052a44",
   "Owner computer, 27 December 2026: the model looked at the whole library in 5.0 h, 18,876 of 18,884 videos, 281 hours, 256,949 moments. Catalogue 0.72 GB, quick_check ok. First search 6.1 s, later ones 1.0 s. 53 videos have places where no picture can be read, 23 minutes in total; a second try failed in the same places, so it was not the drive",
   "Owner library, 27 December 2026: an independent listing of the NAS found all 163,527 entries of the catalogue with equal sizes. It also found 30 files in one folder that was added after the last scan. No reading problems in three scans"
  ],
@@ -39,5 +39,5 @@
   "One GitHub job (Linux, Python 3.13) failed once at 08b8d1c, for a reason that is not known. That is before the test above existed",
   "Measurements for the Review page from before checkpoint 43 may be cut off. They were not checked again"
  ],
- "next_step": "Read the install job for Windows on GitHub, then record the owner's answers about I01, I05 and I06"
+ "next_step": "Read the Mac jobs of b052a44 on GitHub, then record the owner's answer about I07 and I08 and show I09 and I10"
 }
