@@ -1095,7 +1095,10 @@
    "evidence": [
     "Picture model setup, 27 December 2026, on the owner's computer with the Python of the built Windows folder and a new state folder: packages and two small files were downloaded, the three large model files were copied from an earlier download. 56 s. Three generated videos were then seen, and three searches each found the right one first. The full 1.5 GB download with this program was not tried",
     "FFmpeg, 27 December 2026: the owner chose that the setup downloads it. Tried with the built Windows folder and no other FFmpeg on the path: 119 MB downloaded from the publisher, fingerprint checked, a generated video was seen, found and shown as a preview. Together with the check of the model 45 s",
-    "The owner wants a command-line install, and a container or standalone setup for other computers instead of a zip (27 December 2026). iksha setup now replaces the separate setup script"
+    "The owner wants a command-line install, and a container or standalone setup for other computers instead of a zip (27 December 2026). iksha setup now replaces the separate setup script",
+    "Owner's decision, 27 December 2026: a standalone setup with one command for Windows and Mac. No container and no zip",
+    "install.ps1, 27 December 2026: passed on a clean GitHub Windows machine at 4870aab with the full download of the model. The installed Iksha listed three generated videos, saw them, and three searches each found the right one first. Two earlier runs failed, because the model program ended without an answer. Setup now starts it a second time without the graphics card. Installing again over an old version was tried on the owner's computer in a separate folder: 9 s, new code in place, settings kept",
+    "install.sh is written and only its syntax was checked. No Mac job on GitHub had finished on 27 December 2026"
    ]
   },
   {

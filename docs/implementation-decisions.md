@@ -263,9 +263,9 @@ If the chosen provider fails, that step stops for the run. Iksha never tries ano
 - **Limit:** if the page of the publisher disappears, new setups fail. Existing ones keep working.
 
 ### Without a usable graphics card the processor runs the model
-Windows offers its interface for graphics cards even on a computer without one, and then the model cannot be opened. The program tries the graphics card first and then uses the processor.
+Windows offers its interface for graphics cards even on a computer without one, and then the model cannot be opened. The program tries the graphics card first and then uses the processor. A driver can also end the whole program, so setup starts it a second time with `--cpu` and keeps that in the settings if only this works.
 - **Measured on the owner's computer:** 209 pictures per second with the graphics card, 27 with the processor. The numbers they give agree.
-- **Limit:** Iksha does not say yet that it uses the slower way.
+- **Limit:** setup says it when the second start was needed. The page does not say it.
 
 ### The model library may not report its use
 ONNX Runtime tells Windows by default how it is used, and Windows may send that to Microsoft. `picture_model.py` switches this off before it loads a model.
