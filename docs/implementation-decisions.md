@@ -287,7 +287,8 @@ Iksha itself opens no outside connection in local mode. This was tested with the
 - **FFmpeg is not inside.** The owner decided on 27 December 2026 that the setup downloads it from its publisher, after a question. So we do not pass on a program under the GPL ourselves. Only `ffmpeg.exe` and `ffprobe.exe` are kept, with their licence.
 - **Which FFmpeg is used:** an installed one first, then the one from the setup. Dates, previews and results can differ a little between versions.
 - **Limit:** the version is fixed at 9.1. A security fix in FFmpeg needs a new version of Iksha.
-- **Not ready to publish:** some licence texts of parts inside Python are missing, and the name and licence of Iksha are open (O01).
+- **Licence texts:** `tools/windows/licences` has the original texts for the libraries inside Python, from the makers of that Python. The build stops if it finds a library file without one. It cannot see libraries that are built into other files.
+- **Not ready to publish:** the name of Iksha is open (O01), and nobody with legal knowledge has checked the licences.
 
 ## Development
 

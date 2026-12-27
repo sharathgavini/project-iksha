@@ -92,6 +92,11 @@ def main(archive: Path) -> None:
         folder, env = place / "iksha-windows", clean_environment(local)
         python, catalogue = folder / "python/python.exe", local / "iksha/catalogue.iksha.db"
 
+        print("== Licence texts", flush=True)
+        texts = {file.stem for file in (folder / "licences").iterdir() if file.stat().st_size > 500}
+        assert texts >= {"bzip2", "expat", "libffi", "liblzma", "mpdecimal", "openssl-3", "python-parts", "sqlite", "tcl", "tix", "zlib"}
+        assert (folder / "LICENSE").is_file() and (folder / "LICENSE-Python.txt").is_file()
+
         print("== Setup, twice", flush=True)
         setup = double_click(folder / "Setup.cmd", "--folder", desktop)
         text = run(setup, env, folder)

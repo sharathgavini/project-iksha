@@ -111,6 +111,6 @@ uv run python tools/check_ledger.py
 
 ## Open questions for the owner
 
-- The name and licence of the project (O01) come before any release.
+- The name of the project (O01) comes before any release. The licence is decided: Apache-2.0, on 27 December 2026. Should LICENSE or a NOTICE file name the copyright owner? The owner writes that line.
 - Which ten searches matter most?
 - D02 to D05 and D07 are still open. The prototype's choices are not approvals.

@@ -1,7 +1,7 @@
 """Build a Windows folder that starts Iksha without installing anything: python tools/windows/build.py OUT_FOLDER
 
 It makes OUT_FOLDER/iksha-windows and a zip of it. It needs uv and the internet, and also works on other systems.
-Do not publish the result: the licences have to be checked first (O01).
+The licence texts of all parts are in the folder "licences". Do not publish the result without the owner (O01).
 """
 
 from __future__ import annotations
@@ -17,6 +17,12 @@ HERE = Path(__file__).resolve().parent
 REPOSITORY = HERE.parents[1]
 NAME = "iksha-windows"
 PYTHON = "cpython-3.12-windows-x86_64-none"
+# Libraries inside this Python, and the text that belongs to each. Others are built into the .pyd files, which cannot
+# be seen from outside: bzip2, expat, liblzma, mpdecimal and zlib. python-parts.rst lists code inside Python itself.
+LIBRARIES = {
+    "python": "LICENSE-Python.txt", "vcruntime": "LICENSE-Python.txt", "libcrypto": "licences/openssl-3.txt",
+    "libssl": "licences/openssl-3.txt", "libffi": "licences/libffi.txt", "sqlite": "licences/sqlite.txt",
+    "tcl": "licences/tcl.txt", "tk": "licences/tcl.txt", "tix": "licences/tix.txt"}
 
 
 def windows_text(raw: bytes) -> bytes:
@@ -27,6 +33,14 @@ def windows_text(raw: bytes) -> bytes:
 def leave_out(folder: str, names: list[str]) -> list[str]:
     """Bytecode is made again when needed. On other systems uv adds a link that leads out of the folder."""
     return [name for name in names if name == "__pycache__" or Path(folder, name).is_symlink()]
+
+
+def check_libraries(target: Path) -> None:
+    """A newer Python may bring a library whose licence nobody has looked at."""
+    for file in (target / "python").rglob("*.dll"):
+        text = next((text for start, text in LIBRARIES.items() if file.name.lower().startswith(start)), None)
+        if text is None or not (target / text).is_file():
+            raise SystemExit(f"Add the licence of {file.name} first")
 
 
 def build(out: Path) -> Path:
@@ -55,6 +69,8 @@ def build(out: Path) -> Path:
         shutil.copyfile(REPOSITORY / "tools/picture_model" / name, target / "picture_model" / name)
     shutil.copyfile(REPOSITORY / "LICENSE", target / "LICENSE")
     shutil.copyfile(target / "python/LICENSE.txt", target / "LICENSE-Python.txt")
+    shutil.copytree(HERE / "licences", target / "licences")
+    check_libraries(target)
     return Path(shutil.make_archive(str(target), "zip", out, NAME))
 
 
