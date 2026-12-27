@@ -219,6 +219,12 @@ If a file cannot be analysed, Iksha checks whether the drive still answers. If i
 - **Why:** your NAS stopped answering for a short time twice in one day. Without this check, a video could have been marked as damaged, or as finished with moments missing.
 - **Cost:** pictures from a file that really is damaged are read twice.
 
+### Two readings must agree if a video seems to end early
+FFmpeg reports no error if a network drive stops in the middle. Tried with real read errors: a video of 60 seconds was measured as 3 seconds and would have been stored as finished. Now Iksha measures again if the end is missing. It stores the result only if the second reading reaches the end or stops at the same place.
+- **Alternative:** compare with the length of the file details only, and refuse every short result. But some videos really end early, for example after a full card, and would never be finished.
+- **Cost:** such videos are read twice. Without sound, the end is guessed from the time between full pictures.
+- **Limit:** a disk that fails at exactly the same place twice looks like a video that ends there. Measurements from before 27 December 2026 were not checked again.
+
 ### Every picture is compared, but thousands at a time
 Iksha keeps the numbers of all pictures in memory and stores each column as one very large whole number. One multiplication then works on thousands of pictures at once.
 - **Measured:** 262,000 generated pictures, about as many as your library would give, take 1.1 seconds per search. The first search after a start takes about 13 seconds, because Iksha loads the model, the names and all numbers.
@@ -265,7 +271,8 @@ If the chosen provider fails, that step stops for the run. Iksha never tries ano
 ### Without a usable graphics card the processor runs the model
 Windows offers its interface for graphics cards even on a computer without one, and then the model cannot be opened. The program tries the graphics card first and then uses the processor. A driver can also end the whole program, so setup starts it a second time with `--cpu` and keeps that in the settings if only this works.
 - **Measured on the owner's computer:** 209 pictures per second with the graphics card, 27 with the processor. The numbers they give agree.
-- **Limit:** setup says it when the second start was needed. The page does not say it.
+- **The page says it:** the program reports where it ran, and setup then keeps `--cpu` in the settings. The Find page looks for that and says that looking at videos takes longer. A Mac always uses the processor here.
+- **Limit:** after you add a graphics card, run `iksha setup` again. Until then the processor stays in use.
 
 ### The model library may not report its use
 ONNX Runtime tells Windows by default how it is used, and Windows may send that to Microsoft. `picture_model.py` switches this off before it loads a model.
@@ -289,6 +296,14 @@ Iksha itself opens no outside connection in local mode. This was tested with the
 - **Failure:** if a download breaks off, nothing is selected and the command can run again. Iksha has to be closed during an update.
 - **Trust:** a person has to trust a command from the internet. The files are short so that they can be read first.
 - **Limits:** the search by picture needs a Mac with an Apple chip and macOS 14. FFmpeg for Mac is version 6.1.1, because its publisher has no newer fixed one.
+
+### Updating and removing
+Running the install command again updates Iksha. `uninstall.ps1` and `uninstall.sh` remove it: the program folder, the desktop icon and the command `iksha`. The installation shows both commands at its end.
+- **The catalogue always stays,** because your clips and decisions cannot be made again. The removal says where it is. The picture model and FFmpeg are in the same folder and stay too, about 1.5 GB.
+- **Stops before anything is touched** if Iksha is open, or if a catalogue is inside the program folder.
+- **Alternative:** a command `iksha uninstall`. It is easier to remember, but on Windows a running program cannot delete itself.
+- **Alternative:** offer to delete the catalogue as well. One wrong answer would cost many hours of work, so a person has to delete that folder by hand.
+- **Cost:** the removal needs the internet, or a copy of the short file.
 
 ## Windows folder
 

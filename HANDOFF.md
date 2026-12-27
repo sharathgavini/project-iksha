@@ -1,6 +1,6 @@
 # Handoff: continue from here
 
-For the next coding session. Written on 27 December 2026 at checkpoint 42. Follow `AGENTS.md` first. If this file and the code disagree, trust the code and correct this file.
+For the next coding session. Written on 27 December 2026 at checkpoint 43. Follow `AGENTS.md` first. If this file and the code disagree, trust the code and correct this file.
 
 ## What we want to achieve
 
@@ -42,18 +42,17 @@ On 27 December 2026 the owner said: "I don't need that capability altogether." I
 ### Next
 
 - **First release (D01), decided by the owner on 27 December 2026:** "The first release finds moments in my own videos by words and pictures, and saves them as clips. Duplicate review is included as it is now, but not developed further." It includes an easy setup for the picture model. Not included: clip export.
-- **Installing, decided by the owner on 27 December 2026:** a standalone setup with one command, for Windows (`install.ps1`) and Mac (`install.sh`). No Docker, and no zip. Do not propose them again. Everything goes into one folder. `iksha setup` (`src/iksha/setup.py`) gets FFmpeg and the picture model after asking. The `install` job on GitHub runs both files on clean machines. Both files name this branch as their source. Change that to `main` after the merge.
+- **Installing, decided by the owner on 27 December 2026:** a standalone setup with one command, for Windows (`install.ps1`) and Mac (`install.sh`). No Docker, and no zip. Do not propose them again. Everything goes into one folder. `iksha setup` (`src/iksha/setup.py`) gets FFmpeg and the picture model after asking. The `install` job on GitHub runs both files on clean machines. `install.*` name this branch as their source, and also show the address of `uninstall.*` on this branch. Change both to `main` after the merge.
 - **FFmpeg:** the owner chose on 27 December 2026 that the same setup downloads it, with a fixed version and its own question. Built and tried with the real download. It goes next to the catalogue, and an installed FFmpeg is always used first.
 - **Approval:** go through the finished tickets with the owner in small groups, first those that the owner uses every day. The owner chose this on 27 December 2026. Accepted: listing the library (I02, I03, I04), duplicates (C01 to C04), Library page and clips (H01, R02), models and privacy (A01, A02, A05, A06, T01). They stay open until D02 to D04 and D07 are decided. Not shown to the owner yet: I01, I05 to I10 and the Review page (R03).
 - **V05 is skipped:** the owner does not want to hide used moments now. Do not propose it again.
-- **In the cloud, in this order:**
-  1. Look at the three Mac jobs on GitHub for the newest commit (`install` and two `pytest`). They waited a long time for a machine. Every push stops the jobs of the commit before, so let them finish before you push again. If one failed, fix that first.
-  2. `footage.py`, the next point below. Write the failing test first.
-  3. Setup says when the processor does the work. The page does not. Say on the Find page that looking at videos will be slower.
-  4. Say how to update and how to remove Iksha, and test the removal. Running the install command again updates it (tried on Windows, 9 s). Removing means the program folder, the desktop icon and the entry in PATH. The catalogue must stay unless the person deletes it.
-  5. Show the owner the finished tickets that were not shown yet, in small groups, with generated files: I01, I05 to I10.
+- **In the cloud, 27 December 2026 (checkpoint 43):**
+  1. Mac jobs: the three jobs of `a93213e` still waited for a machine after 9 minutes. Nothing is proven on a Mac yet.
+  2. Done: `footage.py` reads a video again if its end is missing, and stores nothing if the two readings differ.
+  3. Done: the Find page says when the processor does the work.
+  4. Done: `uninstall.ps1` and `uninstall.sh`. The installation shows how to update and how to remove at its end. The `install` job on GitHub now also updates and removes Iksha (`tools/check_remove.py`). The Mac file passes its tests on Linux. The Windows file was only started up to its question.
+  5. Showing the finished tickets, in small groups: first I01, I05 and I06, then I07 and I08, then I09 and I10. Record each answer in the tracker.
 - **Only on the owner's computer:** scanning the library again (one new folder waits for it), updating the owner's own Iksha (it is still at `671bccb`), the Review page on real videos (R03), and removing the trial folders. Ask before each.
-- **`footage.py`:** FFmpeg can end without an error when the drive stops in the middle. `footage.py` does not notice that, so a measurement may be cut off. Found by reading, not tested.
 
 ### Later
 
@@ -108,6 +107,7 @@ uv run python tools/check_ledger.py
 - A graphics driver can end the whole model program, without a Python error. So setup tries the graphics card and the processor in separate starts.
 - This repository uses SHA-256 commits. `uv tool install git+https://...` cannot read them. The address of GitHub's zip file works.
 - On Windows, `ffmpeg` can be a small starter program (Chocolatey). Stopping only that one leaves the real FFmpeg running, and Iksha would wait forever. `media._stop` ends both.
+- FFmpeg can end without an error when a network drive stops in the middle. Never take a short result for the end of a file. `footage._whole` shows how.
 - GitHub's Windows machines get the newest FFmpeg, Linux an old one. If only Windows fails, try the new FFmpeg first.
 - Search by picture needs a whole scene. "Cycling in the rain" works, "rain" does not. Something is always shown as best, so test with footage that really contains it.
 

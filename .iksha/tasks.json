@@ -505,7 +505,8 @@
    "owner_acceptance": "pending",
    "blockers": [],
    "evidence": [
-    "tests/test_suggest.py: mixed recordings, unread parts and unknown sound are kept apart; reasons and times are shown; source files unchanged. Generated videos only."
+    "tests/test_suggest.py: mixed recordings, unread parts and unknown sound are kept apart; reasons and times are shown; source files unchanged. Generated videos only.",
+    "Real read errors in the middle of a generated video, 27 December 2026: 60 seconds were measured as 3 and stored. Now the video is read again, and nothing is stored if the readings differ (tests/test_suggest.py)"
    ]
   },
   {
@@ -998,7 +999,8 @@
     "D07"
    ],
    "evidence": [
-    "A05.1 done against a mock endpoint only."
+    "A05.1 done against a mock endpoint only.",
+    "The Find page says when the processor does the work: tests/test_picture_setup.py, and Chromium at 1100 and 390 px"
    ]
   },
   {
@@ -1098,7 +1100,8 @@
     "The owner wants a command-line install, and a container or standalone setup for other computers instead of a zip (27 December 2026). iksha setup now replaces the separate setup script",
     "Owner's decision, 27 December 2026: a standalone setup with one command for Windows and Mac. No container and no zip",
     "install.ps1, 27 December 2026: passed on a clean GitHub Windows machine at 4870aab with the full download of the model. The installed Iksha listed three generated videos, saw them, and three searches each found the right one first. Two earlier runs failed, because the model program ended without an answer. Setup now starts it a second time without the graphics card. Installing again over an old version was tried on the owner's computer in a separate folder: 9 s, new code in place, settings kept",
-    "install.sh is written and only its syntax was checked. No Mac job on GitHub had finished on 27 December 2026"
+    "install.sh is written and only its syntax was checked. No Mac job on GitHub had finished on 27 December 2026",
+    "Removal: tests/test_uninstall.py for the Mac file, run on Linux. tools/check_remove.py updates and removes Iksha on GitHub's Windows and Mac machines, not run yet"
    ]
   },
   {
