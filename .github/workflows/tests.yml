@@ -64,5 +64,5 @@ jobs:
       - run: python -m pip install -q uv
       - run: python tools/windows/build.py build/windows
       # Only the zip is left, so nothing can use the place where it was built.
-      - run: mv build/windows/iksha-windows.zip . && rm -r build
-      - run: python tools/windows/check.py iksha-windows.zip
+      - run: mv build/windows/project-iksha-windows.zip . && rm -r build
+      - run: python tools/windows/check.py project-iksha-windows.zip

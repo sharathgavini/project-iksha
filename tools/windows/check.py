@@ -87,9 +87,9 @@ def main(archive: Path) -> None:
         for folder in (place, desktop, local):
             folder.mkdir()
         with zipfile.ZipFile(archive) as packed:
-            assert all(name.startswith("iksha-windows/") for name in packed.namelist())
+            assert all(name.startswith("project-iksha-windows/") for name in packed.namelist())
             packed.extractall(place)
-        folder, env = place / "iksha-windows", clean_environment(local)
+        folder, env = place / "project-iksha-windows", clean_environment(local)
         python, catalogue = folder / "python/python.exe", local / "iksha/catalogue.iksha.db"
 
         print("== Licence texts", flush=True)

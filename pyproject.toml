@@ -3,7 +3,7 @@ requires = ["hatchling>=1.25"]
 build-backend = "hatchling.build"
 
 [project]
-name = "iksha"
+name = "project-iksha"
 version = "0.0.1"
 description = "Local-first media catalogue"
 requires-python = ">=3.12"

@@ -1,6 +1,6 @@
 """Build a Windows folder that starts Iksha without installing anything: python tools/windows/build.py OUT_FOLDER
 
-It makes OUT_FOLDER/iksha-windows and a zip of it. It needs uv and the internet, and also works on other systems.
+It makes OUT_FOLDER/project-iksha-windows and a zip of it. It needs uv and the internet, and also works on other systems.
 The licence texts of all parts are in the folder "licences". Do not publish the result without the owner (O01).
 """
 
@@ -15,7 +15,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 REPOSITORY = HERE.parents[1]
-NAME = "iksha-windows"
+NAME = "project-iksha-windows"
 PYTHON = "cpython-3.12-windows-x86_64-none"
 # Libraries inside this Python, and the text that belongs to each. Others are built into the .pyd files, which cannot
 # be seen from outside: bzip2, expat, liblzma, mpdecimal and zlib. python-parts.rst lists code inside Python itself.
@@ -58,7 +58,7 @@ def build(out: Path) -> Path:
         [python] = {folder.resolve() for folder in pythons.glob("cpython-*")}
         shutil.copytree(python, target / "python", ignore=leave_out)
         # Unpacking is enough for a wheel without dependencies. An installer would add the path of this computer.
-        [wheel] = wheels.glob("iksha-*.whl")
+        [wheel] = wheels.glob("project_iksha-*.whl")
         with zipfile.ZipFile(wheel) as packed:
             packed.extractall(target / "python/Lib/site-packages")
     for name in ("Setup.cmd", "Set up picture search.cmd"):

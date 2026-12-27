@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
- "checkpoint": 39,
- "outcome": "Licence decided: Apache-2.0. The Windows folder has the licence texts of its parts",
+ "checkpoint": 40,
+ "outcome": "Name decided: project-iksha. Licence: Apache-2.0",
  "branch": "claude/hopeful-ramanujan-e8auqz",
  "verified_base": "8d152e8",
  "task_ids": [
@@ -41,5 +41,5 @@
   "FFmpeg can end without an error when a drive stops in the middle. footage.py does not check for it",
   "One GitHub job (Linux, Python 3.13) failed once at 08b8d1c, for a reason that is not known. That is before the test above existed"
  ],
- "next_step": "Ask the owner about the name of the project (O01)"
+ "next_step": "Try the Windows folder on another computer (O03)"
 }

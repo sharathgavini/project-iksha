@@ -288,7 +288,8 @@ Iksha itself opens no outside connection in local mode. This was tested with the
 - **Which FFmpeg is used:** an installed one first, then the one from the setup. Dates, previews and results can differ a little between versions.
 - **Limit:** the version is fixed at 9.1. A security fix in FFmpeg needs a new version of Iksha.
 - **Licence texts:** `tools/windows/licences` has the original texts for the libraries inside Python, from the makers of that Python. The build stops if it finds a library file without one. It cannot see libraries that are built into other files.
-- **Not ready to publish:** the name of Iksha is open (O01), and nobody with legal knowledge has checked the licences.
+- **Not ready to publish:** nobody with legal knowledge has checked the licences or the name, and no other computer was tried (O03).
+- **Names:** the project is called project-iksha. The command, the module and the folder with the catalogue stay `iksha`, so that existing icons and catalogues keep working.
 
 ## Development
 
