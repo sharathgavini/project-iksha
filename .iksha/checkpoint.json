@@ -46,5 +46,5 @@
   "Scores of right and wrong results are the same on average (0.154 and 0.153), so Iksha cannot tell by a score that nothing fits",
   "FFmpeg can end without an error when a drive stops in the middle. speech.py checks for it, footage.py does not"
  ],
- "next_step": "Owner's computer: record the run over the whole library, then choose a speech model and run tools/speech_model/check.py"
+ "next_step": "Owner's computer, after the run over the whole library: download the turbo speech model that the owner chose, then run tools/speech_model/check.py"
 }

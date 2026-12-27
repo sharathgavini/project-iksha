@@ -48,8 +48,9 @@ The owner parked the duplicate review on 27 December 2026: "Let's build the solu
 
 ### Owner's computer: try speech
 
-1. Ask the owner which model may be downloaded (see "Open questions"). Look up the exact size and revision first, without downloading.
-2. Put the model in a folder next to the state folder. Run `tools/speech_model/check.py` with a short sound file whose words are known. It stops if the model invents words for noise.
+1. **The owner chose the turbo model on 27 December 2026:** `mobiuslabsgmbh/faster-whisper-large-v3-turbo`. Before the download, look up its licence, exact size and newest revision on its page. Expected: MIT and about 1.6 GB, both only from search results. If either is clearly different, ask again. Download that one revision, and only after the long run has finished.
+   - The folder needs `model.bin`, `tokenizer.json` and `preprocessor_config.json`. Without the last one, the library uses sound settings of older models, which do not fit this one.
+2. Put the model in a folder next to the state folder. Run `tools/speech_model/check.py` with a short sound file whose words are known. It stops if the model invents words for noise. It also prints how long five minutes of sound take. Turbo runs on the processor here, and 300 seconds is the limit. If it comes near that, tell the owner and suggest the small model.
 3. In `providers.json`, add a provider with the capability `transcription`, like the one for `picture-search`. The command is the Python of the `tools/speech_model` environment with `speech_model.py`. Set `"timeout": 300`, because the default of 120 seconds may be too short for five minutes of sound.
 4. Measure one small folder over the network: seconds per hour of video, and how much is read. If FFmpeg reads whole files, the library would take many hours.
 5. Let the owner judge ten searches for spoken words before any large run.
@@ -126,10 +127,7 @@ uv run python tools/check_ledger.py
 ## Open questions for the owner
 
 - D01, scope of the first release. Proposed, **not confirmed**: "The first release finds moments in my own videos by words, pictures and speech, and saves them as clips. Duplicate review is included as it is now, but not developed further."
-- Which speech model may be downloaded? Sizes come from search results and are not confirmed:
-  - `Systran/faster-whisper-small`: about 0.5 GB, MIT. Fast, but probably weak for Hindi.
-  - `mobiuslabsgmbh/faster-whisper-large-v3-turbo`: about 1.6 GB, MIT.
-  - `Systran/faster-whisper-large-v3`: about 3.1 GB, licence to be confirmed. Probably slow on a processor.
 - May FFmpeg be part of the Windows folder? Its licence needs a decision. The name and licence of the project (O01) come before any release.
+- V05: what counts as used, a saved clip or only one that the owner marks?
 - Which ten searches matter most?
 - D01 to D05 and D07 are still open. The prototype's choices are not approvals.
