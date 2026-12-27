@@ -1,12 +1,11 @@
 {
  "schema_version": 1,
- "checkpoint": 23,
- "outcome": "Find page: search by words now, and by what videos show once a model is selected",
+ "checkpoint": 24,
+ "outcome": "Handoff for a new session: HANDOFF.md, rules for local sessions in AGENTS.md. No change to the program",
  "branch": "claude/hopeful-ramanujan-e8auqz",
- "verified_base": "f79cdcf",
+ "verified_base": "2283445",
  "task_ids": [
   "V04",
-  "A01",
   "A02"
  ],
  "commands": [
@@ -14,11 +13,12 @@
   "GitHub Actions workflow: tests"
  ],
  "results": [
-  "295 passed, 8 skipped as root on Python 3.12 and 3.13; 296 passed, 7 skipped as an unprivileged user",
+  "At 2283445: 295 passed, 8 skipped as root on Python 3.12 and 3.13; 296 passed, 7 skipped as an unprivileged user",
   "Generated catalogue: word search over 150,000 files 0.05 to 0.3 s, picture search over 100,000 moments 1.4 s",
   "Browser check: search, open at the moment, save as clip; no script errors and no outside requests"
  ],
  "skipped_checks": [
+  "Find by words on the real library",
   "Real footage: whether the hints are right, and speed on the NAS",
   "The folder window on a real desktop",
   "Dates and previews of real files checked by eye",
@@ -33,5 +33,5 @@
   "A different volume mounted at the same path is reconciled as if its files replaced the old ones; history is kept",
   "A bind mount of a folder nested inside a source is not recognised as overlapping the state folder"
  ],
- "next_step": "Owner chooses the first real picture model; then connect it and test it with real pictures"
+ "next_step": "Read HANDOFF.md. Try Find by words on the owner's library, then ask about the first picture model"
 }
