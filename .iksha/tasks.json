@@ -766,10 +766,13 @@
    ],
    "size": "M",
    "verification_environment": "cloud (generated fixtures)",
-   "status": "ready",
+   "status": "review",
    "owner_acceptance": "pending",
    "blockers": [],
-   "evidence": []
+   "evidence": [
+    "tests/test_speech.py: times of the recording, a word at a border once, no call without sound, nothing stored if the drive drops out or the sound is cut off, copies share one transcript",
+    "Generated sound and a stand-in model only"
+   ]
   },
   {
    "id": "V04.2",
@@ -786,10 +789,13 @@
    ],
    "size": "S",
    "verification_environment": "cloud (generated fixtures)",
-   "status": "proposed",
+   "status": "review",
    "owner_acceptance": "pending",
    "blockers": [],
-   "evidence": []
+   "evidence": [
+    "tests/test_speech.py and test_find.py: words across two segments, filters, missing files, Hindi, Thai, Arabic and Hebrew",
+    "Generated rows, 8,000 recordings with 400,000 segments: first search 3.9 s, later ones 0.04 to 0.19 s, without the web request"
+   ]
   },
   {
    "id": "V04.3",
@@ -806,10 +812,13 @@
    ],
    "size": "M",
    "verification_environment": "cloud (generated fixtures)",
-   "status": "proposed",
+   "status": "review",
    "owner_acceptance": "pending",
    "blockers": [],
-   "evidence": []
+   "evidence": [
+    "tests/test_speech.py: with and without a model, a hostile transcript is only text, a folder with only sound can be chosen",
+    "Chromium at 1100 and 390 px with the program of V04.4 and a stand-in for its model: no script errors, no overflow, no outside requests, keyboard use, player opens at the right second"
+   ]
   },
   {
    "id": "V04.4",
@@ -824,10 +833,13 @@
    ],
    "size": "M",
    "verification_environment": "cloud with a stand-in + owner computer with a real model",
-   "status": "ready",
+   "status": "review",
    "owner_acceptance": "pending",
    "blockers": [],
-   "evidence": []
+   "evidence": [
+    "tools/speech_model: 7 tests on Python 3.12 and 3.13 with a stand-in for the model. Never downloads, leaves out parts without speech, answers follow the contract",
+    "No real model was run. Imitated engine noise passes the speech filter for about half a second, so invented words are possible"
+   ]
   },
   {
    "id": "V05",
@@ -1066,10 +1078,13 @@
    ],
    "size": "M",
    "verification_environment": "GitHub Windows runner + owner computer",
-   "status": "ready",
+   "status": "review",
    "owner_acceptance": "pending",
    "blockers": [],
-   "evidence": []
+   "evidence": [
+    "GitHub Windows runner at 05f7594: unpacked in a folder with spaces and accents, without FFmpeg, setup twice, icon, page, folder window library and demo work. Nothing uploaded",
+    "Not tried on the owner's computer. Licence texts of some parts of Python are missing"
+   ]
   },
   {
    "id": "O04",

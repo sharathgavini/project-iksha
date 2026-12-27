@@ -416,9 +416,9 @@ const LOOK = {
 function lookCard(places, kind) {
   const [title, what, note, start] = LOOK[kind];
   const close = el("button", { type: "button", id: "look-close", onclick: () => showCard(null) }, places.length ? "Cancel" : "Close");
-  if (!places.length) return el("article", { "aria-label": title }, el("p", {}, `There are no videos left to ${kind === "hear" ? "listen to" : "look at"}.`), close);
+  if (!places.length) return el("article", { "aria-label": title }, el("p", {}, kind === "hear" ? "There are no recordings left to listen to." : "There are no videos left to look at."), close);
   const picker = el("select", { id: "look-folder", required: true }, el("option", { value: "" }, "Choose a folder"),
-    places.map((place) => el("option", { value: place.dir_id }, `${place.path} (${count(place.files, "video")}, ${size(place.bytes)})`)));
+    places.map((place) => el("option", { value: place.dir_id }, `${place.path} (${count(place.files, kind === "hear" ? "recording" : "video")}, ${size(place.bytes)})`)));
   return el("article", { "aria-label": title }, el("h3", {}, title),
     el("p", {}, what, " Start with one folder to see how long it takes. "
       + "You can stop at any time and continue later."),

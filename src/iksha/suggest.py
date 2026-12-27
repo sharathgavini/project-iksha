@@ -182,16 +182,17 @@ def decide(db: sqlite3.Connection, content_id: int, decision: str | None, now=ti
 
 
 def places(db: sqlite3.Connection, stages: list[Stage] = LOOK_STAGES) -> list[dict]:
-    """Folders with videos that these stages have not tried yet, including those in folders inside them."""
+    """Folders with recordings that the last of these stages has not tried yet, including those in folders inside them."""
     folders = {r["dir_id"]: r for r in db.execute("SELECT dir_id, parent_id, path FROM directories")}
     stage = stages[-1]
     sums: dict[int, list[int]] = {}
     for row in db.execute(
-        "SELECT dir_id, count(*) files, sum(size) bytes FROM locations WHERE state='present' AND kind='video' AND size>0 "
+        "SELECT dir_id, count(*) files, sum(size) bytes FROM locations WHERE state='present' AND size>0 "
+        f"AND kind IN ({','.join('?' * len(stage.kinds))}) "
         "AND (content_id IS NULL OR content_id NOT IN (SELECT content_id FROM stage_results WHERE stage=? AND version=? "
         "AND settings=? AND state IN ('done','failed') "
         "UNION SELECT content_id FROM stage_results WHERE stage=? AND version=? AND state='failed')) GROUP BY dir_id",
-        (stage.name, stage.version, canonical(stage.settings), stages[0].name, stages[0].version)):
+        (*sorted(stage.kinds), stage.name, stage.version, canonical(stage.settings), stages[0].name, stages[0].version)):
         at, seen = row["dir_id"], set()
         while at in folders and at not in seen:
             seen.add(at)

@@ -316,6 +316,17 @@ def ask_page(page, text, **filters):
 
 
 @needs_ffmpeg
+def test_a_folder_with_only_sound_can_be_chosen(page, root, state, db):
+    sounds = root / "sounds"
+    sounds.mkdir()
+    run_tool("ffmpeg", ["-nostdin", "-f", "lavfi", "-i", "sine=d=2:r=16000", str(sounds / "note.wav")])
+    scan(db, root)
+    select_model(state)
+    assert {Path(p["path"]).name for p in page.get("/api/hear/places")["places"]} >= {"sounds"}
+    assert page.get("/api/look/places")["places"] == []  # There is nothing to see in it.
+
+
+@needs_ffmpeg
 def test_page_finds_speech_with_a_model_and_explains_without_one(page, root, state, db):
     video(root / "ride.mp4", 6, (2, 4))
     video(root / "quiet/silent.mp4", 3)

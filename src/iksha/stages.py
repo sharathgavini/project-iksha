@@ -84,7 +84,7 @@ class Analyzer:
             f"SELECT content_id, max(size) FROM locations WHERE content_id IS NOT NULL AND state='present' AND {where} "
             f"AND kind IN ({','.join('?' * len(kinds))}) GROUP BY content_id ORDER BY content_id", (*values, *kinds)).fetchall()
         slow = any(s.slow for s in self.stages)
-        self.progress.start("Looking at videos" if slow else "Analysing", len(contents),
+        self.progress.start("Working through recordings" if slow else "Analysing", len(contents),
                             sum(r[1] for r in contents) if slow else 0, speed=False)
         for content_id, size in contents:
             if self.progress.expired():

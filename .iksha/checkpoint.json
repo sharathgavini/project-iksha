@@ -1,9 +1,9 @@
 {
  "schema_version": 1,
- "checkpoint": 32,
- "outcome": "Plan for speech search and a Windows setup, ready for a cloud session. No program change",
+ "checkpoint": 33,
+ "outcome": "Speech search with a separate program for the model, and a Windows folder with its own Python",
  "branch": "claude/hopeful-ramanujan-e8auqz",
- "verified_base": "439eee0",
+ "verified_base": "05f7594",
  "task_ids": [
   "V04.1",
   "V04.2",
@@ -12,17 +12,22 @@
   "O03.1"
  ],
  "commands": [
-  "uv run pytest, one process per test file",
+  "uv run pytest, one process per test file, Python 3.12 and 3.13, and as a user without root rights",
+  "uv run --project tools/speech_model --group test pytest tools/speech_model",
+  "python tools/windows/build.py and check.py on GitHub (job windows-setup)",
   "uv run python tools/check_ledger.py"
  ],
  "results": [
-  "Windows, Python 3.12 and 3.13: 313 tests, 306 passed, 7 skipped because they need another system",
-  "Both new tests fail without the change",
-  "Cycling folders over SMB: 1,308 new videos in 31 minutes without a problem. 1,333 videos and 18,218 moments in all, none with a gap. Searches 0.2 to 0.3 s, the first 10.5 s",
-  "Owner's judgement: 57 of 80 first results fit; 0 of 8 for a group from behind in rain, although both parts rank high in those moments",
-  "A run over the owner's whole library was started on 27 December 2026 at 12:52: 17,545 videos, estimated 7 hours. Its result is not recorded here yet"
+  "Linux, Python 3.12 and 3.13: 343 tests, 335 passed, 8 skipped because they need Windows or a user without root rights",
+  "Speech program: 7 passed",
+  "The Windows folder works on a GitHub Windows runner at 05f7594",
+  "Browser check of the Find page at two widths without errors",
+  "The run over the owner's whole library, started on 27 December 2026 at 12:52, is not recorded here yet"
  ],
  "skipped_checks": [
+  "Any real speech model: words, Hindi, wind, engine noise, speed",
+  "Sound read over the network",
+  "The Windows folder on the owner's computer",
   "Real footage: whether the hints are right, and speed on the NAS",
   "The folder window on a real desktop",
   "Dates and previews of real files checked by eye",
@@ -37,7 +42,8 @@
   "A different volume mounted at the same path is reconciled as if its files replaced the old ones; history is kept",
   "A bind mount of a folder nested inside a source is not recognised as overlapping the state folder",
   "At 08b8d1c one GitHub job (Linux, Python 3.13) failed. The same program code passed at d2631b6 and in three rounds on Windows with 3.13. One test is probably unstable; which one is not known, because the log needs a sign-in",
-  "Scores of right and wrong results are the same on average (0.154 and 0.153), so Iksha cannot tell by a score that nothing fits"
+  "Scores of right and wrong results are the same on average (0.154 and 0.153), so Iksha cannot tell by a score that nothing fits",
+  "FFmpeg can end without an error when a drive stops in the middle. speech.py checks for it, footage.py does not"
  ],
- "next_step": "Carry out .iksha/plans/2026-12-27-speech-and-setup.md, tracks A, B and C in parallel"
+ "next_step": "Owner's computer: record the run over the whole library, then choose a speech model and run tools/speech_model/check.py"
 }

@@ -1,6 +1,6 @@
 # Handoff: continue from here
 
-For the next coding session. Written on 27 December 2026 at checkpoint 32. Follow `AGENTS.md` first. If this file and the code disagree, trust the code and correct this file.
+For the next coding session. Written on 27 December 2026 at checkpoint 33. Follow `AGENTS.md` first. If this file and the code disagree, trust the code and correct this file.
 
 ## What we want to achieve
 
@@ -30,24 +30,35 @@ The owner parked the duplicate review on 27 December 2026: "Let's build the solu
 | Review page (dark, blurry, still, very short videos) | Built. Not tried on real videos |
 | Find by words | Works on the owner's library: first search 6 s, later ones under 0.5 s |
 | Find by what videos show | Works with SigLIP 2, which the owner found slightly better than CLIP. It has looked at the cycling folders: 1,333 videos, 19 hours. A run over the whole library is under way |
-| Speech search, Windows setup | Planned in detail, not started. See the plan |
+| Find by what is said | Built and tested with a stand-in model. **No real speech model was used yet** |
+| Windows folder (`tools/windows`) | Built and tried on a Windows machine of GitHub. Not tried on the owner's computer |
 
 ## Next steps, in order
 
-### Cloud session: carry out the plan
+### Done in the cloud on 27 December 2026
 
-1. Read [the plan](.iksha/plans/2026-12-27-speech-and-setup.md). The owner asked for it on 27 December 2026 ("2 AND 3 yes, we should", then "implement in parallel what all you can") and starts the cloud session for it.
-2. **Run tracks A, B and C at the same time**, each with its own subagent and worktree: A is speech search in Iksha, B is the program that runs a speech model, and C is a Windows folder that needs no commands. The plan says which files belong to which track. Then join them (task D).
-3. Do not wait for the owner between the tasks. Stop only for something that the plan does not decide and that cannot be undone.
-4. Not possible in the cloud: real models, the owner's library, and sound from real rides. Say so in the report, and never call these proven.
-5. If time is left, build V05: hide moments that were already used in a project. It needs the page files of track A, so start it after A.
+[The plan](.iksha/plans/2026-12-27-speech-and-setup.md) is carried out: tracks A, B and C are joined and tested with generated files. Only its last section is left, and it needs the owner's computer.
 
 ### Owner's computer: do not disturb the long run
 
 - On 27 December 2026 at 12:52 a run over the whole library was started: 17,545 videos, about 7 hours. Finished videos are kept if it stops. To continue it, use "Let Iksha see videos" on the Find page, or start the job `see` without folders.
 - **While it runs:** no other long job, and no `git pull` in the clone that the desktop icon starts.
-- **While the cloud session works,** a local session commits nothing to this branch. It reports the result of the run in the chat, and records it here afterwards.
-- After the run: measure how long searches take with the whole library, then the last section of the plan. Ask before you download a speech model.
+- Its result is not recorded here yet. Record it in this file and in the evidence of V04.
+- After the run: `git pull --ff-only`, then measure how long searches take with the whole library.
+
+### Owner's computer: try speech
+
+1. Ask the owner which model may be downloaded (see "Open questions"). Look up the exact size and revision first, without downloading.
+2. Put the model in a folder next to the state folder. Run `tools/speech_model/check.py` with a short sound file whose words are known. It stops if the model invents words for noise.
+3. In `providers.json`, add a provider with the capability `transcription`, like the one for `picture-search`. The command is the Python of the `tools/speech_model` environment with `speech_model.py`. Set `"timeout": 300`, because the default of 120 seconds may be too short for five minutes of sound.
+4. Measure one small folder over the network: seconds per hour of video, and how much is read. If FFmpeg reads whole files, the library would take many hours.
+5. Let the owner judge ten searches for spoken words before any large run.
+6. Try the Windows folder with a new state folder. Setup refuses if the desktop already has an icon for another catalogue. Use `Setup.cmd --folder` with an empty folder instead of renaming the owner's icon.
+
+### Then
+
+- **V05:** hide moments that were already used in a project. Not started. It needs one owner decision: what counts as used.
+- **`footage.py`:** FFmpeg can end without an error when the drive stops in the middle. `speech.py` checks for that, `footage.py` does not, so a measurement may be cut off. Found by reading, not tested.
 
 ### Later
 
@@ -85,6 +96,8 @@ uv run python tools/check_ledger.py
 | `src/iksha/library.py`, `exif.py`, `containers.py`, `media.py` | Dates, cameras, events, FFmpeg |
 | `src/iksha/footage.py`, `suggest.py` | Measurements and hints for the Review page |
 | `src/iksha/find.py`, `moments.py`, `columns.py` | Search by words and by pictures, and the fast comparison |
+| `src/iksha/speech.py`, `tools/speech_model/` | Write down and find what is said, and the program that runs the model |
+| `tools/windows/` | Builds and checks the Windows folder |
 | `src/iksha/providers.py` | Contracts for models, local programs and endpoints |
 | `src/iksha/web/` | The review page: one Python server, one script, one style sheet |
 | `docs/implementation-decisions.md` | Every decision with alternatives and costs. The owner asked for it, so keep it current |
@@ -111,7 +124,10 @@ uv run python tools/check_ledger.py
 ## Open questions for the owner
 
 - D01, scope of the first release. Proposed, **not confirmed**: "The first release finds moments in my own videos by words, pictures and speech, and saves them as clips. Duplicate review is included as it is now, but not developed further."
-- Which speech model may be downloaded? Track B collects the facts.
+- Which speech model may be downloaded? Sizes come from search results and are not confirmed:
+  - `Systran/faster-whisper-small`: about 0.5 GB, MIT. Fast, but probably weak for Hindi.
+  - `mobiuslabsgmbh/faster-whisper-large-v3-turbo`: about 1.6 GB, MIT.
+  - `Systran/faster-whisper-large-v3`: about 3.1 GB, licence to be confirmed. Probably slow on a processor.
 - May FFmpeg be part of the Windows folder? Its licence needs a decision. The name and licence of the project (O01) come before any release.
 - Which ten searches matter most?
 - D01 to D05 and D07 are still open. The prototype's choices are not approvals.

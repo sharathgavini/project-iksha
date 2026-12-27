@@ -244,6 +244,29 @@ You compared ten searches without knowing which model was which: SigLIP 2 was be
 - **Limit:** right and wrong results have the same average score. So Iksha cannot say that nothing fits, and shows its best guess.
 - **To change it:** choose the other model in `providers.json`. Results of both are kept apart, so nothing is lost.
 
+### What is said is shown apart from what is seen
+The Find page has its own section "Said in the video". A search does not mix the two lists.
+- **Why:** a picture match is a guess with a score. Spoken words are either there or not. One mixed list would need an invented exchange rate between them.
+- **Order:** newest first, because a word that is there twice is not twice as right.
+- **All words first:** if nobody says all words within ten seconds, the page shows moments with most of them and says so.
+- **Cost:** you look in two places, and "rain, while someone says left" is not one search yet.
+
+### Sound is read in pieces of five minutes
+Each piece is read with five more seconds on both sides. What both pieces heard is kept once.
+- **Why:** a ride of three hours would otherwise be one very large request, and stopping would lose all of it.
+- **Alternative:** short pieces of 30 seconds. They stop faster, but more words are cut at the borders.
+- **Cost:** "Stop" waits until the current piece is done. On a slow computer that can take minutes.
+- **If the drive drops out:** FFmpeg can end without an error when a network drive stops in the middle. So a piece that is too short is read again. If the two results differ, nothing is stored. If a disk fails at exactly the same place twice, Iksha takes it for the end of the sound.
+
+### faster-whisper runs the speech model
+`tools/speech_model` is a separate program, like the one for pictures. It uses the processor, not the graphics card.
+- **Alternative:** whisper.cpp. It is one small program without Python and can use more graphics cards, but it has to be built or downloaded for Windows.
+- **Alternative:** ONNX Runtime, which the picture model uses. It works with your graphics card, but the search for the best words and the detection of speech would have to be written here.
+- **Cost:** no graphics card, unless it is from NVIDIA. How fast it is on your computer is not measured.
+- **It never downloads:** the library would fetch missing files on its own. The program looks for them first and stops.
+- **Invented words:** such models can make up sentences for noise. A filter leaves out parts without speech, but some imitated engine noise got through it. `check.py` tests this with the real model.
+- **One language per piece:** Hindi and English mixed within five minutes are written down as one of them.
+
 ### No fallback between providers
 If the chosen provider fails, that step stops for the run. Iksha never tries another one.
 - **Alternative:** switch automatically. It is more convenient, but private footage could reach a service you did not choose.
@@ -259,6 +282,17 @@ Iksha itself opens no outside connection in local mode. This was tested with the
 - **No web framework.** There is nothing to build or update, and no outside code runs beside your media. The cost is more handwritten code. Reconsider this if the interface grows a timeline editor.
 - **Clips are saved as times, not as new files.** Nothing is re-encoded and edits are instant. Exporting a clip is not built.
 
+## Windows folder
+
+### A folder with its own Python, not an installer
+`tools/windows/build.py` makes a folder with Python, Iksha and `Setup.cmd`. A double-click makes the desktop icon and an empty catalogue.
+- **Why:** it needs no administrator rights, changes nothing in Windows and can be deleted like any folder. It takes about 53 MB.
+- **Alternative:** an installer. People know it, and it can update and remove itself. But it needs another tool, and Windows warns about it unless it is signed, which costs money.
+- **Cost:** after moving the folder, `Setup.cmd` has to run again. Updating means unpacking a new folder.
+- **Your catalogue is safe:** an existing one is kept. If the icon on the desktop opens another catalogue, setup stops and says so.
+- **FFmpeg is not inside,** because its licence needs your decision. Setup says what does not work without it.
+- **Not ready to publish:** some licence texts of parts inside Python are missing, and the name and licence of Iksha are open (O01).
+
 ## Development
 
 - **No runtime dependencies.** Less can break or be compromised. FFmpeg is optional and needed only for video.
@@ -270,4 +304,6 @@ Iksha itself opens no outside connection in local mode. This was tested with the
 - Mapped drives, and how fast videos are looked at on a real NAS. Owner tests over SMB from Windows listed about 900 files per second and compared copies at 189 MB/s on average, without errors.
 - Whether dates are right on real files, which nobody has checked by eye. In owner tests, JPEG, CR3, ARW, HEIC, MOV, MP4 and INSV files from Canon, Sony, Apple, DJI, Insta360 and Google cameras gave dates and camera names. HDR and 360 previews were not checked.
 - How well a model finds the right moments in your footage. Two models work on this kind of computer, but only sample pictures with known content were checked.
+- Everything about speech with a real model: right words, Hindi, wind, engine noise and speed. Also how much of a video FFmpeg reads over the network to get only its sound.
+- The Windows folder on a real computer. It works on a Windows machine of GitHub.
 - Libraries beyond about 160,000 files. The library view took about six seconds to build with 163,000 generated entries.
