@@ -1,9 +1,9 @@
 {
  "schema_version": 1,
- "checkpoint": 29,
- "outcome": "A drive that drops out during a long job no longer leaves failed or incomplete videos",
+ "checkpoint": 30,
+ "outcome": "Iksha has looked at the owner's cycling folders",
  "branch": "claude/hopeful-ramanujan-e8auqz",
- "verified_base": "b8db9f1",
+ "verified_base": "f4079cc",
  "task_ids": [
   "V04"
  ],
@@ -13,7 +13,8 @@
  ],
  "results": [
   "Windows, Python 3.12 and 3.13: 313 tests, 306 passed, 7 skipped because they need another system",
-  "Both new tests fail without the change"
+  "Both new tests fail without the change",
+  "Cycling folders over SMB: 1,308 new videos in 31 minutes without a problem. 1,333 videos and 18,218 moments in all, none with a gap. Searches 0.2 to 0.3 s, the first 10.5 s"
  ],
  "skipped_checks": [
   "Real footage: whether the hints are right, and speed on the NAS",
@@ -31,5 +32,5 @@
   "A bind mount of a folder nested inside a source is not recognised as overlapping the state folder",
   "At 08b8d1c one GitHub job (Linux, Python 3.13) failed. The same program code passed at d2631b6 and in three rounds on Windows with 3.13. One test is probably unstable; which one is not known, because the log needs a sign-in"
  ],
- "next_step": "Let Iksha look at the owner's cycling folders (approved), then ask the owner to judge searches (HANDOFF.md)"
+ "next_step": "Let the owner search the cycling videos and judge the results (HANDOFF.md, step 1)"
 }

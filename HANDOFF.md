@@ -1,6 +1,6 @@
 # Handoff: continue from here
 
-For the next coding session. Written on 27 December 2026 at checkpoint 29. Follow `AGENTS.md` first. If this file and the code disagree, trust the code and correct this file.
+For the next coding session. Written on 27 December 2026 at checkpoint 30. Follow `AGENTS.md` first. If this file and the code disagree, trust the code and correct this file.
 
 ## What we want to achieve
 
@@ -29,13 +29,13 @@ The owner parked the duplicate review on 27 December 2026: "Let's build the solu
 | Clips with labels | Built and tested with generated videos |
 | Review page (dark, blurry, still, very short videos) | Built. Not tried on real videos |
 | Find by words | Works on the owner's library: first search 6 s, later ones under 0.5 s |
-| Find by what videos show | Works with SigLIP 2, which the owner found slightly better than CLIP. Only two small folders were looked at |
+| Find by what videos show | Works with SigLIP 2, which the owner found slightly better than CLIP. It has looked at the cycling folders: 1,333 videos, 19 hours |
 | Speech search, Windows installer | Not started |
 
 ## Next steps, in order
 
-1. **Look at more folders, as the owner wants.** SigLIP 2 is selected in `providers.json` in the owner's state folder. The models are in a folder named `models` next to it, each with a `SOURCE.json`, and `models/environment` holds the packages for `tools/picture_model`. CLIP is installed too. The whole library may take about 10 hours, so ask before that. The search is ready for it: about 1 second per search, and 13 for the first.
-2. **Tune with the owner.** Ask for about ten searches and which results were right. Then decide on the time between pictures (`EVERY` in `src/iksha/moments.py`), a stronger model, or fixed labels.
+1. **Tune with the owner.** Ask for about ten searches and which results were right. Then decide on the time between pictures (`EVERY` in `src/iksha/moments.py`), a stronger model, or fixed labels.
+2. **Look at more folders, as the owner wants.** SigLIP 2 is selected in `providers.json` in the owner's state folder. The models are in a folder named `models` next to it, each with a `SOURCE.json`, and `models/environment` holds the packages for `tools/picture_model`. CLIP is installed too. The whole library may take about 10 hours, so ask before that. The cycling folders took 31 minutes for 19 hours of video. The search is ready for it: about 1 second per search, and 13 for the first.
 3. **After that:** search what people say (the transcription contract exists, nothing uses it), filter out moments that were already used (V05), and a Windows installer (O03).
 
 ## Commands
