@@ -1,6 +1,6 @@
 """Build a Windows folder that starts Iksha without installing anything: python tools/windows/build.py OUT_FOLDER
 
-It makes OUT_FOLDER/project-iksha-windows and a zip of it. It needs uv and the internet, and also works on other systems.
+It makes OUT_FOLDER/project-iksha-windows and a zip of it. It needs uv 0.14 or newer and the internet, and also works on other systems.
 The licence texts of all parts are in the folder "licences". Do not publish the result without the owner (O01).
 """
 
@@ -16,13 +16,15 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 REPOSITORY = HERE.parents[1]
 NAME = "project-iksha-windows"
-PYTHON = "cpython-3.12-windows-x86_64-none"
+# One exact version, so that every computer builds the same folder. After a change, compare the texts in "licences" with
+# the same release of python-build-standalone and of Python.
+PYTHON = "cpython-3.12.16-windows-x86_64-none"
 # Libraries inside this Python, and the text that belongs to each. Others are built into the .pyd files, which cannot
-# be seen from outside: bzip2, expat, liblzma, mpdecimal and zlib. python-parts.rst lists code inside Python itself.
+# be seen from outside: bzip2, expat, liblzma and mpdecimal. python-parts.rst lists code inside Python itself.
 LIBRARIES = {
     "python": "LICENSE-Python.txt", "vcruntime": "LICENSE-Python.txt", "libcrypto": "licences/openssl-3.txt",
     "libssl": "licences/openssl-3.txt", "libffi": "licences/libffi.txt", "sqlite": "licences/sqlite.txt",
-    "tcl": "licences/tcl.txt", "tk": "licences/tcl.txt", "tix": "licences/tix.txt"}
+    "tcl": "licences/tcl.txt", "tk": "licences/tcl.txt", "tix": "licences/tix.txt", "zlib": "licences/zlib.txt"}
 
 
 def windows_text(raw: bytes) -> bytes:
