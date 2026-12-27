@@ -721,7 +721,9 @@
    "blockers": [
     "GPU and local weights"
    ],
-   "evidence": []
+   "evidence": [
+    "First comparison on one ride, 19 minutes in 23 videos over SMB: about 40 s per model, of which 6 s are the model. The owner has not judged the results yet, so there is no precision or recall"
+   ]
   },
   {
    "id": "V04",
@@ -806,13 +808,14 @@
    ],
    "size": "M",
    "verification_environment": "cloud (generated fixtures) + owner GPU",
-   "status": "needs-local-validation",
+   "status": "review",
    "owner_acceptance": "pending",
    "blockers": [
     "D07"
    ],
    "evidence": [
-    "Swapping two fake local models by settings works: tests/test_providers.py::test_switching_models_keeps_results_and_corrections. Two real visual models have not been tried."
+    "Swapping two fake local models by settings works: tests/test_providers.py::test_switching_models_keeps_results_and_corrections. Two real visual models have not been tried.",
+    "Owner computer, RTX 5070 Ti: CLIP ViT-B/32 and SigLIP 2 base, chosen by providers.json only, looked at the same 23 videos without a problem. Each found 8 of 8 sample pictures with known content, with equal results on graphics card and processor (tools/picture_model/check.py)"
    ]
   },
   {

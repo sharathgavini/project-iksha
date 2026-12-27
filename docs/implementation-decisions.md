@@ -214,6 +214,14 @@ The model turns each picture into a row of numbers. A search turns the words int
 - **Always a best match:** the scores have no fixed meaning, so a moment is shown if it clearly stands out from the others. The page says that a match may still be wrong.
 - **Cost:** about 1.4 KB per picture in the catalogue. All rows are compared one by one, which took 1.4 seconds for 100,000 generated pictures. A larger library may need a special index.
 
+### Real models run in a separate small program
+`tools/picture_model` runs CLIP or SigLIP 2 with ONNX Runtime, on the graphics card through DirectML. Iksha starts it like any other local program.
+- **Why apart:** it needs its own packages, and Iksha keeps having none. A crash of the model does not stop Iksha.
+- **Alternative:** PyTorch. It runs more models, but takes several gigabytes. DirectML is small and also works with cards that are not from NVIDIA.
+- **Cost:** a second environment to install. Another model means looking at all videos again, because the numbers of two models cannot be compared.
+- **Edges are cut off with CLIP:** it looks at the square middle of a picture, so something at the side of a wide video can be missed. SigLIP 2 sees the whole picture, but squeezed.
+- **Measured:** for one ride, about 85 % of the time went into reading pictures from the videos and not into the model. A larger model would therefore cost little time.
+
 ### No fallback between providers
 If the chosen provider fails, that step stops for the run. Iksha never tries another one.
 - **Alternative:** switch automatically. It is more convenient, but private footage could reach a service you did not choose.
@@ -239,5 +247,5 @@ Iksha itself opens no outside connection in local mode. This was tested with the
 
 - Mapped drives, and how fast videos are looked at on a real NAS. Owner tests over SMB from Windows listed about 900 files per second and compared copies at 189 MB/s on average, without errors.
 - Whether dates are right on real files, which nobody has checked by eye. In owner tests, JPEG, CR3, ARW, HEIC, MOV, MP4 and INSV files from Canon, Sony, Apple, DJI, Insta360 and Google cameras gave dates and camera names. HDR and 360 previews were not checked.
-- Any real model, its accuracy or GPU use. The picture search was tested with a stand-in that only knows three colours.
+- How well a model finds the right moments in your footage. Two models work on this kind of computer, but only sample pictures with known content were checked.
 - Libraries beyond about 160,000 files. The library view took about six seconds to build with 163,000 generated entries.

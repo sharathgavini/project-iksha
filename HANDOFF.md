@@ -1,6 +1,6 @@
 # Handoff: continue from here
 
-For the next coding session. Written on 27 December 2026 at checkpoint 25. Follow `AGENTS.md` first. If this file and the code disagree, trust the code and correct this file.
+For the next coding session. Written on 27 December 2026 at checkpoint 26. Follow `AGENTS.md` first. If this file and the code disagree, trust the code and correct this file.
 
 ## What we want to achieve
 
@@ -29,18 +29,13 @@ The owner parked the duplicate review on 27 December 2026: "Let's build the solu
 | Clips with labels | Built and tested with generated videos |
 | Review page (dark, blurry, still, very short videos) | Built. Not tried on real videos |
 | Find by words | Works on the owner's library: first search 6 s, later ones under 0.5 s |
-| Find by what videos show | Built at checkpoint 23. Tested only with a stand-in that knows three colours. **No real model is connected** |
+| Find by what videos show | Two real models work, CLIP and SigLIP 2. Compared on one ride with a copy of the catalogue. **The owner has not judged the results yet**, and the owner's own catalogue has no model selected |
 | Speech search, Windows installer | Not started |
 
 ## Next steps, in order
 
-1. **Connect the first real picture model.** The suggestion is CLIP ViT-B/32 in ONNX format, about 600 MB. It also runs without a graphics card. The owner's computer has an NVIDIA RTX 5070 Ti with 16 GB, so stronger models fit too. **The owner has not agreed to a download yet.** Ask once, with source, size, licence and target folder. After a yes:
-   - Write a small worker program that reads one JSON line per request and writes one JSON line per answer. `tests/colour_model.py` is a working example of the contract, and `PictureRequest` in `src/iksha/providers.py` defines it.
-   - Give the worker its own environment, so that Iksha itself keeps having no dependencies.
-   - Keep the weights outside the repository and outside all scanned folders. Record source, licence and SHA-256.
-   - Select it in `providers.json` in the state folder. `select_model` in `tests/test_find.py` shows the format.
-   - Test the worker with a few pictures whose content is known, before any large run.
-2. **Let it see one small folder.** Use "Let Iksha see videos" on the Find page. Report seconds per hour of video, and let the owner judge the results. Do not start with the whole library.
+1. **Choose the model with the owner.** The owner agreed to download both on 27 December 2026. They are in a folder named `models` next to the owner's `state` folder, each with a `SOURCE.json`, and `models/environment` holds the packages for `tools/picture_model`. The page `compare-20261227/index.html`, also next to `state`, shows ten searches without saying which model is which. Ask for the line at its end.
+2. **Set it up for the owner.** Write `providers.json` in the state folder: `command` is the Python of `models/environment`, `-P` and the full path of `picture_model.py`; `weights` is the folder of the model; `revision` is in `SOURCE.json`. Update the owner's clone first. The whole library may take about 10 hours, so ask before that, and check how long a search takes with 280,000 pictures.
 3. **Tune with the owner.** Ask for about ten searches and which results were right. Then decide on the time between pictures (`EVERY` in `src/iksha/moments.py`), a stronger model, or fixed labels.
 4. **After that:** search what people say (the transcription contract exists, nothing uses it), filter out moments that were already used (V05), and a Windows installer (O03).
 
@@ -97,6 +92,6 @@ uv run python tools/check_ledger.py
 
 ## Open questions for the owner
 
-- May the first model be downloaded, and which one?
+- Which of the two models finds better moments?
 - Which ten searches matter most?
 - D01 to D05 and D07 are still open. The prototype's choices are not approvals.

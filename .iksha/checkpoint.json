@@ -1,27 +1,30 @@
 {
  "schema_version": 1,
- "checkpoint": 25,
- "outcome": "Find by words tried on the owner's library. The page says when files are out of reach. iksha backup copies before it upgrades the format",
+ "checkpoint": 26,
+ "outcome": "Two real picture models connected and compared on one small folder. The owner's judgement is pending",
  "branch": "claude/hopeful-ramanujan-e8auqz",
- "verified_base": "c5ec37a",
+ "verified_base": "08b8d1c",
  "task_ids": [
+  "A02",
+  "V03",
   "V04"
  ],
  "commands": [
   "uv run pytest, one process per test file",
-  "uv run python tools/check_ledger.py"
+  "uv run python tools/check_ledger.py",
+  "tools/picture_model/check.py for both models"
  ],
  "results": [
   "Windows, Python 3.12: 304 tests, 297 passed, 7 skipped because they need another system",
-  "Owner library: first word search 6.2 s, later ones 0.07 s median; 860 of 860 sampled files open and are unchanged",
-  "Browser: 8 of 8 pictures and playback on the owner library; the out-of-reach message on a generated library whose folder was moved away",
-  "Computer: NVIDIA RTX 5070 Ti with 16 GB, 16 cores, 190 GB memory, 150 GB or more free on each disk"
+  "Both models: 8 of 8 known pictures; graphics card and processor agree. Pictures per second on the card: CLIP about 200, SigLIP 2 about 150",
+  "One ride, 23 videos, 19 minutes, over SMB: 42 s with CLIP, 38 s with SigLIP 2, which ran second and may have gained from cached files",
+  "Estimate, not measured: about 10 hours for all 300 hours of video"
  ],
  "skipped_checks": [
   "Real footage: whether the hints are right, and speed on the NAS",
   "The folder window on a real desktop",
   "Dates and previews of real files checked by eye",
-  "Real models, weights, GPU and accuracy",
+  "Accuracy of the models on the owner's footage",
   "HDR and 360 video"
  ],
  "remaining_risks": [
@@ -31,7 +34,8 @@
   "The duplicate report checks each listed copy live, which may be slow on a disconnected share",
   "A different volume mounted at the same path is reconciled as if its files replaced the old ones; history is kept",
   "A bind mount of a folder nested inside a source is not recognised as overlapping the state folder",
-  "The owner's own catalogue still has format 9. The first normal start upgrades it to 10; a checked backup exists"
+  "The owner's own catalogue still has format 9. The first normal start upgrades it to 10; a checked backup exists",
+  "The whole library gives about 280,000 pictures. A search compares them one by one, so it may take 4 seconds or more"
  ],
- "next_step": "Ask the owner about the first picture model, then build its worker (HANDOFF.md, step 1)"
+ "next_step": "Read the owner's answers from the comparison page, choose the model, then set it up in the owner's catalogue (HANDOFF.md, step 1)"
 }
