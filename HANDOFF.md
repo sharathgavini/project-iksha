@@ -40,13 +40,13 @@ On 27 December 2026 the owner said: "I don't need that capability altogether." I
 
 ### Next
 
-- **V05:** hide moments that were already used in a project. Not started. It needs one owner decision: what counts as used.
+- **Approval:** go through the finished tickets with the owner in small groups, first those that the owner uses every day. The owner chose this on 27 December 2026.
+- **V05 is skipped:** the owner does not want to hide used moments now. Do not propose it again.
 - **`footage.py`:** FFmpeg can end without an error when the drive stops in the middle. `footage.py` does not notice that, so a measurement may be cut off. Found by reading, not tested.
 
 ### Later
 
 - **Search by picture:** 57 of 80 first results fit on the cycling videos. "Group ride from behind in rain" had 0 of 8, but the owner has little or no such footage and called the search good enough. Steep climbs are weak (2 of 8).
-- **Acceptance:** about 20 tickets wait for the owner's review. Go through them in small groups, first those that the owner uses every day.
 - **A real test:** V01 and V02 ask for moments that are labelled before the test, on rides that were never used for tuning. Nothing shows yet what the search misses.
 
 ## Commands
@@ -109,6 +109,5 @@ uv run python tools/check_ledger.py
 
 - D01, scope of the first release. Proposed, **not confirmed**: "The first release finds moments in my own videos by words and pictures, and saves them as clips. Duplicate review is included as it is now, but not developed further."
 - May FFmpeg be part of the Windows folder? Its licence needs a decision. The name and licence of the project (O01) come before any release.
-- V05: what counts as used, a saved clip or only one that the owner marks?
 - Which ten searches matter most?
 - D01 to D05 and D07 are still open. The prototype's choices are not approvals.

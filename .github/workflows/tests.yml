@@ -34,7 +34,15 @@ jobs:
       - if: runner.os == 'Windows'
         run: choco install ffmpeg -y --no-progress
       - run: python -m pip install -q uv
-      - run: uv run --locked --python ${{ matrix.python }} pytest -rs
+      - shell: bash
+        run: uv run --locked --python ${{ matrix.python }} pytest -rsfE --color=no 2>&1 | tee tests.txt
+      # The log needs a sign-in, but a note does not. The tests use generated files only.
+      - if: failure()
+        shell: bash
+        run: |
+          if [ -f tests.txt ]; then
+            echo "::error title=End of the test log::$(tail -c 9000 tests.txt | sed 's/%/%25/g; s/\r$//' | awk '{printf "%s%%0A", $0}')"
+          fi
       - run: uv run --locked --python ${{ matrix.python }} iksha demo
       - run: python tools/check_ledger.py
   # The folder is only built and tried here. It is never uploaded.

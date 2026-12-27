@@ -20,7 +20,7 @@
  "results": [
   "Windows, Python 3.12 and 3.13: all test files pass",
   "Owner computer, 27 December 2026: the model looked at the whole library in 5.0 h, 18,876 of 18,884 videos, 281 hours, 256,949 moments. Catalogue 0.72 GB, quick_check ok. First search 6.1 s, later ones 1.0 s. 53 videos have places where no picture can be read, 23 minutes in total; a second try failed in the same places, so it was not the drive",
-  "At ac5405d, which changed only notes, one GitHub job (Windows, Python 3.12) failed. The same program code passed there at 783c57d"
+  "At ac5405d, 8d152e8 and 1d99898 the GitHub job for Windows with Python 3.12 failed. Three full runs in fresh copies on the owner's computer passed. The workflow now names the failing test in a public note"
  ],
  "skipped_checks": [
   "Real footage: whether the hints are right, and speed on the NAS",
@@ -40,5 +40,5 @@
   "Scores of right and wrong results are the same on average (0.154 and 0.153), so Iksha cannot tell by a score that nothing fits",
   "FFmpeg can end without an error when a drive stops in the middle. footage.py does not check for it"
  ],
- "next_step": "Ask the owner what counts as used, then build V05"
+ "next_step": "Go through the finished tickets with the owner in small groups"
 }
