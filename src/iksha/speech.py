@@ -4,16 +4,25 @@ from __future__ import annotations
 
 import errno
 import io
+import json
 import math
+import sqlite3
+import threading
 import wave
+from array import array
+from bisect import bisect_right
+from collections.abc import Callable
+from dataclasses import dataclass
 
+from . import find, library
 from .enumerate import LocalFiles
 from .media import VIDEO_DETAILS, media_input, tool_output
 from .providers import Provider, TranscriptRequest, ask
-from .stages import Stage, StageError, StageInput
+from .stages import Stage, StageError, StageInput, canonical
 
 PIECE, OVERLAP = 300.0, 5.0  # Seconds. A piece is read with some more on both sides, so that no word is cut in two.
 RATE, MAX_SOUND = 16000, 10_000_000
+NEAR = 10.0  # Seconds between two segments that may share the words of a search.
 
 
 def _wav(samples: bytes) -> bytes:
@@ -123,3 +132,101 @@ def stage(provider: Provider) -> Stage:
 
 def stages(provider: Provider) -> list[Stage]:
     return [VIDEO_DETAILS, stage(provider)]
+
+
+@dataclass(frozen=True, slots=True)
+class Told:
+    """One transcript, ready to be searched."""
+    times: array  # Start and end of each segment.
+    texts: list[str]
+    plain: str  # All segments, one per line, in the form that searches use.
+    lines: array  # Where each of them begins.
+
+
+class Index:
+    """The transcripts of one model, kept in memory between searches."""
+
+    def __init__(self):
+        self._known: dict[int, Told] = {}
+        self._lock = threading.Lock()
+
+    def refresh(self, db: sqlite3.Connection, step: Stage) -> dict[int, Told]:
+        """The newest transcript of each recording that is present. Only results of exactly this model and setting."""
+        with self._lock:
+            newest, present = {}, set()
+            for number, content_id, here in db.execute(
+                    "SELECT result_id, content_id, EXISTS(SELECT 1 FROM locations l WHERE l.content_id=r.content_id AND l.state='present') "
+                    "FROM stage_results r WHERE stage=? AND version=? AND settings=? AND state='done' ORDER BY result_id",
+                    (step.name, step.version, canonical(step.settings))):
+                newest[content_id] = number
+                if here:
+                    present.add(content_id)
+            # A finished result never changes, so its number is enough to recognise it.
+            self._known = {n: self._known.get(n) or self._load(db, n) for n in newest.values()}
+            return {content_id: self._known[n] for content_id, n in newest.items() if content_id in present}
+
+    @staticmethod
+    def _load(db: sqlite3.Connection, number: int) -> Told:
+        segments = json.loads(db.execute("SELECT output FROM stage_results WHERE result_id=?", (number,)).fetchone()[0])["segments"]
+        times, lines, parts, at = array("d"), array("q"), [], 0
+        for segment in segments:
+            times.extend((segment["start"], segment["end"]))
+            text = find.plain(segment["text"])
+            if (whole := find.plain(segment["text"].lower())) != text:
+                text += " " + whole  # Models write iPhone and GoPro, but people also type iphone and gopro.
+            lines.append(at)
+            parts.append(f" {text}\n")
+            at += len(parts[-1])
+        return Told(times, [s["text"] for s in segments], "".join(parts), lines)
+
+
+def _matches(told: Told, wanted: list[str]) -> list[tuple[int, int, int]]:
+    """How many words there are in each segment, or in two neighbours that only have them together: count, first, last."""
+    marks: dict[int, int] = {}
+    for bit, word in enumerate(wanted):
+        at = told.plain.find(f" {word}")
+        while at >= 0:
+            line = bisect_right(told.lines, at) - 1
+            marks[line] = marks.get(line, 0) | 1 << bit
+            at = told.plain.find(f" {word}", told.lines[line + 1]) if line + 1 < len(told.lines) else -1
+    out = []
+    for line in sorted(marks):
+        own, following = marks[line], marks.get(line + 1, 0)
+        out.append((own.bit_count(), line, line))
+        if own | following not in (own, following) and told.times[2 * line + 2] - told.times[2 * line + 1] <= NEAR:
+            out.append(((own | following).bit_count(), line, line + 1))
+    return out
+
+
+def search(db: sqlite3.Connection, provider: Provider, text: str, only: set[int] | None = None, limit: int = 40,
+           index: Index | None = None, taken: Callable[[int], str | None] | None = None) -> dict:
+    """Moments in which someone says all of the words. If there are none, those with most of them."""
+    wanted, most, hits = find.words(text), 1, []
+    if not wanted:
+        return {"moments": [], "partial": False}
+    for content_id, told in (index or Index()).refresh(db, stage(provider)).items():
+        if only is None or content_id in only:
+            matches = _matches(told, wanted)
+            most = max(most, max((m[0] for m in matches), default=0))
+            matches = [m for m in matches if m[0] == most]
+            if matches:
+                hits.append((content_id, told, matches))
+    if taken is None:
+        dates = {i["content_id"]: i["taken"] and i["taken"].isoformat() for i in library.build(db)}
+        taken = dates.get
+    hits = [h for h in hits if h[2][0][0] == most]
+    hits.sort(key=lambda h: h[0])
+    hits.sort(key=lambda h: taken(h[0]) or "", reverse=True)
+    moments = []
+    for content_id, told, matches in hits:
+        used = -1
+        for _, first, last in matches:
+            if first <= used:
+                continue  # Its first segment is already shown with the one before it.
+            used = last
+            start = told.times[2 * first]
+            moments.append({"content_id": content_id, "start": start, "end": told.times[2 * last + 1], "best": start,
+                            "text": " ".join(told.texts[first:last + 1])})
+        if len(moments) >= limit:
+            break
+    return {"moments": moments[:limit], "partial": bool(moments) and most < len(wanted)}

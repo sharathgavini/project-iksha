@@ -14,11 +14,19 @@ SKIP = {"a", "an", "the", "of", "in", "on", "at", "with", "and", "or", "from", "
 KINDS = {"video": "video", "photo": "photo picture image", "raw": "raw photo picture image", "audio": "audio sound"}
 
 
+# Accents, signs that Hebrew and Arabic texts often leave out, and invisible signs that only change how letters are drawn.
+OPTIONAL = re.compile("[\u0300-\u036f\u1ab0-\u1aff\u1dc0-\u1dff\u20d0-\u20ff\ufe20-\ufe2f\u0591-\u05bd\u05bf\u05c1\u05c2\u05c4\u05c5\u05c7"
+                      "\u0610-\u061a\u064b-\u065f\u0670\u00ad\u200c\u200d]+")
+
+
 def plain(text: str) -> str:
     """Lower case, without accents, and with spaces between words: RainRide_01 becomes rain ride 01."""
     text = re.sub(r"(?<=[a-z])(?=[A-Z])", " ", text)
-    text = "".join(c for c in unicodedata.normalize("NFKD", text) if not unicodedata.combining(c))
-    return " ".join(re.sub(r"[\W_]+", " ", text.casefold()).split())
+    if text.isascii():
+        return " ".join(re.sub(r"[\W_]+", " ", text.lower()).split())
+    text = OPTIONAL.sub("", unicodedata.normalize("NFKD", text)).casefold()
+    # Other marks are vowels in scripts such as Hindi. They belong to their word, but \w does not include them.
+    return " ".join("".join(c if c.isalnum() or unicodedata.category(c) in ("Mn", "Mc") else " " for c in text).split())
 
 
 def words(text: str) -> list[str]:

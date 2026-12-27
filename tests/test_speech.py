@@ -13,7 +13,7 @@ from iksha.content import ContentReader
 from iksha.jobs import Job
 from iksha.media import run_tool
 from iksha.providers import load_settings
-from iksha.stages import Analyzer, StageError
+from iksha.stages import Analyzer, StageError, canonical
 from test_media import needs_ffmpeg
 
 MODEL = [sys.executable, str(Path(__file__).with_name("speech_model.py"))]
@@ -80,6 +80,32 @@ def analyse(db, root, provider):
     scan(db, root)
     ContentReader(db).identify_unread()
     return Analyzer(db, speech.stages(provider)).run()["speech"]
+
+
+class Named:
+    """Only the name of a model. A search must never ask it anything."""
+    info = providers.Info("ears", "transcription", "1", "this computer", ())
+
+
+def told(db, number, segments, day=1, provider=Named, state="done"):
+    """A recording whose transcript is already stored."""
+    step = speech.stage(provider)
+    db.execute("INSERT OR IGNORE INTO contents(content_id, algorithm, digest, size) VALUES(?,'sha256',?,1)", (number, b"%032d" % number))
+    db.execute("INSERT INTO stage_results(content_id, stage, version, settings, inputs, context, state, output) VALUES(?,?,?,?,?,'',?,?)",
+               (number, step.name, step.version, canonical(step.settings), str(db.total_changes), state,
+                json.dumps({"segments": [{"start": a, "end": b, "text": text} for a, b, text in segments], "duration": 900.0})))
+    if not db.execute("SELECT 1 FROM locations WHERE content_id=?", (number,)).fetchone():
+        db.execute("INSERT INTO locations(dir_id, path, kind, ext, size, mtime_ns, ctime_ns, dev, ino, nlink, first_seen_at, last_seen_at, "
+                   "last_enum, content_id) VALUES(1,?,'video','mp4',1,1,1,'','',1,1,1,1,?)",
+                   (f"/x/DJI_202604{day:02d}120000_{number}.mp4".encode(), number))
+        db.execute("INSERT INTO stage_results(content_id, stage, version, settings, inputs, context, state, output) "
+                   "VALUES(?,'metadata','4','','','','done','{}')", (number,))
+
+
+@pytest.fixture
+def rows(db):
+    db.execute("PRAGMA foreign_keys=OFF")
+    return db
 
 
 # Writing down
@@ -208,3 +234,63 @@ def test_copies_share_one_transcript(root, db, counting):
     assert analyse(db, root, counting)["ran"] == 1
     assert counting.calls == 1 and len(stored(db)) == 1
     assert analyse(db, root, counting)["ran"] == 0 and counting.calls == 1
+
+
+# Search
+
+def found(db, text, *rest, **more):
+    result = speech.search(db, Named, text, *rest, **more)
+    return [(m["content_id"], m["start"], m["end"], m["text"]) for m in result["moments"]], result["partial"]
+
+
+def test_speech_is_found_across_two_segments(rows):
+    told(rows, 1, [(1, 2, "Now turn left"), (5, 7, "at the bridge."), (70, 71, "left again"), (131, 132, "the last bridge")])
+    assert speech.search(rows, Named, "left bridge") == {"partial": False, "moments": [
+        {"content_id": 1, "start": 1, "end": 7, "best": 1, "text": "Now turn left at the bridge."}]}
+    told(rows, 2, [(1, 2, "turn left"), (62, 63, "at the bridge")], day=2)
+    assert found(rows, "left bridge", {2}) == ([(2, 1, 2, "turn left"), (2, 62, 63, "at the bridge")], True)
+    assert found(rows, "left bridge") == ([(1, 1, 7, "Now turn left at the bridge.")], False)
+    told(rows, 3, [(1, 2, "left"), (12, 13, "bridge"), (23.1, 24, "left")])  # Exactly 10 seconds are near enough.
+    assert found(rows, "left bridge", {3}) == ([(3, 1, 13, "left bridge")], False)
+
+
+def test_speech_search_matches_words_like_the_word_search(rows):
+    told(rows, 1, [(1, 2, "Écoutez, the GoPro is on my iPhone"), (3, 4, "बारिश में"), (4, 5, "100% <b>wet</b>"), (6, 6, "wet")])
+    for text in ("ecou", "gopro", "GoPro", "go pro", "iphone", "iPhones"):
+        assert found(rows, text) == ([(1, 1, 2, "Écoutez, the GoPro is on my iPhone")], False), text
+    assert found(rows, "बारिश में") == ([(1, 3, 4, "बारिश में")], False)
+    assert found(rows, "phone")[0] != [] and found(rows, "opro") == ([], False)  # Only the beginning of a word.
+    assert [m[1] for m in found(rows, "wet")[0]] == [4, 6]  # Time decides within a recording.
+    assert found(rows, "in the") == found(rows, "") == ([], False)
+
+
+def test_speech_search_respects_filters_and_missing_files(rows):
+    index = speech.Index()
+    for number, day in ((1, 3), (2, 9), (3, 6)):
+        told(rows, number, [(1, 2, "hello")], day)
+    recordings = lambda *rest, **more: [m[0] for m in found(rows, "hello", *rest, index=index, **more)[0]]  # noqa: E731
+    assert recordings() == [2, 3, 1]  # The newest first.
+    assert recordings(limit=2) == [2, 3] and recordings({1, 3}) == [3, 1] and recordings(set()) == []
+    rows.execute("UPDATE locations SET state='missing' WHERE content_id=2")
+    assert recordings() == [3, 1]
+    rows.execute("UPDATE locations SET state='present' WHERE content_id=2")
+
+    class Other:
+        info = providers.Info("ears", "transcription", "2", "this computer", ())
+    told(rows, 4, [(1, 2, "hello")], provider=Other)
+    told(rows, 5, [(1, 2, "hello")], state="failed")
+    assert recordings() == [2, 3, 1]  # Only the selected model.
+    told(rows, 3, [(1, 2, "hello there")])  # Heard again, for example after its details were read by a newer version.
+    assert recordings() == [2, 3, 1]
+    assert found(rows, "hello", {3}, index=index) == ([(3, 1, 2, "hello there")], False)
+
+
+def test_the_index_reads_each_transcript_once(rows, monkeypatch):
+    index, real, loads = speech.Index(), speech.Index._load, []
+    monkeypatch.setattr(speech.Index, "_load", staticmethod(lambda db, number: loads.append(number) or real(db, number)))
+    for number in (1, 2):
+        told(rows, number, [(1, 2, "hello")])
+    for _ in range(2):
+        assert len(found(rows, "hello", index=index)[0]) == 2
+    told(rows, 3, [(1, 2, "hello")])
+    assert len(found(rows, "hello", index=index)[0]) == 3 and len(loads) == 3

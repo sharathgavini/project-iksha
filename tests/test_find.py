@@ -70,6 +70,14 @@ def test_words_ignore_case_accents_plurals_and_fillers():
     assert find.words("of the") == [] and find.words("glass") == ["glass"]
 
 
+def test_words_in_scripts_with_vowel_signs_stay_whole():
+    assert len(find.words("बारिश में")) == 2 and find.words("हिन्दी।") == [find.plain("हिन्दी")]
+    assert len(find.words("ฝนตกที่นี่")) == 1 and find.plain("कि") != find.plain("की")
+    assert find.plain("क्\u200dष") == find.plain("क्ष")  # An invisible sign that only changes how letters are drawn.
+    assert find.plain("Café") == find.plain("Cafe\u0301") == "cafe" and find.plain("Ärger_Straße") == "arger strasse"
+    assert find.plain("مُحَمَّد") == find.plain("محمد") and find.plain("שָׁלוֹם־עולם") == "שלום עולם"  # These signs are often left out.
+
+
 @needs_ffmpeg
 def test_files_are_found_by_folder_date_camera_and_label(colours, db):
     index = catalogued(db, colours)
