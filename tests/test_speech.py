@@ -3,18 +3,22 @@
 import json
 import shutil
 import sys
+import threading
+import time
+import urllib.parse
 from pathlib import Path
 
 import pytest
 
 from conftest import scan, snapshot
-from iksha import providers, speech
+from iksha import moments, providers, speech, web
 from iksha.content import ContentReader
 from iksha.jobs import Job
 from iksha.media import run_tool
 from iksha.providers import load_settings
 from iksha.stages import Analyzer, StageError, canonical
 from test_media import needs_ffmpeg
+from test_review import Client
 
 MODEL = [sys.executable, str(Path(__file__).with_name("speech_model.py"))]
 
@@ -294,3 +298,104 @@ def test_the_index_reads_each_transcript_once(rows, monkeypatch):
         assert len(found(rows, "hello", index=index)[0]) == 2
     told(rows, 3, [(1, 2, "hello")])
     assert len(found(rows, "hello", index=index)[0]) == 3 and len(loads) == 3
+
+
+# Page
+
+@pytest.fixture
+def page(state, db):
+    server = web.serve(str(state))
+    threading.Thread(target=server.serve_forever, args=(0.01,), daemon=True).start()
+    yield Client(server)
+    server.shutdown()
+    server.close()
+
+
+def ask_page(page, text, **filters):
+    return page.get(f"/api/find/speech?{urllib.parse.urlencode({'q': text, **filters})}")
+
+
+@needs_ffmpeg
+def test_page_finds_speech_with_a_model_and_explains_without_one(page, root, state, db):
+    video(root / "ride.mp4", 6, (2, 4))
+    video(root / "quiet/silent.mp4", 3)
+    scan(db, root)
+    page.post("/api/job/start", {"kind": "dates"})
+    page.server.job.join(60)
+    data = ask_page(page, "tone")
+    assert (data["ready"], data["model"], data["heard"], data["partial"], data["moments"]) == (False, None, 0, False, [])
+    assert data["reason"] == "no provider is selected for transcription"
+    assert page.send("GET", "/api/hear/places")[0].status == 409
+
+    select_model(state)
+    assert max(p["files"] for p in page.get("/api/hear/places")["places"]) == 2
+    assert ask_page(page, "tone")["ready"] and ask_page(page, "tone")["moments"] == []
+    page.post("/api/job/start", {"kind": "hear"})
+    page.server.job.join(60)
+    data = ask_page(page, "tones")
+    assert (data["ready"], data["reason"], data["model"], data["destination"], data["heard"]) == (True, None, "ears", "this computer", 2)
+    [moment] = data["moments"]
+    assert moment["file"]["path"] == str(root / "ride.mp4") and moment["text"] == "tone"
+    assert moment["best"] == moment["start"] == pytest.approx(2, abs=0.2)
+    assert page.get("/api/hear/places")["places"] == []
+    assert ask_page(page, "tone", folder="quiet")["moments"] == [] and ask_page(page, "tone", kind="photo")["moments"] == []
+    assert ask_page(page, "")["heard"] == 2 and page.send("GET", f"/api/find/speech?q={'x' * 301}")[0].status == 400
+    page.post("/api/clip", {"content_id": moment["content_id"], "start": moment["start"], "end": moment["end"], "labels": []})
+
+
+def test_what_is_said_is_only_text(page, rows):
+    hostile = "<img src=x onerror=alert(1)>"
+    select_model(page.server.state)
+    told(rows, 1, [(1, 2, hostile)], provider=page.server.model("transcription"))
+    assert [m["text"] for m in ask_page(page, "alert")["moments"]] == [hostile]
+    script = Path(web.__file__).with_name("app.js").read_text("utf-8")
+    assert not any(word in script for word in ("innerHTML", "outerHTML", "insertAdjacent", "document.write", "DOMParser", "eval("))
+    uses = [line.strip() for line in script.splitlines() if "range.text" in line]
+    assert uses == ['range && range.text && el("p", { class: "said", dir: "auto" }, `“${range.text}”`),']
+
+
+@needs_ffmpeg
+def test_a_busy_or_broken_model_does_not_hold_up_the_other_section(page, state, rows, monkeypatch):
+    path = Path(state) / providers.SETTINGS_FILE
+    select_model(state)
+    settings = json.loads(path.read_text())
+    settings["use"]["picture-search"] = "eyes"
+    settings["providers"]["eyes"] = {**settings["providers"]["ears"], "capability": "picture-search"}
+    path.write_text(json.dumps(settings))
+    told(rows, 1, [(1, 2, "hello")], provider=page.server.model("transcription"))
+    assert page.server.model("transcription") is page.server.model("transcription") is not page.server.model("picture-search")
+
+    held, release = threading.Event(), threading.Event()
+
+    def slow(*_, **__):
+        held.set()
+        release.wait(20)
+        raise StageError("the model is broken")
+    monkeypatch.setattr(moments, "search", slow)
+    step = moments.stage(page.server.model("picture-search"))
+    rows.execute("INSERT INTO stage_results(content_id, stage, version, settings, inputs, context, state, output) "
+                 "VALUES(1,?,?,?,'','','done','{}')", (step.name, step.version, canonical(step.settings)))
+    answers = []
+    pictures = threading.Thread(target=lambda: answers.append(page.get("/api/find/pictures?q=hello")))
+    pictures.start()
+    assert held.wait(10)
+    with page.server._models["picture-search"].lock:  # As if this model were loading at the same time.
+        began = time.monotonic()
+        assert len(ask_page(page, "hello")["moments"]) == 1 and page.get("/api/find?q=x")["total"] == 0
+        assert time.monotonic() - began < 5
+    release.set()
+    pictures.join(10)
+    assert answers[0]["reason"] == "the model is broken" and not answers[0]["ready"]
+
+
+def test_models_are_loaded_again_after_a_change_and_closed_at_the_end(state, db):
+    select_model(state)
+    server = web.serve(str(state))
+    first, closed = server.model("transcription"), []
+    first.close = lambda: closed.append("first")
+    (Path(state) / providers.SETTINGS_FILE).touch()
+    second = server.model("transcription")
+    assert second is not first and closed == ["first"]
+    second.close = lambda: closed.append("second")
+    server.close()
+    assert closed == ["first", "second"]

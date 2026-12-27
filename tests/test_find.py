@@ -333,4 +333,4 @@ def test_a_failing_model_is_reported_and_words_still_work(page, state):
     assert page.server.job.result["new"] == 0 and "stopped without an answer" in page.server.job.result["notes"][0]
     assert ask_page(page, q="birthday")["total"] == 1
     with pytest.raises(Unavailable):
-        ask(page.server.picture_model(), PictureRequest((), ("a",)))
+        ask(page.server.model("picture-search"), PictureRequest((), ("a",)))

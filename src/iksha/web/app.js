@@ -77,7 +77,8 @@ function folderRows(items) {
 const FOLDER_HEADS = [["Folder"], ["State"], ["Files", "number"], ["Size", "number"], ["Folders listed", "number"],
   ["Dates not read yet", "number"], ["Complete as of"]];
 
-const JOBS = { dates: "Reading dates", duplicates: "Checking duplicates", look: "Looking at videos", see: "Learning what videos show" };
+const JOBS = { dates: "Reading dates", duplicates: "Checking duplicates", look: "Looking at videos", see: "Learning what videos show",
+  hear: "Writing down what people say" };
 
 function duration(value) {
   const minutes = Math.round(value / 60);
@@ -109,6 +110,7 @@ async function showJob() {
   const ended = jobRunning && !running;
   const started = running && !jobRunning;
   jobRunning = running;
+  for (const button of document.querySelectorAll("#see, #hear")) button.disabled = running; // The Find page is not drawn again.
   const box = document.getElementById("job");
   box.hidden = !job;
   if (running) {
@@ -139,7 +141,7 @@ async function startJob(kind, more = {}) {
   showJob();
 }
 
-/* Cards open in a place of their own, because loading the whole page again takes seconds for a large library. */
+/* Cards open in a place of their own (one per page, so that no id exists twice), because loading the whole page again takes seconds for a large library. */
 function showCard(card, focus) {
   const slot = document.getElementById("card");
   if (!slot) return; // Another page was opened in the meantime.
@@ -398,6 +400,8 @@ async function askLook(event, kind = "look") {
   button.disabled = true;
   try {
     const { places } = await api(`/api/${kind}/places`);
+    const slot = document.getElementById("card");
+    if (slot && button.isConnected) button.closest(".actions").after(slot); // The Find page has two such buttons.
     showCard(lookCard(places, kind), places.length ? "look-folder" : "look-close");
   } catch (error) { status.textContent = error.message; }
   button.disabled = false;
@@ -406,12 +410,13 @@ async function askLook(event, kind = "look") {
 const LOOK = {
   look: ["Look at videos", "Iksha measures brightness, sharpness, movement and sound.", "Files are only read. Nothing is sent anywhere, and no AI is used.", "Start looking"],
   see: ["Let Iksha see videos", "The selected model looks at one picture about every four seconds.", "Files are only read. The sound is not used.", "Start"],
+  hear: ["Let Iksha hear videos", "The selected model writes down what people say.", "Files are only read. Words can be wrong, above all with wind or music.", "Start"],
 };
 
 function lookCard(places, kind) {
   const [title, what, note, start] = LOOK[kind];
   const close = el("button", { type: "button", id: "look-close", onclick: () => showCard(null) }, places.length ? "Cancel" : "Close");
-  if (!places.length) return el("article", { "aria-label": title }, el("p", {}, "There are no videos left to look at."), close);
+  if (!places.length) return el("article", { "aria-label": title }, el("p", {}, `There are no videos left to ${kind === "hear" ? "listen to" : "look at"}.`), close);
   const picker = el("select", { id: "look-folder", required: true }, el("option", { value: "" }, "Choose a folder"),
     places.map((place) => el("option", { value: place.dir_id }, `${place.path} (${count(place.files, "video")}, ${size(place.bytes)})`)));
   return el("article", { "aria-label": title }, el("h3", {}, title),
@@ -452,6 +457,7 @@ async function review() {
 const KIND = { video: "Videos", photo: "Photos", audio: "Sound", "": "Everything" };
 const plainQuery = (values) => new URLSearchParams(Object.entries(values).filter(([, value]) => value)).toString();
 let pictures = 0; // Answers to an older search are dropped.
+let speeches = 0;
 
 let asking = false; // One question is enough for a page full of pictures.
 /* A picture or player only knows that it failed. The server knows why, for example that the drive is out of reach. */
@@ -475,13 +481,14 @@ function hit(file, range, note, labels) {
   const at = range ? clock3(range.best ?? range.start) : null;
   const from = range ? `/${clock3(range.start)}` : "";
   return el("article", { class: "hit", "aria-label": range ? `${name} at ${minutes(range.start)}` : name },
-    el("a", { href: `#recording/${file.content_id}${from}`, tabindex: "-1", "aria-hidden": "true" }, el("img", {
+    file.kind !== "audio" && el("a", { href: `#recording/${file.content_id}${from}`, tabindex: "-1", "aria-hidden": "true" }, el("img", {
       src: `/media/preview?id=${file.content_id}${at === null ? "" : `&at=${at}`}`, alt: "", loading: "lazy",
       onerror: noPicture,
     })),
     el("div", {},
       el("a", { class: "path", href: `#recording/${file.content_id}${from}`, title: file.path },
         range ? `${minutes(range.start)} to ${minutes(range.end)} in ${name}` : name),
+      range && range.text && el("p", { class: "said", dir: "auto" }, `“${range.text}”`),
       el("p", { class: "note path" }, when(file)), note && el("p", { class: "note" }, note),
       labels && range.end > range.start && el("button", {
         class: "small", "aria-label": `Save ${minutes(range.start)} to ${minutes(range.end)} of ${name} as a clip`,
@@ -513,10 +520,33 @@ async function findPictures(values, box) {
     !data.ready ? el("p", { class: "note" }, `Not possible yet: ${data.reason}. The search by names, places and labels works without it.`)
       : el("div", { class: "actions" }, see, el("span", { class: "note" }, leaves, `${count(data.seen, "video")} seen so far.`)),
     data.ready && data.reason && el("p", {}, data.reason),
-    el("div", { id: "card" }),
     data.moments.length > 0 && el("p", { class: "note" }, "Best first. The model always names something, even if nothing really fits. The times are estimates. Describe the whole scene: “cycling in the rain” works better than “rain”."),
     data.moments.length > 0 && el("div", { class: "hits" }, data.moments.map((found) => hit(found.file, found, null, [typed(values.q)]))),
     data.ready && values.q && data.seen > 0 && !data.moments.length && !data.reason && el("p", {}, "Nothing in this selection was seen yet."),
+  ].filter(Boolean));
+}
+
+/* On its own, so that neither search has to wait for the other one. */
+async function findSpeech(values, box) {
+  const mine = ++speeches;
+  if (values.q) box.replaceChildren(el("h3", {}, "Said in the video"), el("p", { class: "note" }, "Searching…"));
+  let data;
+  try {
+    data = await api(`/api/find/speech?${plainQuery(values)}`);
+  } catch (error) { data = { ready: true, moments: [], heard: 0, reason: error.message }; }
+  if (mine !== speeches) return;
+  const hear = el("button", { id: "hear", disabled: jobRunning, onclick: (event) => askLook(event, "hear") }, "Let Iksha hear videos");
+  const leaves = data.destination && data.destination !== "this computer" && `Sound is sent to ${data.destination}. `;
+  box.replaceChildren(...[
+    el("h3", {}, "Said in the video"),
+    !data.ready ? el("p", { class: "note" }, `Not possible yet: ${data.reason}. The search by names, places and labels works without it.`)
+      : el("div", { class: "actions" }, hear, el("span", { class: "note" }, leaves, `${count(data.heard, "recording")} heard so far.`)),
+    data.ready && data.reason && el("p", {}, data.reason),
+    data.moments.length > 0 && el("p", { class: "note" }, data.partial && "Nobody says all of the words together. These moments have most of them. ",
+      "Newest first. A model wrote this down, so words can be wrong."),
+    data.moments.length > 0 && el("div", { class: "hits" }, data.moments.map((found) => hit(found.file, found, null, []))),
+    data.ready && values.q && data.heard > 0 && !data.moments.length && !data.reason
+      && el("p", {}, "Nobody says this in the recordings that Iksha has heard in this selection."),
   ].filter(Boolean));
 }
 
@@ -542,11 +572,13 @@ async function find(...parts) {
     select("find-year", "Year", [["", "Any"], ...data.years.map((name) => [name, name])], year),
     input("find-folder", "Folder contains", folder, { type: "text" })));
   const box = el("section", { "aria-label": "Seen in the picture" });
+  const said = el("section", { "aria-label": "Said in the video" });
   findPictures(values, box);
+  findSpeech(values, said);
   const asked = q || camera || year || folder;
   const matches = data.partial && data.total + data.clips.length > 0;
   return [
-    el("h2", {}, "Find"), form, box,
+    el("h2", {}, "Find"), form, el("div", { id: "card" }), box, said,
     asked && el("h3", {}, "Found by name, place, date or label"),
     asked && data.missing.length > 0 && el("p", {}, `Not found anywhere: ${data.missing.join(", ")}.`),
     asked && matches && el("p", {}, "No file has all of the words. These have most of them."),

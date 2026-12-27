@@ -23,7 +23,7 @@ from importlib import resources
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-from .. import clips, duplicates, find, library, moments, paths, providers, report, suggest
+from .. import clips, duplicates, find, library, moments, paths, providers, report, speech, suggest
 from ..db import CatalogueError, open_catalogue
 from ..content import ContentReader
 from ..desktop import DesktopError, FolderDialog
@@ -147,7 +147,7 @@ def search_pictures(server, db, query) -> dict:
     index, wanted = _index(server, db), query.get("q", "").strip()
     only = find.allowed(index, **_filters(query))
     try:
-        provider = server.picture_model()
+        provider = server.model("picture-search")
         info, step = provider.info, moments.stage(provider)
         seen = db.execute("SELECT count(*) FROM stage_results WHERE stage=? AND version=? AND settings=? AND state='done'",
                           (step.name, step.version, canonical(step.settings))).fetchone()[0]
@@ -159,7 +159,30 @@ def search_pictures(server, db, query) -> dict:
 
 
 def see_places(server, db, query) -> dict:
-    return {"places": suggest.places(db, moments.stages(server.picture_model()))}
+    return {"places": suggest.places(db, moments.stages(server.model("picture-search")))}
+
+
+def search_speech(server, db, query) -> dict:
+    """Moments by what people say. Without a model the page still works, so the reason is part of the answer."""
+    index, wanted = _index(server, db), query.get("q", "").strip()
+    only = find.allowed(index, **_filters(query))
+    out = {"ready": False, "reason": None, "model": None, "destination": None, "heard": 0, "partial": False, "moments": []}
+    try:
+        provider = server.model("transcription")
+        info, step = provider.info, speech.stage(provider)
+    except (providers.ConfigError, StageUnavailable, StageError) as error:
+        return {**out, "reason": str(error)}
+    entries = index["entries"]
+    heard = db.execute("SELECT count(DISTINCT content_id) FROM stage_results WHERE stage=? AND version=? AND settings=? AND state='done'",
+                       (step.name, step.version, canonical(step.settings))).fetchone()[0]
+    found = speech.search(db, provider, wanted, entries.keys() if only is None else only, index=server.speech,
+                          taken=lambda content_id: entries[content_id]["taken"])
+    return {**out, "ready": True, "model": info.name, "destination": info.destination, "heard": heard, "partial": found["partial"],
+            "moments": [{**m, "file": find.show(entries[m["content_id"]])} for m in found["moments"]]}
+
+
+def hear_places(server, db, query) -> dict:
+    return {"places": suggest.places(db, speech.stages(server.model("transcription")))}
 
 
 def plan(server, db, query) -> dict:
@@ -295,7 +318,8 @@ READ: dict[str, Callable] = {"/api/plan": plan, "/api/overview": overview, "/api
                              "/api/recordings": recordings, "/api/recording": recording, "/api/clips": all_clips,
                              "/api/library": library_overview, "/api/library/event": library_event,
                              "/api/suggestions": suggestions, "/api/look/places": look_places,
-                             "/api/find": search, "/api/find/pictures": search_pictures, "/api/see/places": see_places}
+                             "/api/find": search, "/api/find/pictures": search_pictures, "/api/see/places": see_places,
+                             "/api/find/speech": search_speech, "/api/hear/places": hear_places}
 WRITE: dict[str, Callable] = {
     "/api/judge": judge, "/api/decision": decide, "/api/protect": protect, "/api/unprotect": unprotect, "/api/recheck": recheck,
     "/api/main": add_main, "/api/main/remove": remove_main, "/api/scan": rescan, "/api/pause": stop_scan,
@@ -330,6 +354,20 @@ class RememberedFiles(LocalFiles):
         return answer
 
 
+class LoadedModel:
+    """The provider of one capability. Its lock is its own, so that waiting for one model never holds up another."""
+
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.changed: int | None = None  # The settings that it was loaded with.
+        self.provider: providers.Provider | None = None
+
+    def close(self) -> None:
+        provider, self.provider = self.provider, None
+        if provider:
+            provider.close()
+
+
 class ReviewServer(ThreadingHTTPServer):
     daemon_threads = True
 
@@ -344,9 +382,8 @@ class ReviewServer(ThreadingHTTPServer):
         self._views: dict[str, tuple[tuple, float, dict]] = {}
         self._watch = None  # A connection that notices when any other one changed the catalogue.
         self.edits = 0
-        self._model: tuple[int | None, providers.Provider] | None = None
-        self._model_lock = threading.Lock()
-        self.moments = moments.Index()
+        self._models = {capability: LoadedModel() for capability in providers.FIELDS}
+        self.moments, self.speech = moments.Index(), speech.Index()
         self._lock = threading.Lock()
         self.previews = Previews(state)
         super().__init__((HOST, port), Handler)
@@ -354,19 +391,18 @@ class ReviewServer(ThreadingHTTPServer):
         self.cookie = f"iksha_{self.server_port}"  # Cookies are shared between ports, so the name is not.
         self.address = f"http://{HOST}:{self.server_port}/?token={self.token}"
 
-    def picture_model(self) -> providers.Provider:
+    def model(self, capability: str) -> providers.Provider:
         """The selected model. It stays loaded, so that only the first search has to wait for it."""
-        with self._model_lock:
+        model = self._models[capability]
+        with model.lock:
             try:
                 changed = (Path(self.state) / providers.SETTINGS_FILE).stat().st_mtime_ns
             except OSError:
                 changed = None
-            if self._model is None or self._model[0] != changed:
-                if self._model:
-                    self._model[1].close()
-                    self._model = None
-                self._model = (changed, providers.load_settings(self.state).select("picture-search"))
-            return self._model[1]
+            if model.provider is None or model.changed != changed:
+                model.close()
+                model.provider, model.changed = providers.load_settings(self.state).select(capability), changed
+            return model.provider
 
     def handle_error(self, request, client_address) -> None:
         if not isinstance(sys.exception(), ConnectionError):  # The browser closed a connection, which is normal.
@@ -475,10 +511,9 @@ class ReviewServer(ThreadingHTTPServer):
     def close(self) -> None:
         """Pause a running scan, so that it can be resumed, stop a running job and stop listening."""
         self.dialog.close()
-        with self._model_lock:
-            if self._model:
-                self._model[1].close()
-                self._model = None
+        for model in self._models.values():
+            with model.lock:
+                model.close()
         if self.job and self.job.running:
             self.job.stop()
             self.job.join(timeout=10)
