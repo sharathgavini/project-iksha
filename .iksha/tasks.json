@@ -211,7 +211,8 @@
    "owner_acceptance": "pending",
    "blockers": [],
    "evidence": [
-    "Linux and Windows runner evidence complete. Mapped drives and the owner's own Windows computer are pending."
+    "Linux and Windows runner evidence complete. Mapped drives and the owner's own Windows computer are pending.",
+    "Owner library over SMB, 27 December 2026: an independent listing found all 163,527 entries of the catalogue on the NAS with equal sizes, and nothing that the last scan had missed. Three scans without a reading problem. A mapped drive was not tried"
    ]
   },
   {
@@ -255,7 +256,8 @@
    "owner_acceptance": "pending",
    "blockers": [],
    "evidence": [
-    "I04.1 done on simulated disconnects. Real network disconnects belong to I05."
+    "I04.1 done on simulated disconnects. Real network disconnects belong to I05.",
+    "Owner library over SMB, 27 December 2026: an independent listing found all 163,527 entries of the catalogue on the NAS with equal sizes, and nothing that the last scan had missed"
    ]
   },
   {

@@ -341,7 +341,8 @@ def test_models_are_loaded_again_after_a_change_and_closed_at_the_end(state, db)
     server = web.serve(str(state))
     first, closed = server.model("picture-search"), []
     first.close = lambda: closed.append("first")
-    (Path(state) / providers.SETTINGS_FILE).touch()
+    changed = Path(state) / providers.SETTINGS_FILE
+    os.utime(changed, (0, changed.stat().st_mtime + 5))  # touch() can give the same time again, because clocks move in steps.
     second = server.model("picture-search")
     assert second is not first and closed == ["first"]
     second.close = lambda: closed.append("second")

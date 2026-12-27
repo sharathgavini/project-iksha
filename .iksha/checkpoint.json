@@ -20,7 +20,8 @@
  "results": [
   "Windows, Python 3.12 and 3.13: all test files pass",
   "Owner computer, 27 December 2026: the model looked at the whole library in 5.0 h, 18,876 of 18,884 videos, 281 hours, 256,949 moments. Catalogue 0.72 GB, quick_check ok. First search 6.1 s, later ones 1.0 s. 53 videos have places where no picture can be read, 23 minutes in total; a second try failed in the same places, so it was not the drive",
-  "At ac5405d, 8d152e8 and 1d99898 the GitHub job for Windows with Python 3.12 failed. Three full runs in fresh copies on the owner's computer passed. The workflow now names the failing test in a public note"
+  "The GitHub job for Windows with Python 3.12 failed four times, because one test changed a file twice within one step of the clock. The test now sets a later time",
+  "Owner library, 27 December 2026: an independent listing of the NAS found all 163,527 entries of the catalogue with equal sizes. It also found 30 files in one folder that was added after the last scan. No reading problems in three scans"
  ],
  "skipped_checks": [
   "Real footage: whether the hints are right, and speed on the NAS",
@@ -36,9 +37,9 @@
   "The duplicate report checks each listed copy live, which may be slow on a disconnected share",
   "A different volume mounted at the same path is reconciled as if its files replaced the old ones; history is kept",
   "A bind mount of a folder nested inside a source is not recognised as overlapping the state folder",
-  "At 08b8d1c one GitHub job (Linux, Python 3.13) failed. The same program code passed at d2631b6 and in three rounds on Windows with 3.13. It happened again on Windows at ac5405d. One test is probably unstable; which one is not known, because the log needs a sign-in",
   "Scores of right and wrong results are the same on average (0.154 and 0.153), so Iksha cannot tell by a score that nothing fits",
-  "FFmpeg can end without an error when a drive stops in the middle. footage.py does not check for it"
+  "FFmpeg can end without an error when a drive stops in the middle. footage.py does not check for it",
+  "One GitHub job (Linux, Python 3.13) failed once at 08b8d1c, for a reason that is not known. That is before the test above existed"
  ],
  "next_step": "Go through the finished tickets with the owner in small groups"
 }
