@@ -40,7 +40,7 @@ On 27 December 2026 the owner said: "I don't need that capability altogether." I
 
 ### Next
 
-- **Approval:** go through the finished tickets with the owner in small groups, first those that the owner uses every day. The owner chose this on 27 December 2026. Accepted: listing the library (I02, I03, I04) and duplicates (C01 to C04). They stay open until D01 to D04 are decided. Next groups: Library page and clips, models and privacy.
+- **Approval:** go through the finished tickets with the owner in small groups, first those that the owner uses every day. The owner chose this on 27 December 2026. Accepted: listing the library (I02, I03, I04), duplicates (C01 to C04), Library page and clips (H01, R02). They stay open until D01 to D04 are decided. Last group: models and privacy (A01, A02, A05, A06, T01).
 - **V05 is skipped:** the owner does not want to hide used moments now. Do not propose it again.
 - **`footage.py`:** FFmpeg can end without an error when the drive stops in the middle. `footage.py` does not notice that, so a measurement may be cut off. Found by reading, not tested.
 
@@ -87,6 +87,7 @@ uv run python tools/check_ledger.py
 
 ## Learned the hard way
 
+- A library can report its use even if it opens no connection itself. ONNX Runtime does this through Windows. Look for it before adding a library.
 - Fast on a small test is not fast on this library. Try new pages with about 150,000 generated entries.
 - The network drive can stop answering for a short time. Say so on the page, and never treat it as "nothing there".
 - Pages must not redraw while the owner uses a form. Cards open in the `#card` slot without a redraw.

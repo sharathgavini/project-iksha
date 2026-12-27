@@ -255,6 +255,10 @@ If the chosen provider fails, that step stops for the run. Iksha never tries ano
 - **Alternative:** switch automatically. It is more convenient, but private footage could reach a service you did not choose.
 - **Cost:** you may have to run the analysis again.
 
+### The model library may not report its use
+ONNX Runtime tells Windows by default how it is used, and Windows may send that to Microsoft. `picture_model.py` switches this off before it loads a model.
+- **Limit:** this was found by reading its privacy notes on 27 December 2026. Earlier runs had it on. What Windows sent, if anything, is not known.
+
 ### Local does not mean isolated
 Iksha itself opens no outside connection in local mode. This was tested with the network blocked by the operating system.
 - **Limit:** a local model is a separate program, and Iksha cannot stop it from using the network. Choose models you trust, or block them in your firewall.

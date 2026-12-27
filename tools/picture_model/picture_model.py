@@ -15,6 +15,9 @@ import onnxruntime as ort
 from PIL import Image
 from tokenizers import Tokenizer
 
+# On Windows this library reports its use to the system by default, which may send it to Microsoft.
+ort.disable_telemetry_events()
+
 # How each family was trained to read words: length, filler, and the sentence around them.
 WORDS = {"clip": (77, "<|endoftext|>", "a photo of {}"), "siglip": (64, "<pad>", "this is a photo of {}.")}
 

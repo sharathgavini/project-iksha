@@ -411,7 +411,7 @@
    "size": "M",
    "verification_environment": "cloud (generated fixtures) + owner review",
    "status": "review",
-   "owner_acceptance": "pending",
+   "owner_acceptance": "accepted in chat, 27 December 2026",
    "blockers": [],
    "evidence": [
     "iksha library and the Library page: one event across cameras, clock correction per camera, name collisions, missing dates and time zones, and editing projects found by extension. No file is moved or changed (tests/test_library.py). Editor links inside project files are not read.",
@@ -479,7 +479,7 @@
    "size": "L",
    "verification_environment": "cloud (generated fixtures) + owner footage",
    "status": "review",
-   "owner_acceptance": "pending",
+   "owner_acceptance": "accepted in chat, 27 December 2026",
    "blockers": [],
    "evidence": [
     "Suggested ranges open at their start and can be saved as editable clips (tests/test_suggest.py, tests/test_media.py). Limits are first guesses until the owner has given examples for R01.",
@@ -552,7 +552,8 @@
    "owner_acceptance": "pending",
    "blockers": [],
    "evidence": [
-    "tests/test_offline.py: scan, verify, analysis with a fake local model, missing weights, preview and playback in a Linux namespace without a network; no connection except the test's own to the review page. Pending: a real model, the owner's Windows computer and the SMB audit."
+    "tests/test_offline.py: scan, verify, analysis with a fake local model, missing weights, preview and playback in a Linux namespace without a network; no connection except the test's own to the review page. Pending: a real model, the owner's Windows computer and the SMB audit.",
+    "Owner computer, 27 December 2026: during five searches by picture with previews, 1,285 snapshots of all network connections showed none from Iksha, the model program or FFmpeg to another computer. A control connection was seen. Windows itself reads the NAS, so that traffic is not part of this. ONNX Runtime reported its use to Windows by default; the model program now switches this off"
    ]
   },
   {
@@ -930,7 +931,8 @@
    ],
    "evidence": [
     "Swapping two fake local models by settings works: tests/test_providers.py::test_switching_models_keeps_results_and_corrections. Two real visual models have not been tried.",
-    "Owner computer, RTX 5070 Ti: CLIP ViT-B/32 and SigLIP 2 base, chosen by providers.json only, looked at the same 23 videos without a problem. Each found 8 of 8 sample pictures with known content, with equal results on graphics card and processor (tools/picture_model/check.py)"
+    "Owner computer, RTX 5070 Ti: CLIP ViT-B/32 and SigLIP 2 base, chosen by providers.json only, looked at the same 23 videos without a problem. Each found 8 of 8 sample pictures with known content, with equal results on graphics card and processor (tools/picture_model/check.py)",
+    "Owner settings with a missing model folder: Iksha names the missing model, downloads nothing and uses no other model"
    ]
   },
   {
