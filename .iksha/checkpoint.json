@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "checkpoint": 31,
- "outcome": "The owner judged ten searches over the cycling videos: 55 of 80 results fit",
+ "outcome": "The owner judged ten searches over the cycling videos: 57 of 80 results fit",
  "branch": "claude/hopeful-ramanujan-e8auqz",
  "verified_base": "8b57c57",
  "task_ids": [
@@ -16,7 +16,7 @@
   "Windows, Python 3.12 and 3.13: 313 tests, 306 passed, 7 skipped because they need another system",
   "Both new tests fail without the change",
   "Cycling folders over SMB: 1,308 new videos in 31 minutes without a problem. 1,333 videos and 18,218 moments in all, none with a gap. Searches 0.2 to 0.3 s, the first 10.5 s",
-  "Owner's judgement: 55 of 80 first results fit; 0 of 8 for a group from behind in rain, although both parts rank high in those moments"
+  "Owner's judgement: 57 of 80 first results fit; 0 of 8 for a group from behind in rain, although both parts rank high in those moments"
  ],
  "skipped_checks": [
   "Real footage: whether the hints are right, and speed on the NAS",

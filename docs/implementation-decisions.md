@@ -240,7 +240,7 @@ You compared ten searches without knowing which model was which: SigLIP 2 was be
 - **Why SigLIP 2:** a small lead, and it sees the whole width of the picture. Ten searches on one ride are too few to be sure.
 - **Against it:** "wet road" worked with CLIP and not with SigLIP 2.
 - **Single words are weak:** "rain" did not find a ride in a folder named for rain, but "cycling in the rain" did with both models. The Find page says so.
-- **Judged on 1,333 cycling videos:** 55 of the 80 first results of ten searches fit. Seven searches had 6 or more right of 8. A steep climb had 2, and a group in the rain had none.
+- **Judged on 1,333 cycling videos:** 57 of the 80 first results of ten searches fit. Seven searches had 6 or more right of 8. A steep climb had 2, and a group in the rain had none.
 - **Limit:** right and wrong results have the same average score. So Iksha cannot say that nothing fits, and shows its best guess.
 - **To change it:** choose the other model in `providers.json`. Results of both are kept apart, so nothing is lost.
 
