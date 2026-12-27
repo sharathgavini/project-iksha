@@ -5,14 +5,12 @@
 function Remove-ProjectIksha {
     $ErrorActionPreference = 'Stop'
     $place = Join-Path $env:LOCALAPPDATA 'Programs\project-iksha'
-    $old = "$place.old"
     $icon = Join-Path ([Environment]::GetFolderPath('Desktop')) 'Project Iksha.cmd'
     $state = Join-Path $env:LOCALAPPDATA 'iksha'
     if ($env:IKSHA_STATE) { $state = $env:IKSHA_STATE }
 
-    $found = @($place, $old | Where-Object { Test-Path -LiteralPath $_ })
-    if (-not $found) { throw "Project Iksha is not installed here: $place" }
-    $inside = Get-ChildItem -LiteralPath $found -Recurse -Force -Filter 'catalogue.iksha.db' | Select-Object -First 1
+    if (-not (Test-Path -LiteralPath $place)) { throw "Project Iksha is not installed here: $place" }
+    $inside = Get-ChildItem -LiteralPath $place -Recurse -Force -Filter 'catalogue.iksha.db' | Select-Object -First 1
     if ($inside) {
         throw "Nothing was removed, because a catalogue is inside the program folder. Move it first: $($inside.FullName)"
     }
@@ -37,12 +35,11 @@ function Remove-ProjectIksha {
         if ((Read-Host 'Remove? Type yes') -notin 'y', 'yes') { Write-Host 'Nothing was removed.'; return }
     }
 
-    # Windows does not rename a folder with a running program. So either everything can go, or nothing was touched.
-    if (Test-Path -LiteralPath $place) {
-        if (Test-Path -LiteralPath $old) { & cmd.exe /d /c rd /s /q $old }
-        try { [IO.Directory]::Move($place, $old) }
-        catch { throw 'Nothing was removed, because Iksha is open. Close its window and try again.' }
-    }
+    # Windows would let the removal begin and then stop in the middle, so this is checked before anything is touched.
+    $open = Get-Process -ErrorAction SilentlyContinue |
+        Where-Object { $_.Path -and $_.Path.StartsWith("$place\", [StringComparison]::OrdinalIgnoreCase) }
+    if ($open) { throw 'Nothing was removed, because Iksha is open. Close its window and try again.' }
+
     if ($own) { Remove-Item -LiteralPath $icon }
 
     # Read without filling in variables such as %USERPROFILE%, so that the other entries stay as they are.
@@ -55,8 +52,9 @@ function Remove-ProjectIksha {
     }
     $key.Close()
 
-    & cmd.exe /d /c rd /s /q $old  # It removes links inside the folder without following them.
-    if (Test-Path -LiteralPath $old) { throw "This folder could not be removed completely. Try again later: $old" }
+    # Last, so that an interrupted removal can be repeated. rd removes links inside the folder without following them.
+    & cmd.exe /d /c rd /s /q $place
+    if (Test-Path -LiteralPath $place) { throw "This folder could not be removed completely. Try again later: $place" }
     Write-Host ''
     Write-Host "Project Iksha is removed. If you do not need your catalogue any more, delete this folder yourself: $state"
 }

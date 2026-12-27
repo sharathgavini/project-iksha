@@ -70,7 +70,7 @@ def build_video(target: Path) -> dict:
         "-nostdin", "-f", "lavfi", "-i", "testsrc=size=320x180:rate=25:duration=12",
         "-f", "lavfi", "-i", "sine=frequency=440:duration=12", "-c:v", "libvpx", "-b:v", "300k", "-deadline", "realtime",
         "-cpu-used", "8", "-threads", "1",
-        "-c:a", "libvorbis", "-metadata", "creation_time=2026-01-01T08:00:00Z", str(clip)])
+        "-c:a", "libopus", "-metadata", "creation_time=2026-01-01T08:00:00Z", str(clip)])
     data = clip.read_bytes()
     (target / "imports" / "renamed ride.webm").write_bytes(data)
     (folder / "damaged.webm").write_bytes(data[:200])

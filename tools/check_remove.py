@@ -86,7 +86,7 @@ def main(program: Path) -> None:
     kept = files()
     assert "".join(str(state).split()) in script("uninstall")
     assert files() == kept and "catalogue.iksha.db" in kept
-    assert not place.exists() and not Path(f"{place}.old").exists() and not icon.exists()
+    assert not place.exists() and not icon.exists()
     assert "project-iksha" not in commands()
     if WINDOWS:
         import winreg

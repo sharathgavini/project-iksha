@@ -52,7 +52,7 @@ def test_metadata_is_stored_once_per_content(video, db, monkeypatch):
     assert db.execute("SELECT count(*) FROM stage_results WHERE content_id=? AND stage='metadata'", (ride,)).fetchone()[0] == 1
     data = clips.metadata(db, ride)
     assert (round(data["duration"]), data["video"]["width"], data["video"]["height"]) == (12, 320, 180)
-    assert (data["video"]["codec"], data["audio"]["codec"]) == ("vp8", "vorbis")
+    assert (data["video"]["codec"], data["audio"]["codec"]) == ("vp8", "opus")
     assert "not verified" in data["captured_at_source"]
     monkeypatch.setattr("iksha.media.run_tool", None)  # Neither good nor damaged files are probed again.
     again = analyse(db, video)["metadata"]

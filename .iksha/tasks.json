@@ -1100,8 +1100,8 @@
     "The owner wants a command-line install, and a container or standalone setup for other computers instead of a zip (27 December 2026). iksha setup now replaces the separate setup script",
     "Owner's decision, 27 December 2026: a standalone setup with one command for Windows and Mac. No container and no zip",
     "install.ps1, 27 December 2026: passed on a clean GitHub Windows machine at 4870aab with the full download of the model. The installed Iksha listed three generated videos, saw them, and three searches each found the right one first. Two earlier runs failed, because the model program ended without an answer. Setup now starts it a second time without the graphics card. Installing again over an old version was tried on the owner's computer in a separate folder: 9 s, new code in place, settings kept",
-    "install.sh is written and only its syntax was checked. No Mac job on GitHub had finished on 27 December 2026",
-    "Removal: tests/test_uninstall.py for the Mac file, run on Linux. tools/check_remove.py updates and removes Iksha on GitHub's Windows and Mac machines, not run yet"
+    "install.sh, 27 December 2026: passed on a clean GitHub Mac with an Apple chip at 99f6946, with the full download of the model. Three generated videos were listed, seen and found first",
+    "Update and removal: passed on the same Mac, the catalogue and every other file in its folder stayed the same (tools/check_remove.py, tests/test_uninstall.py). On Windows the first try at 99f6946 failed, because the removal began although Iksha was open. It now looks for running programs first"
    ]
   },
   {

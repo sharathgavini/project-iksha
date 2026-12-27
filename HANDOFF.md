@@ -30,7 +30,7 @@ The owner parked the duplicate review on 27 December 2026: "Let's build the solu
 | Review page (dark, blurry, still, very short videos) | Built. Not tried on real videos |
 | Find by words | Works on the owner's library: first search 6 s, later ones under 0.5 s |
 | Find by what videos show | Works with SigLIP 2 on the whole library: 18,876 videos, 281 hours. First search 6 s, later ones 1 s. Quality was judged only on cycling videos |
-| One-command install (`install.ps1`, `install.sh`) | Windows: works on a clean GitHub machine at `4870aab`, where the installed Iksha listed, saw and found three generated videos. Mac: written, but no Mac job on GitHub had finished on 27 December 2026, so it is not proven |
+| One-command install (`install.ps1`, `install.sh`) | Windows: works on a clean GitHub machine at `4870aab`, where the installed Iksha listed, saw and found three generated videos. Mac: works on a clean GitHub machine with an Apple chip at `99f6946`, with update and removal. Not tried on a person's own Mac |
 | Windows folder (`tools/windows`) | Built and checked on the owner's computer too, with an own desktop folder and an empty catalogue |
 
 ## Next steps, in order
@@ -47,10 +47,10 @@ On 27 December 2026 the owner said: "I don't need that capability altogether." I
 - **Approval:** go through the finished tickets with the owner in small groups, first those that the owner uses every day. The owner chose this on 27 December 2026. Accepted: listing the library (I02, I03, I04), duplicates (C01 to C04), Library page and clips (H01, R02), models and privacy (A01, A02, A05, A06, T01). They stay open until D02 to D04 and D07 are decided. Not shown to the owner yet: I01, I05 to I10 and the Review page (R03).
 - **V05 is skipped:** the owner does not want to hide used moments now. Do not propose it again.
 - **In the cloud, 27 December 2026 (checkpoint 43):**
-  1. Mac jobs: GitHub had no free Mac with an Apple chip and gave up on the three jobs of `a93213e` after 15 minutes. This says nothing about Iksha, and nothing is proven on a Mac yet. One test job now uses an Intel Mac instead, which is another pool.
+  1. Mac jobs: the `install` job passed on a Mac with an Apple chip at `99f6946`: install, three videos seen and found, update, removal, and the catalogue stayed. GitHub often has no free Mac and cancels such jobs after 15 minutes. Then start the jobs again with the next push. An Intel Mac (`macos-15-intel`) is no way out: installing FFmpeg took more than 10 minutes there. The tests on a Mac passed at `99f6946` except seven, because Homebrew's FFmpeg cannot write Vorbis sound. The generated video now uses Opus.
   2. Done: `footage.py` reads a video again if its end is missing, and stores nothing if the two readings differ.
   3. Done: the Find page says when the processor does the work.
-  4. Done: `uninstall.ps1` and `uninstall.sh`. The installation shows how to update and how to remove at its end. The `install` job on GitHub now also updates and removes Iksha (`tools/check_remove.py`). The Mac file passes its tests on Linux. The Windows file was only started up to its question.
+  4. Done: `uninstall.ps1` and `uninstall.sh`. The installation shows how to update and how to remove at its end. The `install` job on GitHub now also updates and removes Iksha (`tools/check_remove.py`). Works on a Mac at `99f6946`. On Windows, the removal there began although Iksha was open and stopped halfway. The commit after it fixes that; its `install` job shows whether it works.
   5. Showing the finished tickets, in small groups: first I01, I05 and I06, then I07 and I08, then I09 and I10. Record each answer in the tracker.
 - **Only on the owner's computer:** scanning the library again (one new folder waits for it), updating the owner's own Iksha (it is still at `671bccb`), the Review page on real videos (R03), and removing the trial folders. Ask before each.
 
@@ -108,6 +108,7 @@ uv run python tools/check_ledger.py
 - This repository uses SHA-256 commits. `uv tool install git+https://...` cannot read them. The address of GitHub's zip file works.
 - On Windows, `ffmpeg` can be a small starter program (Chocolatey). Stopping only that one leaves the real FFmpeg running, and Iksha would wait forever. `media._stop` ends both.
 - FFmpeg can end without an error when a network drive stops in the middle. Never take a short result for the end of a file. `footage._whole` shows how.
+- Windows lets a folder be renamed while a program inside it runs, but not deleted. Look for the running program first.
 - GitHub's Windows machines get the newest FFmpeg, Linux an old one. If only Windows fails, try the new FFmpeg first.
 - Search by picture needs a whole scene. "Cycling in the rain" works, "rain" does not. Something is always shown as best, so test with footage that really contains it.
 
