@@ -2,7 +2,7 @@
 rem Only plain ASCII text here. build.py gives this file the line ends that Windows needs.
 setlocal DisableDelayedExpansion
 chcp 65001 >nul
-title Iksha setup
+title Project Iksha setup
 set "PYTHON=%~dp0python\python.exe"
 if not exist "%PYTHON%" (
     echo Setup cannot find the folder "python" next to it.
@@ -10,7 +10,7 @@ if not exist "%PYTHON%" (
     pause
     exit /b 1
 )
-echo Setting up Iksha. Nothing is downloaded, and Windows itself is not changed.
+echo Setting up Project Iksha. Nothing is downloaded, and Windows itself is not changed.
 echo.
 rem -P: a folder named iksha in the current folder must not be run instead.
 "%PYTHON%" -P -m iksha shortcut --new %*

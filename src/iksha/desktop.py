@@ -106,7 +106,7 @@ def check_icon(state: str, folder: Path, same_catalogue: bool = False) -> Path:
 def make_icon(state: str, folder: Path) -> Path:
     """Write a small file that starts Iksha with this catalogue. Never replaces a file of someone else."""
     target = check_icon(state, folder)
-    lines = ["@echo off", MARK, "chcp 65001 >nul", "title Iksha",
+    lines = ["@echo off", MARK, "chcp 65001 >nul", "title Project Iksha",
              # -P: a folder named iksha next to this file must not be run instead.
              f"{quoted(sys.executable)} -P -m iksha --state {quoted(os.path.abspath(state))} start",
              "if errorlevel 1 pause", ""]

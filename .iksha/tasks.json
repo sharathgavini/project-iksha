@@ -1048,7 +1048,7 @@
     "Licence chosen by the owner on 27 December 2026: Apache-2.0, as already in LICENSE. The name is still open. LICENSE has no line that names the copyright owner",
     "Dependency review, 27 December 2026, from what each package declares: Iksha has no runtime packages. The picture model setup downloads 24 packages under MIT, BSD, Apache-2.0, MPL-2.0, PSF-2.0 and similar licences, a model under Apache-2.0 and FFmpeg under GPL-3.0. None of them is in the repository or the Windows folder. The Windows folder contains Python with its libraries, and now the licence text of each. DirectML.dll inside onnxruntime-directml comes from Microsoft, and that package has no separate text for it",
     "Name check, 27 December 2026, no legal advice. US register: no mark contains the word iksha. TMview (EU and national offices): six registered marks contain the word Iksha, all in India, in classes 14, 25, 30, 41, 44 and 45. In the software classes 9 and 42, the closest is Ikshapro.com, India 3720166, class 42. India's own register needs a sign-in and was not searched, so pending Indian applications may be missing. iksha is free on PyPI",
-    "Name chosen by the owner on 27 December 2026, after the check: project-iksha. The command, the Python module and the state folder stay iksha. Still open: contribution rules, and a line that names the copyright owner"
+    "Name chosen by the owner on 27 December 2026, after the check: project-iksha, shown to people as Project Iksha. The command, the Python module and the state folder stay iksha. Still open: contribution rules, and a line that names the copyright owner"
    ]
   },
   {

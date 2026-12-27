@@ -2,7 +2,7 @@
 rem Only plain ASCII text here. build.py gives this file the line ends that Windows needs.
 setlocal DisableDelayedExpansion
 chcp 65001 >nul
-title Iksha picture search setup
+title Project Iksha picture search setup
 set "PYTHON=%~dp0python\python.exe"
 if not exist "%PYTHON%" (
     echo Setup cannot find the folder "python" next to it.

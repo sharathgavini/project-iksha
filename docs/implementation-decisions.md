@@ -290,7 +290,7 @@ Iksha itself opens no outside connection in local mode. This was tested with the
 - **Licence texts:** `tools/windows/licences` has the original texts for the libraries inside Python, from the makers of that Python. The build stops if it finds a library file without one. It cannot see libraries that are built into other files.
 - **One exact Python version:** without it, an older `uv` builds a folder with an older Python, which misses security fixes. The cost is that somebody has to raise the version by hand.
 - **Not ready to publish:** nobody with legal knowledge has checked the licences or the name, and no other computer was tried (O03).
-- **Names:** the project is called project-iksha. The command, the module and the folder with the catalogue stay `iksha`, so that existing icons and catalogues keep working.
+- **Names:** people see "Project Iksha". The repository, the package and the zip file are `project-iksha`. The command, the module and the folder with the catalogue stay `iksha`, so that existing icons and catalogues keep working.
 
 ## Development
 
