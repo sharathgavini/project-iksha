@@ -2,6 +2,7 @@
 
 import io
 import json
+import shutil
 import threading
 import time
 
@@ -118,6 +119,67 @@ def test_sound_that_cannot_be_read_is_unknown(scenes, db, monkeypatch):
     monkeypatch.setattr(footage, "_measure", without_sound)
     look(db, scenes)
     assert {f["sound"] for i in suggest.build(db)["items"] if "mixed" in i["path"] for f in i["findings"]} == {"unknown"}
+
+
+def cut_off(monkeypatch, *seconds):
+    """FFmpeg reports no error if the drive stops in the middle. Each number is where one more reading ends."""
+    real, readings = blocks, []
+
+    def shorter(stream):
+        readings.append(1)
+        end = seconds[len(readings) - 1] if len(readings) <= len(seconds) else None
+        yield from [b for b in real(stream) if end is None or b[1] < end * 1000]
+    monkeypatch.setattr(footage, "blocks", shorter)
+    return readings
+
+
+@needs_ffmpeg
+@pytest.mark.parametrize("name", ["normal", "blurred"])  # With and without sound.
+def test_a_video_that_was_not_read_to_its_end_is_read_again(name, scenes, db, tmp_path, monkeypatch):
+    root = tmp_path.resolve() / "one"
+    root.mkdir()
+    shutil.copy2(scenes / f"{name}.mkv", root)
+    readings = cut_off(monkeypatch, 3, 2)
+    assert look(db, root) == {"ran": 0, "reused": 0, "failed": 0, "busy": 0, "blocked": 0, "unavailable": 1}
+    assert len(readings) == 2 and suggest.build(db)["counts"]["looked"] == 0  # Nothing is stored, so it is tried again.
+    readings = cut_off(monkeypatch, 3)
+    assert look(db, root)["ran"] == 1 and len(readings) == 2
+    [(output,)] = db.execute("SELECT output FROM stage_results WHERE stage='footage'")
+    assert json.loads(output)["at"][-1] > 4000
+
+
+@needs_ffmpeg
+def test_a_video_that_really_ends_early_is_accepted(scenes, db, tmp_path, monkeypatch):
+    root = tmp_path.resolve() / "one"
+    root.mkdir()
+    shutil.copy2(scenes / "normal.mkv", root)
+    readings = cut_off(monkeypatch, 3, 3)
+    assert look(db, root)["ran"] == 1 and len(readings) == 2
+
+
+@needs_ffmpeg
+def test_a_drive_that_is_gone_leaves_no_measurement(scenes, db, tmp_path, monkeypatch):
+    root = tmp_path.resolve() / "one"
+    root.mkdir()
+    shutil.copy2(scenes / "normal.mkv", root)
+
+    class Gone:
+        def open(self, path):
+            raise OSError(53, "The network path was not found")
+    monkeypatch.setattr(footage, "LocalFiles", Gone, raising=False)
+    cut_off(monkeypatch, 3, 3)
+    assert look(db, root)["unavailable"] == 1
+
+
+@needs_ffmpeg
+@pytest.mark.parametrize("pictures, sound", [("90", True), ("90", False), ("1000", True)])
+def test_videos_with_few_full_pictures_are_read_only_once(pictures, sound, db, tmp_path, monkeypatch):
+    root = tmp_path.resolve() / "one"
+    root.mkdir()
+    run_tool("ffmpeg", ["-nostdin", "-f", "lavfi", "-i", "testsrc2=s=64x64:r=10:d=35", *(["-f", "lavfi", "-i", "sine=d=35"] if sound else []),
+                        "-c:v", "mpeg4", "-g", pictures, "-sc_threshold", "1000000000", "-c:a", "pcm_s16le", str(root / "rare.mkv")])
+    readings = cut_off(monkeypatch)
+    assert look(db, root)["ran"] == 1 and len(readings) == 1
 
 
 @needs_ffmpeg

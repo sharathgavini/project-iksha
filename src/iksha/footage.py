@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import errno
 import math
 import sys
 from array import array
@@ -9,6 +10,7 @@ from collections.abc import Iterator
 from operator import mul, sub
 from typing import BinaryIO
 
+from .enumerate import LocalFiles
 from .media import VIDEO_DETAILS, media_input, tool_output
 from .stages import Stage, StageError, StageInput
 
@@ -74,13 +76,15 @@ def _level(samples: array) -> int:
     return round(10 * math.log10(power)) if power > 1e-9 else -90
 
 
-def _measure(job: StageInput, sound: bool) -> dict:
+def _measure(job: StageInput, sound: bool) -> tuple[dict, float]:
+    """The numbers, and how many seconds of the video FFmpeg has read at least."""
     length = job.inputs["metadata"]["duration"]
     step = max(0.45, length / MAX_MOMENTS)  # Long recordings get fewer moments, so that results stay small.
     moments: dict[str, list[int]] = {name: [] for name in ("at", "brightest", "contrast", "change", "detail")}
     levels: list[int] = []
     block = round(RATE * max(1.0, length / MAX_MOMENTS))
     waiting, before, last = array("h"), None, -1e9
+    picture = gap = heard = 0.0  # The last full picture, the longest time between two of them, and the end of the sound.
     arguments = [
         "-nostdin", "-discard:v", "nokey", "-skip_frame", "nokey", *media_input(job.path), "-filter_complex", PICTURE,
         "-map", "[v]", "-c:v", "rawvideo", "-fps_mode", "passthrough",
@@ -94,12 +98,14 @@ def _measure(job: StageInput, sound: bool) -> dict:
                 if sys.byteorder == "big":
                     part.byteswap()
                 waiting += part
+                heard = max(heard, at / 1000 + len(part) / RATE)
                 while len(waiting) >= block:
                     levels.append(_level(waiting[:block]))
                     del waiting[:block]
                 continue
             if len(data) != 2 * CELLS:
                 raise StageError("ffmpeg returned unexpected data")
+            gap, picture = max(gap, at / 1000 - picture), max(picture, at / 1000)
             if at / 1000 - last < step:
                 continue
             last, cells = at / 1000, data[:CELLS]
@@ -114,7 +120,32 @@ def _measure(job: StageInput, sound: bool) -> dict:
         levels.append(_level(waiting))
     if not moments["at"]:
         raise StageError("no full picture could be decoded")
-    return {**moments, "duration": length, "sound": {"seconds": block / RATE, "levels": levels} if sound else None}
+    # Without sound, the end can only be guessed: the next full picture would have come after it.
+    return ({**moments, "duration": length, "sound": {"seconds": block / RATE, "levels": levels} if sound else None},
+            max(heard, picture + 1.5 * gap))
+
+
+def _whole(job: StageInput, sound: bool) -> dict:
+    """Measure again if the end is missing. If it was the drive, OSError leaves the video for a later run.
+
+    FFmpeg reports no error if a network drive stops answering while it reads. A video that really ends there, or is
+    really damaged, gives the same answer twice.
+    """
+    def attempt() -> tuple[dict | StageError, float | None]:
+        try:
+            return _measure(job, sound)
+        except StageError as error:
+            return error, None
+
+    result, end = attempt()
+    if end is None or end < job.inputs["metadata"]["duration"] - 1.5:
+        LocalFiles().open(job.path).close()
+        first, (result, end) = end, attempt()
+        if end != first and (end is None or end < job.inputs["metadata"]["duration"] - 1.5):
+            raise OSError(errno.EIO, "the file could not be read to its end")
+    if isinstance(result, StageError):
+        raise result
+    return result
 
 
 def _look(job: StageInput) -> dict:
@@ -122,12 +153,12 @@ def _look(job: StageInput) -> dict:
     if not known["video"] or not known["duration"]:
         raise StageError("the file has no picture or its length is not known")
     if not known["audio"]:
-        return {**_measure(job, False), "sound_state": "none"}
+        return {**_whole(job, False), "sound_state": "none"}
     try:
-        return {**_measure(job, True), "sound_state": "measured"}
+        return {**_whole(job, True), "sound_state": "measured"}
     except StageError:
         # The picture may still be readable. Sound that could not be measured must never count as silence.
-        return {**_measure(job, False), "sound_state": "unknown"}
+        return {**_whole(job, False), "sound_state": "unknown"}
 
 
 LOOK = Stage("footage", "1", _look, frozenset({"video"}), needs=("metadata",), slow=True)
