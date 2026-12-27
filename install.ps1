@@ -65,6 +65,9 @@ function Install-ProjectIksha {
     Write-Host ''
     Write-Host 'Project Iksha is installed. Double-click "Project Iksha" on your desktop,'
     Write-Host 'or open a new window and run: iksha start'
+    Write-Host ''
+    Write-Host 'To update: close Iksha and run this installation again. To remove Iksha, which keeps your catalogue:'
+    Write-Host 'irm https://raw.githubusercontent.com/sharathgavini/project-iksha/claude/hopeful-ramanujan-e8auqz/uninstall.ps1 | iex'
 }
 
 # The last line, so that nothing runs if the download of this file was cut off.

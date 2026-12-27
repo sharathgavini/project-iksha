@@ -66,6 +66,7 @@ def main(iksha: str, ffmpeg: str) -> None:
                 assert first["file"]["path"].endswith(f"{colour}.mp4"), (words, first["file"]["path"])
                 preview = browser.open(f"{base}/media/preview?id={first['file']['content_id']}&at={first['best']:.3f}", timeout=60)
                 assert preview.read(2) == b"\xff\xd8"
+            assert get("/api/find/pictures")["processor"]  # GitHub's machines have no graphics card for this.
             print("== Every search found the right video first", flush=True)
         finally:
             timer.cancel()

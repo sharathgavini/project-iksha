@@ -65,6 +65,9 @@ TEXT
     echo
     echo 'Project Iksha is installed. Double-click "Project Iksha" on your desktop,'
     echo 'or open a new window and run: iksha start'
+    echo
+    echo 'To update: close Iksha and run this installation again. To remove Iksha, which keeps your catalogue:'
+    echo 'curl -fsSL https://raw.githubusercontent.com/sharathgavini/project-iksha/claude/hopeful-ramanujan-e8auqz/uninstall.sh | sh'
 }
 
 # The last line, so that nothing runs if the download of this file was cut off.

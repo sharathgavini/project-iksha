@@ -110,6 +110,7 @@ jobs:
           fi
           ls "$HOME/Desktop/$icon" "$IKSHA_STATE/ffmpeg"
           python tools/check_install.py "$program" "$IKSHA_STATE/ffmpeg/ffmpeg$end" 2>&1 | tee -a install.txt
+          python tools/check_remove.py "$program" 2>&1 | tee -a install.txt
       - if: failure()
         shell: bash
         run: |
