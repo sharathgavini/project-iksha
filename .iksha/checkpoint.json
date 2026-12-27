@@ -1,10 +1,11 @@
 {
  "schema_version": 1,
- "checkpoint": 30,
- "outcome": "Iksha has looked at the owner's cycling folders",
+ "checkpoint": 31,
+ "outcome": "The owner judged ten searches over the cycling videos: 55 of 80 results fit",
  "branch": "claude/hopeful-ramanujan-e8auqz",
- "verified_base": "f4079cc",
+ "verified_base": "8b57c57",
  "task_ids": [
+  "V03",
   "V04"
  ],
  "commands": [
@@ -14,7 +15,8 @@
  "results": [
   "Windows, Python 3.12 and 3.13: 313 tests, 306 passed, 7 skipped because they need another system",
   "Both new tests fail without the change",
-  "Cycling folders over SMB: 1,308 new videos in 31 minutes without a problem. 1,333 videos and 18,218 moments in all, none with a gap. Searches 0.2 to 0.3 s, the first 10.5 s"
+  "Cycling folders over SMB: 1,308 new videos in 31 minutes without a problem. 1,333 videos and 18,218 moments in all, none with a gap. Searches 0.2 to 0.3 s, the first 10.5 s",
+  "Owner's judgement: 55 of 80 first results fit; 0 of 8 for a group from behind in rain, although both parts rank high in those moments"
  ],
  "skipped_checks": [
   "Real footage: whether the hints are right, and speed on the NAS",
@@ -30,7 +32,8 @@
   "The duplicate report checks each listed copy live, which may be slow on a disconnected share",
   "A different volume mounted at the same path is reconciled as if its files replaced the old ones; history is kept",
   "A bind mount of a folder nested inside a source is not recognised as overlapping the state folder",
-  "At 08b8d1c one GitHub job (Linux, Python 3.13) failed. The same program code passed at d2631b6 and in three rounds on Windows with 3.13. One test is probably unstable; which one is not known, because the log needs a sign-in"
+  "At 08b8d1c one GitHub job (Linux, Python 3.13) failed. The same program code passed at d2631b6 and in three rounds on Windows with 3.13. One test is probably unstable; which one is not known, because the log needs a sign-in",
+  "Scores of right and wrong results are the same on average (0.154 and 0.153), so Iksha cannot tell by a score that nothing fits"
  ],
- "next_step": "Let the owner search the cycling videos and judge the results (HANDOFF.md, step 1)"
+ "next_step": "Ask whether footage of a group in the rain exists, and whether the whole library may be looked at (HANDOFF.md, steps 1 and 2)"
 }

@@ -725,7 +725,8 @@
     "First comparison on one ride, 19 minutes in 23 videos over SMB: about 40 s per model, of which 6 s are the model. The owner has not judged the results yet, so there is no precision or recall",
     "Owner's blind judgement of ten searches on one ride: SigLIP 2 better 3, CLIP better 2, both good 3, neither right 2 (rain, wet road)",
     "Follow-up with a folder named for rain (2 videos): the word rain does not tell it from the other ride, cycling in the rain puts 6 of 6 results there with both models. Wet road works with CLIP (5 of 6) and not with SigLIP 2 (0 of 6). Two folders only, and they may differ in more than the weather",
-    "Time on the owner's cycling folders over SMB with SigLIP 2: 31 minutes for about 19 hours of video in 1,308 files"
+    "Time on the owner's cycling folders over SMB with SigLIP 2: 31 minutes for about 19 hours of video in 1,308 files",
+    "Owner judged the first 8 results of ten searches over 1,333 cycling videos with SigLIP 2: 55 of 80 fit. Group from behind 8, close-up of a bicycle 8, city traffic 7, riding alone 7, sunrise 6, resting with coffee 6, sprinting 6, cycling in the rain 5, steep climb 2, group from behind in rain 0. This is precision only: missed moments were not counted"
    ]
   },
   {
