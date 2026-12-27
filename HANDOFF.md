@@ -1,6 +1,6 @@
 # Handoff: continue from here
 
-For the next coding session. Written on 27 December 2026 at checkpoint 26. Follow `AGENTS.md` first. If this file and the code disagree, trust the code and correct this file.
+For the next coding session. Written on 27 December 2026 at checkpoint 27. Follow `AGENTS.md` first. If this file and the code disagree, trust the code and correct this file.
 
 ## What we want to achieve
 
@@ -29,13 +29,13 @@ The owner parked the duplicate review on 27 December 2026: "Let's build the solu
 | Clips with labels | Built and tested with generated videos |
 | Review page (dark, blurry, still, very short videos) | Built. Not tried on real videos |
 | Find by words | Works on the owner's library: first search 6 s, later ones under 0.5 s |
-| Find by what videos show | Two real models work, CLIP and SigLIP 2. Compared on one ride with a copy of the catalogue. **The owner has not judged the results yet**, and the owner's own catalogue has no model selected |
+| Find by what videos show | Works with SigLIP 2, which the owner found slightly better than CLIP. Only two small folders were looked at |
 | Speech search, Windows installer | Not started |
 
 ## Next steps, in order
 
-1. **Choose the model with the owner.** The owner agreed to download both on 27 December 2026. They are in a folder named `models` next to the owner's `state` folder, each with a `SOURCE.json`, and `models/environment` holds the packages for `tools/picture_model`. The page `compare-20261227/index.html`, also next to `state`, shows ten searches without saying which model is which. Ask for the line at its end.
-2. **Set it up for the owner.** Write `providers.json` in the state folder: `command` is the Python of `models/environment`, `-P` and the full path of `picture_model.py`; `weights` is the folder of the model; `revision` is in `SOURCE.json`. Update the owner's clone first. The whole library may take about 10 hours, so ask before that, and check how long a search takes with 280,000 pictures.
+1. **Look at more folders, as the owner wants.** SigLIP 2 is selected in `providers.json` in the owner's state folder. The models are in a folder named `models` next to it, each with a `SOURCE.json`, and `models/environment` holds the packages for `tools/picture_model`. CLIP is installed too. The whole library may take about 10 hours, so ask before that.
+2. **Make the search fast enough for that.** 280,000 pictures are compared one by one, which may take 4 seconds or more. Measure it with generated data first.
 3. **Tune with the owner.** Ask for about ten searches and which results were right. Then decide on the time between pictures (`EVERY` in `src/iksha/moments.py`), a stronger model, or fixed labels.
 4. **After that:** search what people say (the transcription contract exists, nothing uses it), filter out moments that were already used (V05), and a Windows installer (O03).
 
@@ -82,6 +82,7 @@ uv run python tools/check_ledger.py
 - Text on the page has to explain why something is missing. A number that shrinks without a reason looks like data loss.
 - Check pages in a real browser, not only with tests. Look at narrow windows and at script errors too.
 - Try every command before you give it to the owner.
+- Search by picture needs a whole scene. "Cycling in the rain" works, "rain" does not. Something is always shown as best, so test with footage that really contains it.
 
 ## How the owner likes to work
 
@@ -92,6 +93,6 @@ uv run python tools/check_ledger.py
 
 ## Open questions for the owner
 
-- Which of the two models finds better moments?
+- Which folders should Iksha look at next, and may it look at the whole library?
 - Which ten searches matter most?
 - D01 to D05 and D07 are still open. The prototype's choices are not approvals.

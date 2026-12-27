@@ -514,7 +514,7 @@ async function findPictures(values, box) {
       : el("div", { class: "actions" }, see, el("span", { class: "note" }, leaves, `${count(data.seen, "video")} seen so far.`)),
     data.ready && data.reason && el("p", {}, data.reason),
     el("div", { id: "card" }),
-    data.moments.length > 0 && el("p", { class: "note" }, "Best first. The model always names something, even if nothing really fits. The times are estimates."),
+    data.moments.length > 0 && el("p", { class: "note" }, "Best first. The model always names something, even if nothing really fits. The times are estimates. Describe the whole scene: “cycling in the rain” works better than “rain”."),
     data.moments.length > 0 && el("div", { class: "hits" }, data.moments.map((found) => hit(found.file, found, null, [typed(values.q)]))),
     data.ready && values.q && data.seen > 0 && !data.moments.length && !data.reason && el("p", {}, "Nothing in this selection was seen yet."),
   ].filter(Boolean));

@@ -222,6 +222,13 @@ The model turns each picture into a row of numbers. A search turns the words int
 - **Edges are cut off with CLIP:** it looks at the square middle of a picture, so something at the side of a wide video can be missed. SigLIP 2 sees the whole picture, but squeezed.
 - **Measured:** for one ride, about 85 % of the time went into reading pictures from the videos and not into the model. A larger model would therefore cost little time.
 
+### SigLIP 2 for now, and whole scenes instead of single words
+You compared ten searches without knowing which model was which: SigLIP 2 was better in 3, CLIP in 2, both were good in 3 and neither in 2.
+- **Why SigLIP 2:** a small lead, and it sees the whole width of the picture. Ten searches on one ride are too few to be sure.
+- **Against it:** "wet road" worked with CLIP and not with SigLIP 2.
+- **Single words are weak:** "rain" did not find a ride in a folder named for rain, but "cycling in the rain" did with both models. The Find page says so.
+- **To change it:** choose the other model in `providers.json`. Results of both are kept apart, so nothing is lost.
+
 ### No fallback between providers
 If the chosen provider fails, that step stops for the run. Iksha never tries another one.
 - **Alternative:** switch automatically. It is more convenient, but private footage could reach a service you did not choose.

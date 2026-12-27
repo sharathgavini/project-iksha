@@ -722,7 +722,9 @@
     "GPU and local weights"
    ],
    "evidence": [
-    "First comparison on one ride, 19 minutes in 23 videos over SMB: about 40 s per model, of which 6 s are the model. The owner has not judged the results yet, so there is no precision or recall"
+    "First comparison on one ride, 19 minutes in 23 videos over SMB: about 40 s per model, of which 6 s are the model. The owner has not judged the results yet, so there is no precision or recall",
+    "Owner's blind judgement of ten searches on one ride: SigLIP 2 better 3, CLIP better 2, both good 3, neither right 2 (rain, wet road)",
+    "Follow-up with a folder named for rain (2 videos): the word rain does not tell it from the other ride, cycling in the rain puts 6 of 6 results there with both models. Wet road works with CLIP (5 of 6) and not with SigLIP 2 (0 of 6). Two folders only, and they may differ in more than the weather"
    ]
   },
   {
