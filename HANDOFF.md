@@ -40,7 +40,7 @@ On 27 December 2026 the owner said: "I don't need that capability altogether." I
 
 ### Next
 
-- **Approval:** go through the finished tickets with the owner in small groups, first those that the owner uses every day. The owner chose this on 27 December 2026.
+- **Approval:** go through the finished tickets with the owner in small groups, first those that the owner uses every day. The owner chose this on 27 December 2026. Accepted: listing the library (I02, I03, I04). They stay open until D01 to D04 are decided. Next groups: duplicates, Library page and clips, models and privacy.
 - **V05 is skipped:** the owner does not want to hide used moments now. Do not propose it again.
 - **`footage.py`:** FFmpeg can end without an error when the drive stops in the middle. `footage.py` does not notice that, so a measurement may be cut off. Found by reading, not tested.
 

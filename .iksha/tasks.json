@@ -208,7 +208,7 @@
    "size": "M",
    "verification_environment": "cloud (generated fixtures) + Windows",
    "status": "needs-local-validation",
-   "owner_acceptance": "pending",
+   "owner_acceptance": "accepted in chat, 27 December 2026",
    "blockers": [],
    "evidence": [
     "Linux and Windows runner evidence complete. Mapped drives and the owner's own Windows computer are pending.",
@@ -231,7 +231,7 @@
    "size": "M",
    "verification_environment": "cloud (generated fixtures)",
    "status": "review",
-   "owner_acceptance": "pending",
+   "owner_acceptance": "accepted in chat, 27 December 2026",
    "blockers": [],
    "evidence": [
     "I03.1 and I03.2 done. Closing needs owner acceptance and earlier tickets."
@@ -253,7 +253,7 @@
    "size": "M",
    "verification_environment": "cloud (generated fixtures)",
    "status": "review",
-   "owner_acceptance": "pending",
+   "owner_acceptance": "accepted in chat, 27 December 2026",
    "blockers": [],
    "evidence": [
     "I04.1 done on simulated disconnects. Real network disconnects belong to I05.",
@@ -572,7 +572,8 @@
    "owner_acceptance": "pending",
    "blockers": [],
    "evidence": [
-    "C01.1 and C01.2 done."
+    "C01.1 and C01.2 done.",
+    "Owner library, 27 December 2026: 84 groups of identical files chosen at random were read in full by a separate script, and all 177 files matched within their group. 80 pairs of equal size that Iksha keeps apart were really different"
    ]
   },
   {
