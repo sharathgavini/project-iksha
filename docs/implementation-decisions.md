@@ -304,6 +304,5 @@ Iksha itself opens no outside connection in local mode. This was tested with the
 - Mapped drives, and how fast videos are looked at on a real NAS. Owner tests over SMB from Windows listed about 900 files per second and compared copies at 189 MB/s on average, without errors.
 - Whether dates are right on real files, which nobody has checked by eye. In owner tests, JPEG, CR3, ARW, HEIC, MOV, MP4 and INSV files from Canon, Sony, Apple, DJI, Insta360 and Google cameras gave dates and camera names. HDR and 360 previews were not checked.
 - How well a model finds the right moments in your footage. Two models work on this kind of computer, but only sample pictures with known content were checked.
-- Everything about speech with a real model: right words, Hindi, wind, engine noise and speed. Also how much of a video FFmpeg reads over the network to get only its sound.
-- The Windows folder on a real computer. It works on a Windows machine of GitHub.
+- Speech in languages other than English. A real model understood a generated English voice, but it guessed the wrong language for Telugu. Wind and engines of a real ride were not checked either.
 - Libraries beyond about 160,000 files. The library view took about six seconds to build with 163,000 generated entries.

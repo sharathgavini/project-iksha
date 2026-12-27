@@ -1,6 +1,6 @@
 # Handoff: continue from here
 
-For the next coding session. Written on 27 December 2026 at checkpoint 33. Follow `AGENTS.md` first. If this file and the code disagree, trust the code and correct this file.
+For the next coding session. Written on 27 December 2026 at checkpoint 34. Follow `AGENTS.md` first. If this file and the code disagree, trust the code and correct this file.
 
 ## What we want to achieve
 
@@ -29,32 +29,25 @@ The owner parked the duplicate review on 27 December 2026: "Let's build the solu
 | Clips with labels | Built and tested with generated videos |
 | Review page (dark, blurry, still, very short videos) | Built. Not tried on real videos |
 | Find by words | Works on the owner's library: first search 6 s, later ones under 0.5 s |
-| Find by what videos show | Works with SigLIP 2, which the owner found slightly better than CLIP. It has looked at the cycling folders: 1,333 videos, 19 hours. A run over the whole library is under way |
-| Find by what is said | Built and tested with a stand-in model. **No real speech model was used yet** |
-| Windows folder (`tools/windows`) | Built and tried on a Windows machine of GitHub. Not tried on the owner's computer |
+| Find by what videos show | Works with SigLIP 2 on the whole library: 18,876 videos, 281 hours. First search 6 s, later ones 1 s. Quality was judged only on cycling videos |
+| Find by what is said | Runs with a real model, but the words are not usable yet: the model guesses the wrong language. Switched off in the owner's settings |
+| Windows folder (`tools/windows`) | Built and checked on the owner's computer too, with an own desktop folder and an empty catalogue |
 
 ## Next steps, in order
 
-### Done in the cloud on 27 December 2026
+### Speech: the language comes first
 
-[The plan](.iksha/plans/2026-12-27-speech-and-setup.md) is carried out: tracks A, B and C are joined and tested with generated files. Only its last section is left, and it needs the owner's computer.
+The plan of 27 December 2026 is carried out, and the run over the whole library is finished. The turbo model is downloaded, next to the state folder, and its entry is in `providers.json`. It is not selected under `use`, so that nobody starts a long run with it.
 
-### Owner's computer: do not disturb the long run
+**What was found:** `speech_model.py` lets the model guess the language for every piece. In 26 samples from the owner's library it never guessed Telugu, although there is Telugu speech. It then writes English or other words that nobody said. With the language fixed to Telugu, it writes Telugu letters and was sometimes much surer, but nobody has checked the words.
 
-- On 27 December 2026 at 12:52 a run over the whole library was started: 17,545 videos, about 7 hours. Finished videos are kept if it stops. To continue it, use "Let Iksha see videos" on the Find page, or start the job `see` without folders.
-- **While it runs:** no other long job, and no `git pull` in the clone that the desktop icon starts.
-- Its result is not recorded here yet. Record it in this file and in the evidence of V04.
-- After the run: `git pull --ff-only`, then measure how long searches take with the whole library.
-
-### Owner's computer: try speech
-
-1. **The owner chose the turbo model on 27 December 2026:** `mobiuslabsgmbh/faster-whisper-large-v3-turbo`. Before the download, look up its licence, exact size and newest revision on its page. Expected: MIT and about 1.6 GB, both only from search results. If either is clearly different, ask again. Download that one revision, and only after the long run has finished.
-   - The folder needs `model.bin`, `tokenizer.json` and `preprocessor_config.json`. Without the last one, the library uses sound settings of older models, which do not fit this one.
-2. Put the model in a folder next to the state folder. Run `tools/speech_model/check.py` with a short sound file whose words are known. It stops if the model invents words for noise. It also prints how long five minutes of sound take. Turbo runs on the processor here, and 300 seconds is the limit. If it comes near that, tell the owner and suggest the small model.
-3. In `providers.json`, add a provider with the capability `transcription`, like the one for `picture-search`. The command is the Python of the `tools/speech_model` environment with `speech_model.py`. Set `"timeout": 300`, because the default of 120 seconds may be too short for five minutes of sound.
-4. Measure one small folder over the network: seconds per hour of video, and how much is read. If FFmpeg reads whole files, the library would take many hours.
-5. Let the owner judge ten searches for spoken words before any large run.
-6. Try the Windows folder with a new state folder. Setup refuses if the desktop already has an icon for another catalogue. Use `Setup.cmd --folder` with an empty folder instead of renaming the owner's icon.
+1. **The owner judges ten clips** on a private page next to the state folder (`speech-20261227`): the guess (A) against fixed Telugu (B). Read the answer first.
+2. **Add a language setting** to the speech program and its provider entry. It must be part of the stage settings, so that results of different languages never mix. Test first.
+3. **If B is mostly wrong, another model is needed. Ask before the download.** Looked up, not tried: `vasista22/whisper-telugu-medium` (Apache-2.0, 3.06 GB file, 9.5 % wrong words on read sentences by its own card). Its file has to be converted for faster-whisper, and it is a pickle file, so open it only with a loader that runs no code. `ai4bharat/indicconformer_stt_te_hybrid_ctc_rnnt_large` (MIT, 0.52 GB) needs an account and another program. Real talk in wind will be worse than read sentences.
+4. **Think about how the owner types.** Telugu words are often typed in Latin letters. The search compares letters, so `vaana` does not find `వాన`. This needs a decision before a large run.
+5. The 35 transcripts of the first trial belong to the old setting. They do no harm and stay hidden.
+6. A run over the whole library would take more than a day on the processor. Estimate again with the final model, and look at the graphics card first.
+7. Then ten searches for spoken words, judged by the owner.
 
 ### Then
 
@@ -106,6 +99,8 @@ uv run python tools/check_ledger.py
 
 ## Learned the hard way
 
+- Ask which languages people speak in the videos before choosing a speech model. A generated English voice proves nothing about them.
+- `tools/speech_model/check.py` repeats one sound. Whisper retries repeated text, so the time that it prints is more than twice too high.
 - Fast on a small test is not fast on this library. Try new pages with about 150,000 generated entries.
 - The network drive can stop answering for a short time. Say so on the page, and never treat it as "nothing there".
 - Pages must not redraw while the owner uses a form. Cards open in the `#card` slot without a redraw.

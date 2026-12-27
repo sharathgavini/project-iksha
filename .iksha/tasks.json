@@ -750,7 +750,8 @@
    "evidence": [
     "Find page: words over folders, names, events, cameras, dates and labels, with filters. Moments by picture through a provider, opened at their time. Tested with a stand-in model that knows three colours, so quality is not proven",
     "Owner library over SMB, about 160,000 files, on a copy of the catalogue: first word search 6.2 s, later ones 0.07 s median and 0.42 s at most. Filters, pictures and playback work in a browser. When the NAS stopped answering, the page blamed the format; it now says that the file is out of reach",
-    "Search by picture at the size of the owner's library: 262,000 generated moments, about 1.1 s per search through the page, 13 s for the first one after a start. Same results as the former row-by-row search in 20 of 20 comparisons, and in the tests"
+    "Search by picture at the size of the owner's library: 262,000 generated moments, about 1.1 s per search through the page, 13 s for the first one after a start. Same results as the former row-by-row search in 20 of 20 comparisons, and in the tests",
+    "Owner computer, 27 December 2026: the model looked at the whole library in 5.0 h, 18,876 of 18,884 videos, 281 hours, 256,949 moments. Catalogue 0.72 GB, quick_check ok. First search 6.1 s, later ones 1.0 s. 53 videos have places where no picture can be read, 23 minutes in total; a second try failed in the same places, so it was not the drive"
    ]
   },
   {
@@ -771,7 +772,8 @@
    "blockers": [],
    "evidence": [
     "tests/test_speech.py: times of the recording, a word at a border once, no call without sound, nothing stored if the drive drops out or the sound is cut off, copies share one transcript",
-    "Generated sound and a stand-in model only"
+    "Generated sound and a stand-in model only",
+    "Owner library over SMB: 35 videos, 41 minutes, in 9.2 min without a problem. FFmpeg read 1 to 18 % of six files to get their sound. The words are not usable yet: the model guesses the language, and it guessed English for footage in another language, see HANDOFF.md"
    ]
   },
   {
@@ -838,7 +840,8 @@
    "blockers": [],
    "evidence": [
     "tools/speech_model: 7 tests on Python 3.12 and 3.13 with a stand-in for the model. Never downloads, leaves out parts without speech, answers follow the contract",
-    "No real model was run. Imitated engine noise passes the speech filter for about half a second, so invented words are possible"
+    "No real model was run. Imitated engine noise passes the speech filter for about half a second, so invented words are possible",
+    "Owner computer, whisper large-v3 turbo (revision 0a363e91, MIT, 1.62 GB, checksum matches), int8 on the processor: all words of a generated English voice were right, also with noise as loud as the voice. Silence, hiss and wind gave no words, but imitated engine noise gave one invented word, so check.py stops there. About 14 s of work per minute of varied speech; more threads do not help. check.py repeats one sound and so shows about 34 s"
    ]
   },
   {
@@ -1083,7 +1086,7 @@
    "blockers": [],
    "evidence": [
     "GitHub Windows runner at 05f7594: unpacked in a folder with spaces and accents, without FFmpeg, setup twice, icon, page, folder window library and demo work. Nothing uploaded",
-    "Not tried on the owner's computer. Licence texts of some parts of Python are missing"
+    "Owner computer, 27 December 2026: built there, and tools/windows/check.py passed with its own desktop folder and an empty catalogue. Licence texts of some parts of Python are missing"
    ]
   },
   {

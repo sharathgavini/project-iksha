@@ -1,39 +1,36 @@
 {
  "schema_version": 1,
- "checkpoint": 33,
- "outcome": "Speech search with a separate program for the model, and a Windows folder with its own Python",
+ "checkpoint": 34,
+ "outcome": "Whole library searchable by picture. First real speech model tried; its language guess fails. The Windows folder works on the owner's computer. No program change",
  "branch": "claude/hopeful-ramanujan-e8auqz",
- "verified_base": "05f7594",
+ "verified_base": "ac5405d",
  "task_ids": [
+  "V04",
   "V04.1",
-  "V04.2",
-  "V04.3",
   "V04.4",
   "O03.1"
  ],
  "commands": [
-  "uv run pytest, one process per test file, Python 3.12 and 3.13, and as a user without root rights",
-  "uv run --project tools/speech_model --group test pytest tools/speech_model",
-  "python tools/windows/build.py and check.py on GitHub (job windows-setup)",
-  "uv run python tools/check_ledger.py"
+  "pytest, one process per test file, Windows, Python 3.12",
+  "tools/speech_model/check.py with a generated voice",
+  "tools/windows/build.py and check.py",
+  "python tools/check_ledger.py"
  ],
  "results": [
-  "Linux, Python 3.12 and 3.13: 344 tests, 336 passed, 8 skipped because they need Windows or a user without root rights",
-  "Speech program: 7 passed",
-  "The Windows folder works on a GitHub Windows runner at 05f7594",
-  "Browser check of the Find page at two widths without errors",
-  "The run over the owner's whole library, started on 27 December 2026 at 12:52, is not recorded here yet",
-  "At 1dcc45a and 0eef71a the Windows tests hung: FFmpeg 9.1 can hang when it writes AAC sound that becomes silent. Only a test did that. Media and speech tests also pass on Linux with FFmpeg 9.1"
+  "Windows, Python 3.12: all test files pass",
+  "Owner computer, 27 December 2026: the model looked at the whole library in 5.0 h, 18,876 of 18,884 videos, 281 hours, 256,949 moments. Catalogue 0.72 GB, quick_check ok. First search 6.1 s, later ones 1.0 s. 53 videos have places where no picture can be read, 23 minutes in total; a second try failed in the same places, so it was not the drive",
+  "Owner computer, whisper large-v3 turbo (revision 0a363e91, MIT, 1.62 GB, checksum matches), int8 on the processor: all words of a generated English voice were right, also with noise as loud as the voice. Silence, hiss and wind gave no words, but imitated engine noise gave one invented word, so check.py stops there. About 14 s of work per minute of varied speech; more threads do not help. check.py repeats one sound and so shows about 34 s",
+  "Owner library over SMB: 35 videos, 41 minutes, in 9.2 min without a problem. FFmpeg read 1 to 18 % of six files to get their sound. The words are not usable yet: the model guesses the language, and it guessed English for footage in another language, see HANDOFF.md",
+  "At ac5405d, which changed only notes, one GitHub job (Windows, Python 3.12) failed. The same program code passed there at 783c57d"
  ],
  "skipped_checks": [
-  "Any real speech model: words, Hindi, wind, engine noise, speed",
-  "Sound read over the network",
-  "The Windows folder on the owner's computer",
   "Real footage: whether the hints are right, and speed on the NAS",
   "The folder window on a real desktop",
   "Dates and previews of real files checked by eye",
   "Accuracy of the models on the owner's footage",
-  "HDR and 360 video"
+  "HDR and 360 video",
+  "Speech in the owner's language: which words are right",
+  "Wind and engine noise of a real ride"
  ],
  "remaining_risks": [
   "On storage that records no change time, such as FAT cards, an edit that keeps size and date is found only by iksha fingerprint --full",
@@ -42,9 +39,9 @@
   "The duplicate report checks each listed copy live, which may be slow on a disconnected share",
   "A different volume mounted at the same path is reconciled as if its files replaced the old ones; history is kept",
   "A bind mount of a folder nested inside a source is not recognised as overlapping the state folder",
-  "At 08b8d1c one GitHub job (Linux, Python 3.13) failed. The same program code passed at d2631b6 and in three rounds on Windows with 3.13. One test is probably unstable; which one is not known, because the log needs a sign-in",
+  "At 08b8d1c one GitHub job (Linux, Python 3.13) failed. The same program code passed at d2631b6 and in three rounds on Windows with 3.13. It happened again on Windows at ac5405d. One test is probably unstable; which one is not known, because the log needs a sign-in",
   "Scores of right and wrong results are the same on average (0.154 and 0.153), so Iksha cannot tell by a score that nothing fits",
   "FFmpeg can end without an error when a drive stops in the middle. speech.py checks for it, footage.py does not"
  ],
- "next_step": "Owner's computer, after the run over the whole library: download the turbo speech model that the owner chose, then run tools/speech_model/check.py"
+ "next_step": "Read the owner's answer to the ten speech clips. Then add a language setting to the speech program, and ask before downloading another model"
 }
