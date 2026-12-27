@@ -105,11 +105,43 @@ def test_icon(media, db, state, tmp_path, capsys):
     assert main(["--state", str(tmp_path / "typo"), "shortcut", "--folder", str(folder)]) == 1
     for _ in range(2):  # Made again after an update.
         assert main(["--state", str(state), "shortcut", "--folder", str(folder)]) == 0
-    text = (folder / "Iksha.cmd").read_bytes().decode()
-    assert os.path.abspath(state).replace("%", "%%") in text and text.count("\r\n") == text.count("\n")
-    (folder / "Iksha.cmd").write_text("mine")
+    text = (folder / desktop.ICON_NAME).read_bytes().decode()
+    assert desktop.start_command(state) in text and (os.name != "nt" or text.count("\r\n") == text.count("\n"))
+    (folder / desktop.ICON_NAME).write_text("mine")
     assert main(["--state", str(state), "shortcut", "--folder", str(folder)]) == 1
-    assert (folder / "Iksha.cmd").read_text() == "mine"
+    assert (folder / desktop.ICON_NAME).read_text() == "mine"
+
+
+def test_the_icon_with_the_old_name_is_replaced(db, state, tmp_path):
+    folder, old = tmp_path, tmp_path / desktop.OLD_NAME
+    icon = desktop.make_icon(str(state), folder)
+    old.write_bytes(icon.read_bytes())
+    icon.unlink()
+    assert make_new_icon(tmp_path / "second", folder) == 1 and old.exists()  # It opens another catalogue.
+    assert make_new_icon(state, folder) == 0 and icon.exists() and not old.exists()
+    old.write_text("mine")
+    assert make_new_icon(state, folder) == 0 and old.read_text() == "mine"
+
+
+@pytest.mark.skipif(os.name == "nt", reason="needs a system with sh")
+def test_icon_starts_iksha_on_a_mac(db, state, tmp_path):
+    folder = tmp_path / "it's a desk"
+    folder.mkdir()
+    icon = desktop.make_icon(str(state), folder)
+    icon.write_text(icon.read_text().replace(" start\n", " summary\n"))
+    done = subprocess.run([str(icon)], cwd=folder, capture_output=True, timeout=60)
+    assert done.returncode == 0 and b"Catalogue" in done.stdout, done
+
+
+def test_a_mac_opens_the_page_without_showing_the_address(tmp_path, monkeypatch):
+    seen = []
+    monkeypatch.setattr(desktop.os, "name", "posix")
+    monkeypatch.setattr(desktop.sys, "platform", "darwin")
+    monkeypatch.setattr(desktop.subprocess, "run", lambda words, check: seen.append((words, Path(words[1]).read_text()))
+                        or subprocess.CompletedProcess(words, 0))
+    assert desktop.open_page("http://127.0.0.1:1/?token=secret", tmp_path)
+    [(words, page)] = seen
+    assert "secret" not in " ".join(words) and "token=secret" in page
 
 
 def make_new_icon(state, folder):
@@ -120,7 +152,7 @@ def make_new_icon(state, folder):
 def test_a_new_icon_needs_no_catalogue(tmp_path, capsys):
     state, folder = tmp_path / "new state", tmp_path / "desk"
     assert make_new_icon(state, folder) == 0
-    assert f'--state "{os.path.abspath(state)}" start' in (folder / "Iksha.cmd").read_text("utf-8")
+    assert desktop.start_command(state) in (folder / desktop.ICON_NAME).read_text("utf-8")
     db = open_catalogue(state)
     assert db.execute("SELECT count(*) FROM roots").fetchone()[0] == 0
     db.close()
@@ -140,22 +172,22 @@ def test_a_new_icon_keeps_an_existing_catalogue(media, db, state, tmp_path, caps
 def test_without_new_a_missing_catalogue_is_still_an_error(tmp_path, capsys):
     assert main(["--state", str(tmp_path / "typo"), "shortcut", "--folder", str(tmp_path)]) == 1
     assert "no catalogue" in capsys.readouterr().err
-    assert not (tmp_path / "typo").exists() and not (tmp_path / "Iksha.cmd").exists()
+    assert not (tmp_path / "typo").exists() and not (tmp_path / desktop.ICON_NAME).exists()
 
 
 def test_a_new_icon_never_hides_another_catalogue(db, state, tmp_path, capsys):
     """Setup on a computer that already uses Iksha must not lead to an empty library."""
     folder = tmp_path / "desk"
     assert make_new_icon(state, folder) == 0
-    icon = (folder / "Iksha.cmd").read_bytes()
+    icon = (folder / desktop.ICON_NAME).read_bytes()
     assert make_new_icon(tmp_path / "second", folder) == 1
     assert "another catalogue" in capsys.readouterr().err
-    (folder / "Iksha.cmd").write_text("mine")
+    (folder / desktop.ICON_NAME).write_text("mine")
     assert make_new_icon(tmp_path / "second", folder) == 1
-    assert (folder / "Iksha.cmd").read_text() == "mine" and not (tmp_path / "second").exists()
-    (folder / "Iksha.cmd").write_bytes(icon.replace(sys.executable.encode(), b"/old place/python"))
+    assert (folder / desktop.ICON_NAME).read_text() == "mine" and not (tmp_path / "second").exists()
+    (folder / desktop.ICON_NAME).write_bytes(icon.replace(sys.executable.encode(), b"/old place/python"))
     assert make_new_icon(state, folder) == 0  # The program was moved, but the catalogue is the same.
-    assert (folder / "Iksha.cmd").read_bytes() == icon
+    assert (folder / desktop.ICON_NAME).read_bytes() == icon
 
 
 def test_a_new_icon_says_what_is_missing_without_ffmpeg(tmp_path, monkeypatch, capsys):
@@ -196,10 +228,10 @@ def test_folder_window_is_available_on_windows():
 
 def test_start_works_before_the_first_scan(tmp_path, monkeypatch, capsys):
     opened = []
-    monkeypatch.setattr("iksha.cli.webbrowser.open", lambda address: opened.append(address) or True)
+    monkeypatch.setattr(desktop, "open_page", lambda address, state: opened.append(address) or True)
     monkeypatch.setattr(web.ReviewServer, "serve_forever", lambda self: None)
     assert main(["--state", str(tmp_path / "s"), "start"]) == 0
-    assert (tmp_path / "s").is_dir() and len(opened) == (os.name == "nt")
+    assert (tmp_path / "s").is_dir() and len(opened) == 1
     assert "http://127.0.0.1" in capsys.readouterr().out
 
 

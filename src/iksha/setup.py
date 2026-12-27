@@ -9,6 +9,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import platform
 import shutil
 import subprocess
 import sys
@@ -36,11 +37,21 @@ FILES = {  # Size and SHA-256. The large ones were compared with the page of the
     "onnx/text_model.onnx": (1129469657, "baf12d941beabafafb14f7b4adb38dc15be18681b964a84410ec53d9d65e6293"),
 }
 SPACE = 3_000_000_000
-WINDOWS = os.name == "nt"
-# Size and SHA-256 as the publisher shows them.
-FFMPEG = ("https://github.com/GyanD/codexffmpeg/releases/download/9.1/ffmpeg-9.1-essentials_build.zip", 119467219,
-          "b9bbbb3acece000cbeec994f856649354e52c773807841e78908374b24d658fd")
-PROGRAMS = ("ffmpeg.exe", "ffprobe.exe")
+MAC = "https://github.com/eugeneware/ffmpeg-static/releases/download/b6.1.1/"
+# Version, and for each file its address, size and SHA-256 as the publisher shows them. Elsewhere, for example on Linux,
+# the system brings its own FFmpeg.
+FFMPEG = {
+    ("win32", "AMD64"): ("9.1", [
+        ("https://github.com/GyanD/codexffmpeg/releases/download/9.1/ffmpeg-9.1-essentials_build.zip", 119467219,
+         "b9bbbb3acece000cbeec994f856649354e52c773807841e78908374b24d658fd")]),
+    ("darwin", "arm64"): ("6.1.1", [
+        (MAC + "ffmpeg-darwin-arm64", 45568216, "a90e3db6a3fd35f6074b013f948b1aa45b31c6375489d39e572bea3f18336584"),
+        (MAC + "ffprobe-darwin-arm64", 45528808, "bb2db6f5d8cef919da12fbf592119a987202a8c060a886f3cab091f9cab90b64")]),
+    ("darwin", "x86_64"): ("6.1.1", [
+        (MAC + "ffmpeg-darwin-x64", 78862176, "ebdddc936f61e14049a2d4b549a412b8a40deeff6540e58a9f2a2da9e6b18894"),
+        (MAC + "ffprobe-darwin-x64", 78780408, "fa3add0ce901f7241abe0dfc0155d958fc834aca3f8ce61f87cc712ae669c1e0")]),
+}.get((sys.platform, platform.machine()))
+PROGRAMS = ("ffmpeg", "ffprobe", "ffmpeg.exe", "ffprobe.exe")
 
 
 class SetupError(Exception):
@@ -109,15 +120,27 @@ def try_program(file: Path) -> None:
         raise SetupError(f"{file.name} does not start on this computer, so FFmpeg was not set up.") from error
 
 
+def unpack(file: Path, ready: Path) -> None:
+    """Only the two programs and their licence, and never at a place that a zip chooses."""
+    if file.suffix != ".zip":
+        os.replace(file, ready / file.name.split("-", 1)[0])
+        return
+    with zipfile.ZipFile(file) as packed:
+        for name in packed.namelist():
+            if (short := name.rsplit("/", 1)[-1]) in (*PROGRAMS, "LICENSE", "README.txt"):
+                with packed.open(name) as source, open(ready / short, "wb") as out:
+                    shutil.copyfileobj(source, out)
+
+
 def install_ffmpeg(state: Path, ask: Callable[[str], str]) -> None:
     """FFmpeg for Iksha only. An installed one is always kept and used."""
-    if not WINDOWS or has_ffmpeg():
+    if FFMPEG is None or has_ffmpeg():
         return
-    url, size, expected = FFMPEG
+    version, files = FFMPEG
     folder, work = state / "ffmpeg", state / "ffmpeg-download"
     print("FFmpeg is missing. Iksha needs it for previews, for dates and lengths of videos, and to see what videos show.\n\n"
-          f"  Program   FFmpeg 9.1, licence GPL version 3, {size / 1e6:.0f} MB to download\n"
-          f"  From      {url}\n"
+          f"  Program   FFmpeg {version}, licence GPL, {sum(size for _, size, _ in files) / 1e6:.0f} MB to download\n"
+          f"  From      {files[0][0]}\n"
           f"  Goes to   {folder}\n\n"
           "Only Iksha uses it. It is not installed for the whole computer.")
     if not agreed(ask):
@@ -127,21 +150,29 @@ def install_ffmpeg(state: Path, ask: Callable[[str], str]) -> None:
     shutil.rmtree(ready, ignore_errors=True)
     ready.mkdir(parents=True)
     try:
-        download(url, size, expected, work / "ffmpeg.zip", work / "ffmpeg.zip.part")
-        with zipfile.ZipFile(work / "ffmpeg.zip") as packed:
-            for name in packed.namelist():
-                # Only these files, and never at a place that the zip chooses.
-                if (short := name.rsplit("/", 1)[-1]) in (*PROGRAMS, "LICENSE", "README.txt"):
-                    with packed.open(name) as source, open(ready / short, "wb") as out:
-                        shutil.copyfileobj(source, out)
+        for url, size, expected in files:
+            file = work / url.rsplit("/", 1)[-1]
+            if not (file.exists() and digest(file) == expected):
+                download(url, size, expected, file, work / f"{file.name}.part")
+        for url, _, _ in files:
+            unpack(work / url.rsplit("/", 1)[-1], ready)
         for program in PROGRAMS:
-            try_program(ready / program)
+            if (file := ready / program).exists():
+                file.chmod(0o755)
+                try_program(file)
         shutil.rmtree(folder, ignore_errors=True)  # Only an incomplete one can be here.
         os.replace(ready, folder)
     finally:
-        if not (work / "ffmpeg.zip.part").exists():  # An interrupted download is kept, to continue it.
+        if not list(work.glob("*.part")):  # An interrupted download is kept, to continue it.
             shutil.rmtree(work, ignore_errors=True)
     print("FFmpeg works.\n")
+
+
+def no_model_here() -> str | None:
+    """The program that runs the model exists only for newer Macs."""
+    if sys.platform == "darwin" and (platform.machine() != "arm64" or int(platform.mac_ver()[0].split(".")[0]) < 14):
+        return "The search by picture needs a Mac with an Apple chip and macOS 14 or newer. Everything else works on this Mac."
+    return None
 
 
 def make_environment(folder: Path) -> Path:
@@ -181,6 +212,9 @@ def try_model(settings: dict) -> None:
 
 
 def install(state: Path, ask: Callable[[str], str]) -> int:
+    if reason := no_model_here():
+        print(reason)
+        return 0
     folder = state / "picture-search"
     model, environment, parts = folder / "model", folder / "environment", folder / "download"
     settings = read_settings(state)

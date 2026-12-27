@@ -68,8 +68,8 @@ def setup(source, monkeypatch, tmp_path):
     monkeypatch.setattr(module, "SOURCE", source.address)
     monkeypatch.setattr(module, "FILES", {n: (len(d), hashlib.sha256(d).hexdigest()) for n, d in FILES.items()})
     monkeypatch.setattr(module, "SPACE", 1000)
-    monkeypatch.setattr(module, "WINDOWS", False)  # Tests of FFmpeg switch this on.
-    monkeypatch.setattr(module, "FFMPEG", (source.address + "ffmpeg.zip", len(FFMPEG), hashlib.sha256(FFMPEG).hexdigest()))
+    monkeypatch.setattr(module, "FFMPEG", None)  # Tests of FFmpeg change this.
+    monkeypatch.setattr(module, "no_model_here", lambda: None)
 
     def packages(folder):
         module.made.append(folder)
@@ -186,9 +186,9 @@ def test_the_page_names_the_setup_file_if_there_is_one(state, monkeypatch, tmp_p
 # FFmpeg
 
 @pytest.fixture
-def without_ffmpeg(setup, monkeypatch, tmp_path):
-    """A Windows computer that has no FFmpeg yet. The files in the zip are not real programs."""
-    monkeypatch.setattr(setup, "WINDOWS", True)
+def without_ffmpeg(setup, source, monkeypatch, tmp_path):
+    """A computer that has no FFmpeg yet. The files are not real programs."""
+    monkeypatch.setattr(setup, "FFMPEG", ("9.1", [(source.address + "ffmpeg.zip", len(FFMPEG), hashlib.sha256(FFMPEG).hexdigest())]))
     monkeypatch.setenv("PATH", str(tmp_path / "nothing"))
     monkeypatch.delenv("IKSHA_FFMPEG", raising=False)
     monkeypatch.delenv("IKSHA_FFPROBE", raising=False)
@@ -213,6 +213,23 @@ def test_ffmpeg_is_downloaded_after_its_own_question(without_ffmpeg, source, sta
     assert not list(tmp_path.rglob("evil.exe")) and not list(Path(state).rglob("*.zip*"))
     text = capsys.readouterr().out
     assert "GPL" in text and source.address in text and "MB" in text
+
+
+def test_ffmpeg_for_a_mac_is_two_separate_files(without_ffmpeg, source, state, monkeypatch):
+    files = {"ffmpeg-darwin-arm64": b"m" * 5000, "ffprobe-darwin-arm64": b"p" * 4000}
+    source.files.update(files)
+    monkeypatch.setattr(without_ffmpeg, "FFMPEG", ("6.1.1", [
+        (source.address + n, len(d), hashlib.sha256(d).hexdigest()) for n, d in files.items()]))
+    assert answers(without_ffmpeg, state, "yes", "no") == 1
+    folder = Path(state) / "ffmpeg"
+    assert {f.name: f.read_bytes() for f in folder.iterdir()} == {"ffmpeg": b"m" * 5000, "ffprobe": b"p" * 4000}
+    assert os.name == "nt" or os.access(folder / "ffmpeg", os.X_OK)
+
+
+def test_an_old_mac_works_without_the_model(setup, source, state, monkeypatch, capsys):
+    monkeypatch.setattr(setup, "no_model_here", lambda: "needs a newer Mac")
+    assert setup.run(state) == 0
+    assert source.asked == [] and not (Path(state) / SETTINGS_FILE).exists() and "newer Mac" in capsys.readouterr().out
 
 
 def test_no_to_ffmpeg_still_offers_the_model(without_ffmpeg, source, state, capsys):

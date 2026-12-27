@@ -169,7 +169,7 @@ With 163,000 generated entries the library view takes about six seconds to build
 - **Cost:** more memory while the page is open. During a long job, new results can show up to a minute late. A copy that disappears may still look reachable for ten minutes. Nothing is deleted based on this.
 
 ### A small file starts Iksha with a double-click
-`iksha shortcut` puts `Iksha.cmd` on the Windows desktop. It opens a small window and the browser. Closing the window stops Iksha.
+`iksha shortcut` puts `Project Iksha.cmd` on the Windows desktop, or `Project Iksha.command` on that of a Mac. It opens a small window and the browser. Closing the window stops Iksha.
 - **Alternative:** an installer or a packaged program. That is ticket O03, and needs signing and a clean Windows test.
 - **Limit:** the icon points at the folder where Iksha is now. After moving that folder, run `iksha shortcut` again.
 - **Browser:** it opens on its own only on Windows. On shared Linux computers other users could read the private address in the process list.
@@ -275,6 +275,15 @@ Iksha itself opens no outside connection in local mode. This was tested with the
 - **Reachable only from this computer.** It needs the private link that `iksha review` prints, which stops working when you close the page server. Pages refer to files by number, so a request cannot ask for an arbitrary path.
 - **No web framework.** There is nothing to build or update, and no outside code runs beside your media. The cost is more handwritten code. Reconsider this if the interface grows a timeline editor.
 - **Clips are saved as times, not as new files.** Nothing is re-encoded and edits are instant. Exporting a clip is not built.
+
+## Installing
+
+### One command, one folder
+`install.ps1` and `install.sh` get a fixed version of `uv`, check its fingerprint, and let it install Iksha with its own Python into one folder. The owner chose this instead of Docker and a zip.
+- **Why `uv`:** it brings the right Python for each system, so Iksha needs no built program per system.
+- **Failure:** if a download breaks off, nothing is selected and the command can run again. Iksha has to be closed during an update.
+- **Trust:** a person has to trust a command from the internet. The files are short so that they can be read first.
+- **Limits:** the search by picture needs a Mac with an Apple chip and macOS 14. FFmpeg for Mac is version 6.1.1, because its publisher has no newer fixed one.
 
 ## Windows folder
 

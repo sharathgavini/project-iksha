@@ -103,15 +103,15 @@ def main(archive: Path) -> None:
         assert "new, empty catalogue" in text and "FFmpeg is not installed" in text and "Set up picture search.cmd" in text and "Setup is done" in text
         assert catalogue.is_file()
         assert "Kept the catalogue" in run(setup, env, folder)
-        icon = desktop / "Iksha.cmd"
+        icon = desktop / "Project Iksha.cmd"
         assert str(python).replace("%", "%%") in icon.read_text("utf-8")
 
         print("== Setup keeps a file of someone else and reports the failure", flush=True)
         other = Path(temp, "other")
         other.mkdir()
-        (other / "Iksha.cmd").write_text("mine")
+        (other / "Project Iksha.cmd").write_text("mine")
         text = run(double_click(folder / "Setup.cmd", "--folder", other), env, folder, expect=1)
-        assert "Setup did not finish" in text and (other / "Iksha.cmd").read_text() == "mine"
+        assert "Setup did not finish" in text and (other / "Project Iksha.cmd").read_text() == "mine"
 
         print("== The icon opens the page before the first scan", flush=True)
         check_page(double_click(icon), env, desktop)

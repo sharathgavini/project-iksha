@@ -8,7 +8,6 @@ import os
 import sys
 import tempfile
 import time
-import webbrowser
 from pathlib import Path
 
 from . import desktop, duplicates, fixture, library, paths, providers, report, suggest, web
@@ -324,7 +323,7 @@ def do_setup(args) -> int:
 def do_start(args) -> int:
     """Like review, but it also works before the first scan and opens the browser."""
     open_catalogue(args.state, create=True).close()
-    return serve(args.state, 0, browser=os.name == "nt")  # Elsewhere other users could see the address in the process list.
+    return serve(args.state, 0, browser=True)
 
 
 def do_review(args) -> int:
@@ -335,7 +334,7 @@ def do_review(args) -> int:
 def serve(state: str, port: int, browser: bool = False) -> int:
     server = web.serve(state, port)
     print(f"Review interface, reachable from this computer only: {server.address}")
-    if browser and webbrowser.open(server.address):
+    if browser and desktop.open_page(server.address, state):
         print("Iksha is open in your browser. Keep this window open. Close it to stop Iksha.")
     else:
         print("Open this address in your browser. Press Ctrl-C to stop.")
@@ -345,6 +344,7 @@ def serve(state: str, port: int, browser: bool = False) -> int:
         print("\nStopped")
     finally:
         server.close()
+        Path(state, desktop.OPEN_PAGE).unlink(missing_ok=True)
     return 0
 
 
@@ -545,7 +545,7 @@ def parser() -> argparse.ArgumentParser:
     command("start", do_start, "open Iksha in the browser, also before the first scan", as_json=False)
     prepare = command("setup", do_setup, "get FFmpeg and the model for the search by picture, after asking", as_json=False)
     prepare.add_argument("--yes", action="store_true", help="answer every question with yes")
-    icon = command("shortcut", do_shortcut, "make a desktop icon that starts Iksha (Windows)", as_json=False)
+    icon = command("shortcut", do_shortcut, "make a desktop icon that starts Iksha (Windows and Mac)", as_json=False)
     icon.add_argument("--folder", help="where to put it (default: the desktop)")
     icon.add_argument("--new", action="store_true", help="also create an empty catalogue if there is none")
     made = command("fixture", do_fixture, "generate a synthetic media tree", as_json=False)
