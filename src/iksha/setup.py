@@ -77,8 +77,9 @@ def download(url: str, size: int, expected: str, target: Path, part: Path) -> No
                     while done <= size and (block := answer.read(1 << 20)):
                         out.write(block)
                         done += len(block)
-                        print(f"\r  {target.name}: {done / 1e6:,.1f} of {size / 1e6:,.1f} MB", end="", flush=True)
-            print()
+                        if sys.stdout.isatty():  # In a log, every step would be a line.
+                            print(f"\r  {target.name}: {done / 1e6:,.1f} of {size / 1e6:,.1f} MB", end="", flush=True)
+            print(f"\r  {target.name}: {done / 1e6:,.1f} of {size / 1e6:,.1f} MB")
         except OSError as error:
             raise SetupError(f"\nThe download stopped: {error}. Start this setup again to continue it.") from error
         if done < size:

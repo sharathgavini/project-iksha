@@ -5,10 +5,12 @@ import http.server
 import io
 import json
 import os
+import runpy
 import shutil
 import subprocess
 import sys
 import threading
+import types
 import zipfile
 from pathlib import Path
 
@@ -307,3 +309,24 @@ def test_the_package_brings_the_model_program(tmp_path):
     with zipfile.ZipFile(wheel) as packed:
         for name in ("picture_model.py", "requirements.txt"):
             assert packed.read(f"iksha/picture_model/{name}") == (TOOL / name).read_bytes()
+
+
+def test_the_model_runs_without_a_usable_graphics_card(monkeypatch, tmp_path):
+    """Windows offers the interface for graphics cards even if there is none. Then opening the model fails."""
+    asked = []
+
+    def session(file, options, providers):
+        asked.append(providers)
+        if "DmlExecutionProvider" in providers:
+            raise RuntimeError("no graphics card")
+        return "ready"
+    runtime = types.SimpleNamespace(
+        disable_telemetry_events=lambda: None, SessionOptions=types.SimpleNamespace, InferenceSession=session,
+        ExecutionMode=types.SimpleNamespace(ORT_SEQUENTIAL=0),
+        get_available_providers=lambda: ["DmlExecutionProvider", "CPUExecutionProvider"])
+    for name, module in {"onnxruntime": runtime, "numpy": types.SimpleNamespace(ndarray=object), "PIL": types.SimpleNamespace(Image=None),
+                         "tokenizers": types.SimpleNamespace(Tokenizer=None)}.items():
+        monkeypatch.setitem(sys.modules, name, module)
+    program = runpy.run_path(str(TOOL / "picture_model.py"))
+    assert program["open_model"](tmp_path, use_gpu=True) == {"vision": "ready", "text": "ready"}
+    assert asked[0][0] == "DmlExecutionProvider" and asked[-1] == ["CPUExecutionProvider"]

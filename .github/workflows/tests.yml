@@ -93,8 +93,8 @@ jobs:
           path: state/picture-search/model
           key: model-${{ runner.os }}-${{ hashFiles('src/iksha/setup.py') }}
       - if: runner.os == 'Windows'
-        shell: powershell
-        run: Get-Content -Raw install.ps1 | Invoke-Expression 2>&1 | Tee-Object install.txt
+        shell: bash
+        run: powershell -NoProfile -ExecutionPolicy Bypass -Command "Get-Content -Raw install.ps1 | Invoke-Expression" 2>&1 | tee install.txt
       - if: runner.os == 'macOS'
         shell: bash
         run: cat install.sh | sh 2>&1 | tee install.txt

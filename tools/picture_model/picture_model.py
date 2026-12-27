@@ -22,6 +22,24 @@ ort.disable_telemetry_events()
 WORDS = {"clip": (77, "<|endoftext|>", "a photo of {}"), "siglip": (64, "<pad>", "this is a photo of {}.")}
 
 
+def open_model(folder: Path, use_gpu: bool) -> dict[str, ort.InferenceSession]:
+    options = ort.SessionOptions()
+    options.enable_mem_pattern = False  # DirectML needs both of these.
+    options.execution_mode = ort.ExecutionMode.ORT_SEQUENTIAL
+    options.log_severity_level = 4
+
+    def start(providers: list[str]) -> dict[str, ort.InferenceSession]:
+        return {part: ort.InferenceSession(str(folder / f"{part}_model.onnx"), options, providers=providers)
+                for part in ("vision", "text")}
+
+    if use_gpu and "DmlExecutionProvider" in ort.get_available_providers():
+        try:
+            return start(["DmlExecutionProvider", "CPUExecutionProvider"])
+        except Exception:  # Windows offers DirectML also without a usable graphics card. The processor is slower but works.
+            pass
+    return start(["CPUExecutionProvider"])
+
+
 class Model:
     def __init__(self, folder: Path, use_gpu: bool = True):
         self.family = "clip" if json.loads((folder / "config.json").read_text("utf-8"))["model_type"] == "clip" else "siglip"
@@ -30,13 +48,7 @@ class Model:
         length, filler, self.sentence = WORDS[self.family]
         self.words.enable_truncation(length)
         self.words.enable_padding(length=length, pad_id=self.words.token_to_id(filler), pad_token=filler)
-        options = ort.SessionOptions()
-        options.enable_mem_pattern = False  # DirectML needs both of these.
-        options.execution_mode = ort.ExecutionMode.ORT_SEQUENTIAL
-        options.log_severity_level = 4
-        wanted = ["DmlExecutionProvider"] * use_gpu + ["CPUExecutionProvider"]
-        self.runs = {part: ort.InferenceSession(str(folder / f"{part}_model.onnx"), options, providers=[
-            p for p in wanted if p in ort.get_available_providers()]) for part in ("vision", "text")}
+        self.runs = open_model(folder, use_gpu)
 
     def _run(self, part: str, inputs: dict) -> np.ndarray:
         run = self.runs[part]

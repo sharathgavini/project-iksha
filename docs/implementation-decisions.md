@@ -262,6 +262,11 @@ If the chosen provider fails, that step stops for the run. Iksha never tries ano
 - **Alternative:** put the model into the Windows folder. That needs no internet, but makes the folder about 80 times larger, and we would pass on the model ourselves.
 - **Limit:** if the page of the publisher disappears, new setups fail. Existing ones keep working.
 
+### Without a usable graphics card the processor runs the model
+Windows offers its interface for graphics cards even on a computer without one, and then the model cannot be opened. The program tries the graphics card first and then uses the processor.
+- **Measured on the owner's computer:** 209 pictures per second with the graphics card, 27 with the processor. The numbers they give agree.
+- **Limit:** Iksha does not say yet that it uses the slower way.
+
 ### The model library may not report its use
 ONNX Runtime tells Windows by default how it is used, and Windows may send that to Microsoft. `picture_model.py` switches this off before it loads a model.
 - **Limit:** this was found by reading its privacy notes on 27 December 2026. Earlier runs had it on. What Windows sent, if anything, is not known.
