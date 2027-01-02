@@ -1,6 +1,6 @@
 # Handoff: continue from here
 
-For the next coding session. Written on 27 December 2026 at checkpoint 43. Follow `AGENTS.md` first. If this file and the code disagree, trust the code and correct this file.
+For the next coding session. Written on 27 December 2026 at checkpoint 44. Follow `AGENTS.md` first. If this file and the code disagree, trust the code and correct this file.
 
 ## What we want to achieve
 
@@ -44,7 +44,7 @@ On 27 December 2026 the owner said: "I don't need that capability altogether." I
 - **First release (D01), decided by the owner on 27 December 2026:** "The first release finds moments in my own videos by words and pictures, and saves them as clips. Duplicate review is included as it is now, but not developed further." It includes an easy setup for the picture model. Not included: clip export.
 - **Installing, decided by the owner on 27 December 2026:** a standalone setup with one command, for Windows (`install.ps1`) and Mac (`install.sh`). No Docker, and no zip. Do not propose them again. Everything goes into one folder. `iksha setup` (`src/iksha/setup.py`) gets FFmpeg and the picture model after asking. The `install` job on GitHub runs both files on clean machines. `install.*` name this branch as their source, and also show the address of `uninstall.*` on this branch. Change both to `main` after the merge.
 - **FFmpeg:** the owner chose on 27 December 2026 that the same setup downloads it, with a fixed version and its own question. Built and tried with the real download. It goes next to the catalogue, and an installed FFmpeg is always used first.
-- **Approval:** go through the finished tickets with the owner in small groups, first those that the owner uses every day. The owner chose this on 27 December 2026. Accepted: listing the library (I02, I03, I04), duplicates (C01 to C04), Library page and clips (H01, R02), models and privacy (A01, A02, A05, A06, T01). They stay open until D02 to D04 and D07 are decided. Not shown to the owner yet: I01, I05 to I10 and the Review page (R03).
+- **Approval:** go through the finished tickets with the owner in small groups, first those that the owner uses every day. The owner chose this on 27 December 2026. Accepted: listing the library (I02, I03, I04), duplicates (C01 to C04), Library page and clips (H01, R02), models and privacy (A01, A02, A05, A06, T01). Listing and reuse (I01, I05 to I10) were accepted too. They stay open until D02 to D04 and D07 are decided. Not accepted yet: the Review page (R03).
 - **V05 is skipped:** the owner does not want to hide used moments now. Do not propose it again.
 - **In the cloud, 27 December 2026 (checkpoint 43):**
   1. Mac jobs: all nine GitHub jobs passed at `ff28808`, three of them on Macs. GitHub often has no free Mac and cancels such jobs after 15 minutes. Then the next push starts them again. An Intel Mac (`macos-15-intel`) is no way out: installing FFmpeg took more than 10 minutes there. Homebrew's FFmpeg cannot write Vorbis sound, so the generated video uses Opus.
@@ -52,6 +52,7 @@ On 27 December 2026 the owner said: "I don't need that capability altogether." I
   3. Done: the Find page says when the processor does the work.
   4. Done: `uninstall.ps1` and `uninstall.sh`. The installation shows how to update and how to remove at its end. The `install` job on GitHub now also updates and removes Iksha (`tools/check_remove.py`). Passed on a Mac at `99f6946` and on Windows at `b052a44`.
   5. Done: the owner accepted I01 and I05 to I10 on 27 December 2026. The cloud list is finished.
+- **New page design, asked for by the owner on 2 January 2027:** "The UI has to be rich, clean, modern, transparent should offer both light and dark mode and offer all intuitive features without being heavy on the browser." Navigation has to be very smooth. `design/mock.html` is a mock that can be clicked, `design/spec.md` the proposal with the order of work. Waiting for the owner's answer. Do not change the real page before that.
 - **Only on the owner's computer:** scanning the library again (one new folder waits for it), updating the owner's own Iksha (it is still at `671bccb`), the Review page on real videos (R03), and removing the trial folders. Ask before each.
 
 ### Later
