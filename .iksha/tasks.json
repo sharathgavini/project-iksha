@@ -1699,7 +1699,8 @@
     "Real videos on the owner's computer"
    ],
    "evidence": [
-    "tests/test_highlights.py: made-up pictures and one generated video with a stand-in model. Best scenes first, dark and accidental parts never suggested, every second accounted for, also with gaps and for 10 hours. 30 minutes take 0.14 s. Checked in Chromium. Quality on real footage is not known"
+    "tests/test_highlights.py: made-up pictures and one generated video with a stand-in model. Best scenes first, dark and accidental parts never suggested, every second accounted for, also with gaps and for 10 hours. 30 minutes take 0.14 s. Checked in Chromium. Quality on real footage is not known",
+    "Also for all videos of an event, compared with each other, 2 January 2027. 300 made-up videos of 54 s take 1.8 s, 1,000 take 6 s. Checked in Chromium, light and dark, 390 and 1280 px"
    ]
   },
   {

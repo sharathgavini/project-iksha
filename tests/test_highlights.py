@@ -49,7 +49,11 @@ def measured(length, dark=(), quiet=()):
 
 def plan(length, parts, look=None, about=None, **more):
     at, rows = video(length, parts, **more)
-    return highlights.plan(at, rows, length, SCENES, DULL, about, look)
+    return single(at, rows, length, about, look)
+
+
+def single(at, rows, length, about=None, look=None):
+    return highlights.plan([highlights.Video(at, rows, length, look)], SCENES, DULL, about)
 
 
 def check(result, length):
@@ -105,7 +109,7 @@ def test_gaps_short_and_very_long_videos():
     at, rows = video(400, [])
     gone = [i for i, t in enumerate(at) if 100 < t < 200]
     at, rows = [t for i, t in enumerate(at) if i not in gone], [r for i, r in enumerate(rows) if i not in gone]
-    result = highlights.plan(at, rows, 400, SCENES, DULL, None, None)
+    result = single(at, rows, 400)
     check(result, 400)
     assert any(p["reason"] == "unseen" and p["end"] - p["start"] > 80 for p in result["rest"])
     assert not inside(result, 110, 190)
@@ -116,8 +120,20 @@ def test_gaps_short_and_very_long_videos():
     check(ten_hours, 36000)
     assert len(ten_hours["suggestions"]) == 12 and inside(ten_hours, 18000, 18060)
     assert not any(p["reason"] == "unseen" for p in ten_hours["rest"])
-    one = highlights.plan([5.0], [AXES[0]], 10, SCENES, DULL, None, None)
+    one = single([5.0], [AXES[0]], 10)
     check(one, 10)
+
+
+def test_videos_of_an_event_are_compared_with_each_other():
+    """Alone, a dull video would have a best part too. Next to a good one, that part comes last."""
+    good, tiny = [(40, 80, 0, 1.6), (150, 190, 1, 1.6)], [(0, 20, 2, 3)]
+    videos = [highlights.Video(*video(400, [], seed=2), 400, None), highlights.Video(*video(240, good), 240, measured(240)),
+              highlights.Video(*video(20, tiny), 20, None)]
+    result = highlights.plan(videos, SCENES, DULL, most=24)
+    assert [s["video"] for s in result["suggestions"][:2]] == [1, 1] and result["measured"] is False
+    for n, one in enumerate(videos):
+        check({k: [p for p in result[k] if p["video"] == n] for k in ("suggestions", "rest")}, one.length)
+    assert [p["reason"] for p in result["rest"] if p["video"] == 2] == ["short"]
 
 
 @needs_ffmpeg
@@ -148,6 +164,10 @@ def test_through_the_page(tmp_path, db, state):
         result = client.get(f"/api/highlights?id={number}&about=red")
         check(result, result["duration"])
         assert result["measured"] and inside(result, 60, 105) and math.isclose(result["duration"], 165, abs_tol=1)
+        event = client.get("/api/library")["events"][0]
+        whole = client.get(f"/api/highlights/event?year={event['year']}&event={event['event'].replace(' ', '%20')}&about=red")
+        assert whole["videos"] == 1 and whole["names"] == {str(number): "ride.mp4"} and inside(whole, 60, 105)
+        assert client.send("GET", "/api/highlights/event?year=1&event=none")[0].status == 404
         assert client.send("GET", "/api/highlights?id=999")[0].status == 404
         assert client.get("/api/clips")["items"] == [] and snapshot(root) == before  # A suggestion saves nothing.
     finally:

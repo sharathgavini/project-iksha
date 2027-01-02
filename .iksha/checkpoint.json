@@ -1,9 +1,9 @@
 {
  "schema_version": 1,
- "checkpoint": 46,
- "outcome": "Suggests clips of 30 to 60 seconds from a long video, for social media",
+ "checkpoint": 47,
+ "outcome": "Clip suggestions for a whole event, with its videos compared with each other",
  "branch": "claude/hopeful-ramanujan-e8auqz",
- "verified_base": "d07b03a",
+ "verified_base": "79f6e42",
  "task_ids": [
   "R02.4"
  ],
@@ -13,9 +13,9 @@
   "python tools/check_ledger.py"
  ],
  "results": [
-  "Suggestions: 30 minutes of made-up pictures take 0.14 s, 80 minutes 0.5 s",
-  "Linux, Python 3.12 and 3.13: 373 passed, 9 skipped",
-  "GitHub at d07b03a: all nine jobs passed on Linux, Windows and Mac",
+  "Suggestions: 300 made-up videos of 54 s take 1.8 s, 1,000 take 6 s. One video of 30 minutes takes 0.14 s",
+  "Linux, Python 3.12 and 3.13: 374 passed, 9 skipped",
+  "GitHub at 79f6e42: all nine jobs passed on Linux, Windows and Mac",
   "Owner computer, 27 December 2026: the model looked at the whole library in 5.0 h, 18,876 of 18,884 videos, 281 hours, 256,949 moments. Catalogue 0.72 GB, quick_check ok. First search 6.1 s, later ones 1.0 s. 53 videos have places where no picture can be read, 23 minutes in total; a second try failed in the same places, so it was not the drive",
   "Owner library, 27 December 2026: an independent listing of the NAS found all 163,527 entries of the catalogue with equal sizes. It also found 30 files in one folder that was added after the last scan. No reading problems in three scans"
  ],
@@ -40,5 +40,5 @@
   "One GitHub job (Linux, Python 3.13) failed once at 08b8d1c, for a reason that is not known. That is before the test above existed",
   "Measurements for the Review page from before checkpoint 43 may be cut off. They were not checked again"
  ],
- "next_step": "On the owner's computer: backup, update, then try the suggestions on a few real videos of about 30 minutes and note which ones the owner would post"
+ "next_step": "Ask the owner whether clips should be saved as video files. On the owner's computer: backup, update, then try the suggestions on real events and note which ones the owner would post"
 }

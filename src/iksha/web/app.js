@@ -235,7 +235,8 @@ async function eventPage(year, name, lens = "") {
   const here = eventLink(where.year, where.event);
   return [
     el("p", {}, el("a", { href: "#library" }, "Library"), ` / ${data.year}`),
-    el("h2", { class: "title path" }, data.event),
+    el("div", { class: "heading" }, el("h2", { class: "title path" }, data.event),
+      data.items.some((item) => item.kind === "video") && el("a", { class: "button", href: `#ideas/${year}/${name}` }, "Suggest clips")),
     cameras.length > 1 && el("div", { class: "actions pills" }, ["", ...cameras].map((one) => el("a", {
       class: "button", href: one ? `${here}/${encodeURIComponent(one)}` : here, "aria-current": one === camera ? "true" : null,
     }, one || "All cameras"))),
@@ -265,6 +266,57 @@ async function eventPage(year, name, lens = "") {
   ];
 }
 
+/* ---- Suggested clips of an event ---- */
+
+async function ideasPage(year, name, about = "") {
+  const { events } = await api("/api/library");
+  const newest = events.filter((event) => event.from).sort((a, b) => b.from.localeCompare(a.from));
+  const one = year ? { year: decoded(year), event: decoded(name) } : newest[0];
+  if (!one) return [el("h2", { class: "title" }, "Suggested clips"), empty("Nothing here yet", "Add a folder on the Sources page and press “Read dates”.", el("a", { class: "button main", href: "#overview" }, "Open Sources"))];
+  const link = (event, words) => `#ideas/${encodeURIComponent(event.year)}/${encodeURIComponent(event.event)}${words ? `/${encodeURIComponent(words)}` : ""}`;
+  const picked = newest.findIndex((event) => event.year === one.year && event.event === one.event);
+  const field = el("input", { id: "ideas-words", "aria-label": "What should the clips show?", value: decoded(about), placeholder: "Anything good, or for example: fast descent", maxlength: "300", autocomplete: "off" });
+  const place = el("section", { "aria-label": "Suggestions" });
+  findIdeas(one, decoded(about), place);
+  return [
+    el("p", {}, el("a", { href: eventLink(one.year, one.event) }, one.event)),
+    el("h2", { class: "title" }, "Suggested clips"),
+    el("p", { class: "note" }, "The best parts of 30 to 60 seconds from all videos of one event, for social media. Nothing is saved until you save it."),
+    el("form", { class: "actions", onsubmit: (event) => { event.preventDefault(); go(link(one, field.value.trim())); } },
+      el("select", { id: "ideas-event", "aria-label": "Event", onchange: (event) => go(link(newest[event.target.value], field.value.trim())) },
+        picked < 0 && el("option", { value: "", selected: true }, one.event), newest.map((event, i) => el("option", { value: i, selected: i === picked }, event.event))),
+      field, el("button", { type: "submit", class: "main" }, "Suggest clips")),
+    place,
+  ];
+}
+
+async function findIdeas(one, about, place) {
+  place.replaceChildren(waiting());
+  let data;
+  try {
+    data = await api(`/api/highlights/event?${new URLSearchParams({ year: one.year, event: one.event, about })}`);
+  } catch (error) { data = { ready: false, reason: error.message }; }
+  if (!data.ready) { place.replaceChildren(el("p", { class: "note" }, `Not possible: ${data.reason}.`)); return; }
+  const { suggestions, rest, unseen, names } = data;
+  const time = (part) => `${minutes(part.start)} to ${minutes(part.end)}`;
+  const reasons = new Map();
+  for (const part of rest) reasons.set(part.text, (reasons.get(part.text) || 0) + part.end - part.start);
+  place.replaceChildren(...[
+    el("h3", {}, suggestions.length ? `${count(suggestions.length, "suggestion")} from ${count(data.videos, "video")}, best first` : "No suggestions"),
+    el("p", { class: "note" }, suggestions.length ? "They are guesses: watch them before you use them."
+      : "No part of 30 seconds was clear enough, or the videos are shorter than that. The reasons are below."),
+    suggestions.length > 0 && el("div", { class: "grid" }, suggestions.map((idea, i) => saving(tile({
+      id: idea.content_id, path: names[idea.content_id], at: idea.best, start: idea.start, end: idea.end, title: names[idea.content_id], text: idea.why.join(", "), tag: time(idea), wide: !i && suggestions.length > 4,
+    }), { ...idea, file: { path: names[idea.content_id] } }, "social media"))),
+    unseen.length > 0 && el("p", { class: "note" }, `${count(unseen.length, "video")} of this event not seen yet, so nothing is suggested from there. Press “Let Iksha see videos” on the Find page.`),
+    !data.measured && data.duration > 0 && el("p", { class: "note" }, "Sound and movement were not measured for every video. “Look at videos” on the Review page does that, and the suggestions get better."),
+    rest.length > 0 && el("details", {}, el("summary", {}, `Everything else (${minutes(rest.reduce((sum, part) => sum + part.end - part.start, 0))})`),
+      el("ul", {}, [...reasons].sort((a, b) => b[1] - a[1]).map(([text, long]) => el("li", {}, `${minutes(long)} ${text}`))),
+      grow(el("div", {}), rest, (part) => el("p", { class: "line" }, el("a", { href: `#recording/${part.content_id}/${clock3(part.start)}/${clock3(part.end)}` }, time(part)),
+        el("span", { class: "note path" }, `${names[part.content_id]}: ${part.text}`)))),
+  ].filter(Boolean));
+}
+
 /* ---- Clips ---- */
 
 const SOURCE = {
@@ -276,7 +328,7 @@ async function clipList(label) {
   const chosen = decoded(label);
   const data = await api(`/api/clips${chosen ? `?label=${encodeURIComponent(chosen)}` : ""}`);
   return [
-    el("h2", { class: "title" }, "Clips"),
+    el("div", { class: "heading" }, el("h2", { class: "title" }, "Clips"), el("a", { class: "button", href: "#ideas" }, "Suggest clips")),
     data.labels.length > 0 && el("div", { class: "actions pills" }, el("a", { class: "button", href: "#clips", "aria-current": chosen ? null : "true" }, "All"), data.labels.map((entry) => el("a", {
       class: "button", href: `#clips/${encodeURIComponent(entry.label)}`, "aria-current": entry.label === chosen ? "true" : null,
     }, entry.label, el("span", { class: "muted" }, entry.clips)))),
@@ -386,8 +438,8 @@ function setTheme(name) {
 
 /* ---- From page to page ---- */
 
-const PAGES = { find, review, library, event: eventPage, clock, duplicates, folder, recordings, clips: clipList, overview };
-const SECTION = { event: "library", clock: "library", folder: "overview", duplicates: "overview", recordings: "overview" };
+const PAGES = { find, review, library, event: eventPage, clock, duplicates, folder, recordings, clips: clipList, ideas: ideasPage, overview };
+const SECTION = { ideas: "clips", event: "library", clock: "library", folder: "overview", duplicates: "overview", recordings: "overview" };
 const kept = new Map(); // Pages that were open before, ready to be shown again at the same place.
 let route = null; // The address of the page below an open recording.
 let request = 0;
@@ -533,7 +585,7 @@ async function closeRecording(hash) {
   if (back) back.focus({ preventScroll: true });
   const clear = () => shared(pic, "");
   running ? running.finished.then(clear, clear) : clear();
-  if (stale && !location.hash.startsWith("#find")) render(); // A search stays as it was. Its results do not change.
+  if (stale && !/^#(find|ideas)/.test(location.hash)) render(); // A search stays as it was. Its results do not change.
 }
 
 function step(by) {
@@ -574,7 +626,7 @@ function openMenu() {
   const input = el("input", { "aria-label": "Go to or search", placeholder: "Search, or go to…", autocomplete: "off", oninput: () => list() });
   const rows = el("div", {});
   const close = () => { menu.hidden = true; menu.replaceChildren(); };
-  const places = [...NAV.map(([name, text]) => [text, "Page", () => go(`#${name}`)]), ["Sources", "Page", () => go("#overview")], ["Duplicates", "Page", () => go("#duplicates")],
+  const places = [...NAV.map(([name, text]) => [text, "Page", () => go(`#${name}`)]), ["Sources", "Page", () => go("#overview")], ["Suggested clips", "Page", () => go("#ideas")], ["Duplicates", "Page", () => go("#duplicates")],
     ["All files", "Page", () => go("#recordings")], ...Object.entries(THEMES).map(([name, text]) => [`${text} theme`.replace("computer theme", "computer"), "Look", () => setTheme(name)])];
   let at = 0;
   const list = (from = 0) => {

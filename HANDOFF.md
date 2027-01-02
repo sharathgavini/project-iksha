@@ -1,6 +1,6 @@
 # Handoff: continue from here
 
-For the next coding session. Written on 27 December 2026 at checkpoint 44, updated on 2 January 2027 at checkpoint 46. Follow `AGENTS.md` first. If this file and the code disagree, trust the code and correct this file.
+For the next coding session. Written on 27 December 2026 at checkpoint 44, updated on 2 January 2027 at checkpoint 47. Follow `AGENTS.md` first. If this file and the code disagree, trust the code and correct this file.
 
 ## What we want to achieve
 
@@ -31,7 +31,7 @@ The owner parked the duplicate review on 27 December 2026: "Let's build the solu
 | Clips with labels | Tried with three real videos on a copy of the catalogue. They stay the same after a new scan |
 | Review page (dark, blurry, still, very short videos) | Built. Not tried on real videos |
 | New page (light, dark, clips by dragging, 360 in its app) | Built. Tried only with generated videos in Chromium |
-| Clip suggestions of 30 to 60 s for social media | Built in `highlights.py`. Tried only with generated videos and a stand-in model, so nothing shows yet how good they are on real footage |
+| Clip suggestions of 30 to 60 s for social media, from one video or a whole event | Built in `highlights.py`. Tried only with generated videos and a stand-in model, so nothing shows yet how good they are on real footage |
 | Find by words | Works on the owner's library: first search 6 s, later ones under 0.5 s |
 | Find by what videos show | Works with SigLIP 2 on the whole library: 18,876 videos, 281 hours. First search 6 s, later ones 1 s. Quality was judged only on cycling videos |
 | One-command install (`install.ps1`, `install.sh`) | Windows: works on a clean GitHub machine at `4870aab`, where the installed Iksha listed, saw and found three generated videos. Mac: works on a clean GitHub machine with an Apple chip at `99f6946`, with update and removal. Not tried on a person's own Mac |
@@ -95,7 +95,7 @@ uv run python tools/check_ledger.py
 | `src/iksha/library.py`, `exif.py`, `containers.py`, `media.py` | Dates, cameras, events, FFmpeg |
 | `src/iksha/footage.py`, `suggest.py` | Measurements and hints for the Review page |
 | `src/iksha/find.py`, `moments.py`, `columns.py` | Search by words and by pictures, and the fast comparison |
-| `src/iksha/highlights.py` | Suggests short clips from a long video |
+| `src/iksha/highlights.py` | Suggests short clips from a long video or an event |
 | `tools/windows/` | Builds and checks the Windows folder |
 | `src/iksha/providers.py` | Contracts for models, local programs and endpoints |
 | `src/iksha/web/` | The page and its server. `base.js`: helpers, pictures. `manage.js`: folders, jobs, duplicates, clocks. `player.js`: an open recording and clips. `app.js`: Find, Library, Clips, Review and the way between pages |

@@ -38,6 +38,7 @@ THEME = "iksha_theme"  # A cookie, because the port and with it the storage of t
 MAX_BODY = 10_000
 ASSETS = {"/": ("index.html", "text/html"), "/app.js": ("app.js", "text/javascript"), "/app.css": ("app.css", "text/css"),
           **{f"/{name}.js": (f"{name}.js", "text/javascript") for name in ("base", "manage", "player")}}
+MOST_PER_EVENT = 24  # Suggestions.
 OPENABLE = ("video", "photo", "raw", "audio")  # Another program might run the contents of other kinds.
 SECURITY = {
     "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; "
@@ -198,12 +199,28 @@ def highlights_of(server, db, query) -> dict:
     content_id, about = _number(query, "id"), query.get("about", "").strip()[:300]
     clips.recording(db, content_id)  # Only what is still in the catalogue.
     try:
-        found = highlights.suggest(db, server.model("picture-search"), content_id, about, server.moments.words)
+        found = highlights.suggest(db, server.model("picture-search"), [content_id], about, server.moments.words)
     except (providers.ConfigError, StageUnavailable, StageError) as error:
         return {"ready": False, "reason": _no_model(server, error)}
-    if found is None:
+    if found["unseen"]:
         return {"ready": False, "reason": "Iksha has not seen this video yet. Press “Let Iksha see videos” on the Find page"}
     return {"ready": True, "reason": None, **found}
+
+
+def event_highlights(server, db, query) -> dict:
+    """The best short clips from all videos of one event, compared with each other."""
+    year, name = query.get("year", ""), query.get("event", "")
+    items = {i["content_id"]: paths.show(i["name"]) for i in server.remember("library", db, _library)["items"]
+             if (i["year"], i["event"], i["kind"]) == (year, name, "video")}
+    if not items:
+        raise LookupError("this event has no videos")
+    try:
+        found = highlights.suggest(db, server.model("picture-search"), list(items), query.get("about", "").strip()[:300],
+                                   server.moments.words, most=MOST_PER_EVENT)
+    except (providers.ConfigError, StageUnavailable, StageError) as error:
+        return {"ready": False, "reason": _no_model(server, error)}
+    used = {part["content_id"] for part in (*found["suggestions"], *found["rest"])} | set(found["unseen"])
+    return {"ready": True, "reason": None, **found, "videos": len(items), "names": {n: items[n] for n in used}}
 
 
 def see_places(server, db, query) -> dict:
@@ -355,7 +372,7 @@ def open_outside(server, db, body) -> dict:
 
 
 READ: dict[str, Callable] = {"/api/plan": plan, "/api/overview": overview, "/api/folder": folder, "/api/duplicates": groups,
-                             "/api/recordings": recordings, "/api/recording": recording, "/api/highlights": highlights_of, "/api/clips": all_clips,
+                             "/api/recordings": recordings, "/api/recording": recording, "/api/highlights": highlights_of, "/api/highlights/event": event_highlights, "/api/clips": all_clips,
                              "/api/library": library_overview, "/api/library/event": library_event,
                              "/api/suggestions": suggestions, "/api/look/places": look_places,
                              "/api/find": search, "/api/find/pictures": search_pictures, "/api/see/places": see_places}

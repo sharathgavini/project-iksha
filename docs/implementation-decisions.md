@@ -304,7 +304,9 @@ In a video of at least 30 seconds, "Suggest clips" shows the best parts of 30 to
 
 - **It uses what is stored already:** the pictures that the model saw about every four seconds, and light, movement and sound if they were measured. So no video is read again, and half an hour takes about 0.15 seconds.
 - **How a part is rated:** each picture is compared with texts for scenes that often work, such as action, a landscape or a face, and with texts for accidents. It also counts how much a part differs from the rest, and how much moves and sounds. Your own words count most.
-- **Only within one video:** everything is measured from the average of that video. So there is always a best part, also in a dull video, and the page calls it a guess. Ranking videos against each other needs a different measure.
+- **From one video or a whole event:** "Suggest clips" on an event compares all its videos with each other, as if they were one long video, and shows up to 24 parts. A video of your library lasts 54 seconds on average, so the best parts of a day lie in many files. 300 such videos take 1.8 seconds, 1,000 take 6.
+- **Always a best part:** everything is measured from the average of what is compared. So a dull video has a best part too, and the page calls it a guess. Comparing the whole library at once is not built, because it would take minutes.
+- **Videos shorter than 30 seconds** are not suggested. They are listed under "Everything else".
 - **Different scenes first:** a part that looks like an earlier suggestion loses points. Otherwise ten suggestions could show the same road.
 - **Cuts** prefer a change of scene, and move up to two seconds to a clearly quieter place.
 - **Nothing is left out silently:** every second is either in a suggestion or in "Everything else" with a reason, such as almost black or no picture there.
