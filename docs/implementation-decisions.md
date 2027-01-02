@@ -298,6 +298,20 @@ Iksha itself opens no outside connection in local mode. This was tested with the
 - **Two files for two lenses:** if the second one (`_10_`) is opened, the first (`_00_`) goes to the app, which then loads both.
 - **Light or dark is kept in a cookie,** because the address of the page changes with each start and the browser's own storage with it. The server writes it into the page, so that it does not flash white first.
 
+## Clips for social media
+
+In a video of at least 30 seconds, "Suggest clips" shows the best parts of 30 to 60 seconds, about one for every 2.5 minutes and at most 12. The code is in `highlights.py`.
+
+- **It uses what is stored already:** the pictures that the model saw about every four seconds, and light, movement and sound if they were measured. So no video is read again, and half an hour takes about 0.15 seconds.
+- **How a part is rated:** each picture is compared with texts for scenes that often work, such as action, a landscape or a face, and with texts for accidents. It also counts how much a part differs from the rest, and how much moves and sounds. Your own words count most.
+- **Only within one video:** everything is measured from the average of that video. So there is always a best part, also in a dull video, and the page calls it a guess. Ranking videos against each other needs a different measure.
+- **Different scenes first:** a part that looks like an earlier suggestion loses points. Otherwise ten suggestions could show the same road.
+- **Cuts** prefer a change of scene, and move up to two seconds to a clearly quieter place.
+- **Nothing is left out silently:** every second is either in a suggestion or in "Everything else" with a reason, such as almost black or no picture there.
+- **Nothing is saved or deleted by itself.** A suggestion becomes a clip only when you press Save.
+- **Alternative:** a model that watches whole scenes and writes what happens. It could understand a story, which this cannot. But it needs a much larger model and many hours for your library. It is the next step if these suggestions are not good enough.
+- **Limits:** something that happens between two pictures is missed. In videos over 80 minutes the pictures lie further apart. The texts and weights are first guesses, tried only with generated videos. Words that are spoken are not used.
+
 ## Installing
 
 ### One command, one folder

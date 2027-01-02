@@ -256,8 +256,8 @@ function marks() {
     node.style.width = `${(range.end - range.start) / film.length * 100}%`;
     return node;
   };
-  document.querySelector("#whole .marks").replaceChildren(...found.map((hit) => mark(hit, "hit-mark")), ...film.item.items.map((clip) => mark(clip, "clip-mark")));
-  document.querySelector("#line .hint").textContent = [found.length && "Marks above: fits your search", film.item.items.length && "Marks below: your clips"].filter(Boolean).join(". ");
+  document.querySelector("#whole .marks").replaceChildren(...found.map((hit) => mark(hit, "hit-mark")), ...(film.ideas || []).map((idea) => mark(idea, "idea-mark")), ...film.item.items.map((clip) => mark(clip, "clip-mark")));
+  document.querySelector("#line .hint").textContent = [found.length && "Marks above: fits your search", film.ideas && film.ideas.length && "Bands: suggestions", film.item.items.length && "Marks below: your clips"].filter(Boolean).join(". ");
 }
 
 function drawSide() {
@@ -271,6 +271,7 @@ function drawSide() {
       item.metadata && item.metadata.captured_at && el("p", { class: "note" }, `Captured ${clockTime(item.metadata.captured_at).slice(0, 19)}`)),
     el("div", { class: "actions" }, outside(item)),
     length > 0 && clipCard(),
+    length >= 30 && item.metadata.video && (film.ideasCard ||= ideasCard()),
     item.items.length > 0 && el("div", {}, el("h3", {}, "Clips in this recording"), item.items.map((clip) => el("div", { class: "line" },
       el("button", { class: "plain", onclick: () => range(clip) }, `${minutes(clip.start)} to ${minutes(clip.end)}`, el("span", { class: "note" }, clip.labels.join(", ") || "no label")),
       el("button", { class: "small", "aria-label": `Change the clip at ${minutes(clip.start)}`, onclick: () => { film.clip = clip; film.cut = [clip.start, clip.end]; drawSide(); cutChanged(true); seek(clip.start); } }, "Change"),
@@ -281,6 +282,57 @@ function drawSide() {
     el("details", {}, el("summary", {}, item.paths.length > 1 ? `Where its ${item.paths.length} copies are` : "Where this file is"), el("ul", {}, item.paths.map((path) => el("li", { class: "path" }, path)))),
   ].filter(Boolean));
   side.scrollTop = top;
+}
+
+/* Short clips that Iksha would cut out of a long video. The card stays while the clips around it change. */
+function ideasCard() {
+  const about = el("input", { id: "ideas-about", "aria-label": "What should the clips show?", placeholder: "Anything good, or for example: fast descent", maxlength: "300", autocomplete: "off" });
+  const list = el("div", { id: "ideas", "aria-live": "polite" });
+  const button = el("button", { type: "submit" }, "Suggest clips");
+  return el("form", { class: "card", "aria-label": "Clips for social media", onsubmit: async (event) => {
+    event.preventDefault();
+    const mine = film;
+    button.disabled = true;
+    list.replaceChildren(el("p", { class: "note" }, "Comparing every part of the video…"));
+    let data;
+    try {
+      data = await api(`/api/highlights?${new URLSearchParams({ id: mine.item.content_id, about: about.value.trim() })}`);
+    } catch (error) { data = { ready: false, reason: error.message }; }
+    button.disabled = false;
+    if (film !== mine) return;
+    mine.ideas = data.ready ? data.suggestions : [];
+    list.replaceChildren(...(data.ready ? ideas(data, about.value.trim()) : [el("p", { class: "note" }, `Not possible: ${data.reason}.`)]));
+    marks();
+  } }, el("h3", {}, "Clips for social media"), el("p", { class: "note" }, "Iksha looks for the best parts of 30 to 60 seconds."), about, button, list);
+}
+
+function ideas(data, about) {
+  const { item } = film;
+  const range = ({ start, end }) => { film.cut = [start, end]; film.clip = null; drawSide(); cutChanged(true); playFrom(start, end); };
+  const time = (part) => `${minutes(part.start)} to ${minutes(part.end)}`;
+  const save = async (event, idea) => {
+    const button = event.currentTarget;
+    button.disabled = true;
+    const mine = film;
+    try {
+      const saved = await api("/api/clip", clipBody({ content_id: item.content_id, start: idea.start, end: idea.end, labels: ["social media", typed(about)] }));
+      button.textContent = "Saved";
+      say("Clip saved", () => { button.disabled = false; button.textContent = "Save"; change("/api/clip/remove", { clip_id: saved.clip_id }, "Clip removed"); });
+      if (film === mine) fillStage();
+    } catch (error) { button.disabled = false; say(error.message); }
+  };
+  const rest = data.rest.reduce((sum, part) => sum + part.end - part.start, 0);
+  return [
+    data.suggestions.length ? el("p", { class: "note" }, `${count(data.suggestions.length, "suggestion")}, best first. They are guesses: watch them before you use them.`)
+      : el("p", { class: "note" }, "No part of 30 seconds was clear enough. The reasons are below."),
+    ...data.suggestions.map((idea) => el("div", { class: "idea" },
+      el("button", { type: "button", class: "plain", "aria-label": `Show ${time(idea)}`, onclick: () => range(idea) }, el("span", { class: "pic" }, picture(preview(item.content_id, idea.best))),
+        el("span", {}, el("strong", {}, time(idea)), el("span", { class: "note" }, idea.why.join(", ")))),
+      el("button", { type: "button", class: "small", "aria-label": `Save ${time(idea)}`, onclick: (event) => save(event, idea) }, "Save"))),
+    !data.measured && el("p", { class: "note" }, "Sound and movement were not measured for this video. “Look at videos” on the Review page does that, and the suggestions get better."),
+    data.rest.length > 0 && el("details", {}, el("summary", {}, `Everything else (${minutes(rest)})`), data.rest.map((part) => el("div", { class: "line" },
+      el("button", { type: "button", class: "plain", onclick: () => range(part) }, time(part), el("span", { class: "note" }, part.text))))),
+  ].filter(Boolean);
 }
 
 function playFrom(start, end) {

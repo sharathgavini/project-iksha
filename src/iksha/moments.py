@@ -118,6 +118,7 @@ class Index:
     def __init__(self):
         self._blocks: dict[tuple, tuple[Block | None, list[tuple]]] = {}
         self._lock = threading.Lock()
+        self.words: dict = {}  # Texts that are asked again and again, already turned into numbers.
 
     def refresh(self, db: sqlite3.Connection, step: Stage, dimensions: int) -> list[tuple[Block | None, list[tuple]]]:
         """Only results of exactly this model and setting. Numbers of different models do not fit together."""

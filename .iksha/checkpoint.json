@@ -1,23 +1,21 @@
 {
  "schema_version": 1,
- "checkpoint": 45,
- "outcome": "The new page is built. Every recording can be opened in its own program, 360 recordings above all",
+ "checkpoint": 46,
+ "outcome": "Suggests clips of 30 to 60 seconds from a long video, for social media",
  "branch": "claude/hopeful-ramanujan-e8auqz",
- "verified_base": "1287602",
+ "verified_base": "d07b03a",
  "task_ids": [
-  "V04",
-  "R02",
-  "R03"
+  "R02.4"
  ],
  "commands": [
   "python -m pytest on Python 3.12 and 3.13, also without root rights",
-  "the page in Chromium with 28 generated videos: both themes, 390 and 1280 px, keys, mouse, 1,500 generated events",
+  "the suggestions in Chromium with a generated video of 5 minutes, light at 1280 px and dark at 390 px",
   "python tools/check_ledger.py"
  ],
  "results": [
-  "Page: no script errors, no task over 50 ms, a click takes 47 to 66 ms with 1,500 generated events. The button for other programs was checked with a stand-in program",
-  "Linux, Python 3.12 and 3.13: 366 passed, 9 skipped",
-  "GitHub at 1287602: all nine jobs passed on Linux, Windows and Mac",
+  "Suggestions: 30 minutes of made-up pictures take 0.14 s, 80 minutes 0.5 s",
+  "Linux, Python 3.12 and 3.13: 373 passed, 9 skipped",
+  "GitHub at d07b03a: all nine jobs passed on Linux, Windows and Mac",
   "Owner computer, 27 December 2026: the model looked at the whole library in 5.0 h, 18,876 of 18,884 videos, 281 hours, 256,949 moments. Catalogue 0.72 GB, quick_check ok. First search 6.1 s, later ones 1.0 s. 53 videos have places where no picture can be read, 23 minutes in total; a second try failed in the same places, so it was not the drive",
   "Owner library, 27 December 2026: an independent listing of the NAS found all 163,527 entries of the catalogue with equal sizes. It also found 30 files in one folder that was added after the last scan. No reading problems in three scans"
  ],
@@ -28,7 +26,8 @@
   "Dates and previews of real files checked by eye",
   "Accuracy of the models on the owner's footage",
   "HDR video. 360 recordings in the real Insta360 Studio or GoPro Player",
-  "The new page in Safari, Firefox and Edge, and with real videos"
+  "The new page in Safari, Firefox and Edge, and with real videos",
+  "Whether the suggested clips are good: no real model and no real video was used"
  ],
  "remaining_risks": [
   "On storage that records no change time, such as FAT cards, an edit that keeps size and date is found only by iksha fingerprint --full",
@@ -41,5 +40,5 @@
   "One GitHub job (Linux, Python 3.13) failed once at 08b8d1c, for a reason that is not known. That is before the test above existed",
   "Measurements for the Review page from before checkpoint 43 may be cut off. They were not checked again"
  ],
- "next_step": "On the owner's computer: backup, update, then try the new page and the 360 button with real videos. Scan and R03 after that"
+ "next_step": "On the owner's computer: backup, update, then try the suggestions on a few real videos of about 30 minutes and note which ones the owner would post"
 }

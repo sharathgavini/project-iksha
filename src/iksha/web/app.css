@@ -193,6 +193,15 @@ fieldset { border: 1px solid var(--line); border-radius: var(--round); margin: 8
 .parts img { width: 100%; height: 100%; object-fit: cover; display: block; opacity: .6; }
 .hit-mark, .clip-mark { position: absolute; top: 0; height: 6px; min-width: 4px; border-radius: 0 0 3px 3px; background: var(--accent); }
 .clip-mark { top: auto; bottom: 0; border-radius: 3px 3px 0 0; background: var(--ink); }
+.idea-mark { position: absolute; inset-block: 14px; border-radius: 6px; background: light-dark(#cb301966, #ff6d5080); pointer-events: none; }
+.idea { display: flex; gap: 8px; align-items: center; width: 100%; padding-block: 6px; }
+.idea .plain { flex-wrap: nowrap; gap: 10px; }
+.idea .pic { width: 92px; flex: none; border-radius: 8px; }
+.idea strong, .idea .note { display: block; font-weight: 580; }
+.idea .note { font-weight: 400; line-height: 1.3; }
+#ideas { width: 100%; }
+#ideas details { margin-top: 10px; }
+#side .card > input { width: 100%; }
 .range { position: absolute; inset-block: 0; border: 3px solid var(--accent); border-radius: 10px; min-width: 6px; }
 #whole .range { border-width: 2px; pointer-events: none; }
 #near { height: 44px; overflow: visible; }

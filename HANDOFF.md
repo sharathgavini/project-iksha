@@ -1,10 +1,12 @@
 # Handoff: continue from here
 
-For the next coding session. Written on 27 December 2026 at checkpoint 44, updated on 2 January 2027 at checkpoint 45. Follow `AGENTS.md` first. If this file and the code disagree, trust the code and correct this file.
+For the next coding session. Written on 27 December 2026 at checkpoint 44, updated on 2 January 2027 at checkpoint 46. Follow `AGENTS.md` first. If this file and the code disagree, trust the code and correct this file.
 
 ## What we want to achieve
 
 The owner types "group ride from behind in rain". Iksha finds the exact moments in a video library of several terabytes on a NAS. The owner plays them and saves them as clips. Everything runs on the owner's computer, and media files are never changed.
+
+**The goal since 2 January 2027, in the owner's words:** "if I have 30 minutes of clip, i need recommendations for 30 sec to 1 min clips that can be extracted from them, the analysis has to be intelligent. For social media. so that should be our goal." Also: "there should be no compromise in quality and no footage should be left over", "Duplicates should be left as is", and "No clip should ever be deleted automatically."
 
 The owner parked the duplicate review on 27 December 2026: "Let's build the solution first. I can work on resolving duplicates later." Do not return to duplicates unless the owner asks.
 
@@ -29,6 +31,7 @@ The owner parked the duplicate review on 27 December 2026: "Let's build the solu
 | Clips with labels | Tried with three real videos on a copy of the catalogue. They stay the same after a new scan |
 | Review page (dark, blurry, still, very short videos) | Built. Not tried on real videos |
 | New page (light, dark, clips by dragging, 360 in its app) | Built. Tried only with generated videos in Chromium |
+| Clip suggestions of 30 to 60 s for social media | Built in `highlights.py`. Tried only with generated videos and a stand-in model, so nothing shows yet how good they are on real footage |
 | Find by words | Works on the owner's library: first search 6 s, later ones under 0.5 s |
 | Find by what videos show | Works with SigLIP 2 on the whole library: 18,876 videos, 281 hours. First search 6 s, later ones 1 s. Quality was judged only on cycling videos |
 | One-command install (`install.ps1`, `install.sh`) | Windows: works on a clean GitHub machine at `4870aab`, where the installed Iksha listed, saw and found three generated videos. Mac: works on a clean GitHub machine with an Apple chip at `99f6946`, with update and removal. Not tried on a person's own Mac |
@@ -38,7 +41,7 @@ The owner parked the duplicate review on 27 December 2026: "Let's build the solu
 
 ### Dropped: speech search
 
-On 27 December 2026 the owner said: "I don't need that capability altogether." It was removed. Do not propose it again. The code is in the Git history up to `8d152e8`. `requirements.md` still names transcripts as a filter. That is the owner's document, so it was left as it is.
+On 27 December 2026 the owner said: "I don't need that capability altogether." It was removed. On 2 January 2027 the owner wrote "Speed search is needed", right after a list that named speech search as dropped. It may mean speech search or a fast search. Ask before building or proposing it. The code is in the Git history up to `8d152e8`. `requirements.md` still names transcripts as a filter. That is the owner's document, so it was left as it is.
 
 ### Next
 
@@ -54,6 +57,7 @@ On 27 December 2026 the owner said: "I don't need that capability altogether." I
   4. Done: `uninstall.ps1` and `uninstall.sh`. The installation shows how to update and how to remove at its end. The `install` job on GitHub now also updates and removes Iksha (`tools/check_remove.py`). Passed on a Mac at `99f6946` and on Windows at `b052a44`.
   5. Done: the owner accepted I01 and I05 to I10 on 27 December 2026. The cloud list is finished.
 - **New page, done on 2 January 2027:** the owner approved `design/mock.html` ("perfect, do it"). It is built as described in `design/spec.md`. The owner also said: "When I encounter a 360 video, I should be able to play it on insta 360 player from the browser, I don't care whether it runs in the browser or opens up in the PC." So every recording can be opened in its own program, and a 360 recording has that as its main button. Not tried with the real Insta360 Studio. A 360 player inside the page is not planned.
+- **Clip suggestions, next steps:** try them on real videos of the owner and note which ones they would post. Then adjust the texts and weights in `highlights.py`, or try a model that understands whole scenes. Making a real video file from a clip is not built; the first release excluded it, so ask first.
 - **Only on the owner's computer:** scanning the library again (one new folder waits for it), updating the owner's own Iksha (it is still at `671bccb`), the Review page on real videos (R03), **the new page with real videos and the button for the 360 app**, and removing the trial folders. Ask before each.
 
 ### Later
@@ -91,6 +95,7 @@ uv run python tools/check_ledger.py
 | `src/iksha/library.py`, `exif.py`, `containers.py`, `media.py` | Dates, cameras, events, FFmpeg |
 | `src/iksha/footage.py`, `suggest.py` | Measurements and hints for the Review page |
 | `src/iksha/find.py`, `moments.py`, `columns.py` | Search by words and by pictures, and the fast comparison |
+| `src/iksha/highlights.py` | Suggests short clips from a long video |
 | `tools/windows/` | Builds and checks the Windows folder |
 | `src/iksha/providers.py` | Contracts for models, local programs and endpoints |
 | `src/iksha/web/` | The page and its server. `base.js`: helpers, pictures. `manage.js`: folders, jobs, duplicates, clocks. `player.js`: an open recording and clips. `app.js`: Find, Library, Clips, Review and the way between pages |

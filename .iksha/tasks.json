@@ -781,7 +781,8 @@
    "status": "blocked",
    "owner_acceptance": "pending",
    "blockers": [
-    "Dropped by the owner on 27 December 2026: speech search is not needed"
+    "Dropped by the owner on 27 December 2026: speech search is not needed",
+    "On 2 January 2027 the owner wrote \"Speed search is needed\". Asked whether that means speech"
    ],
    "evidence": [
     "tests/test_speech.py: times of the recording, a word at a border once, no call without sound, nothing stored if the drive drops out or the sound is cut off, copies share one transcript",
@@ -1674,6 +1675,31 @@
    "blockers": [],
    "evidence": [
     "tests/test_media.py::test_clips_survive_rename_and_a_replaced_source_needs_review. Browser check: a clip from 3 s to 4 s stopped at 4.01 s"
+   ]
+  },
+  {
+   "id": "R02.4",
+   "parent": "R02",
+   "title": "Suggest clips of 30 to 60 seconds for social media",
+   "objective": "From a long video, recommend short clips worth posting. The owner's goal since 2 January 2027",
+   "role": "implementable",
+   "planning_state": null,
+   "depends_on": [
+    "R02.3"
+   ],
+   "acceptance": [
+    "Suggestions last 30 to 60 seconds and do not overlap. Every other second is listed with a reason. Nothing is saved or deleted by itself",
+    "The owner would post a useful share of the suggestions from real videos"
+   ],
+   "size": "M",
+   "verification_environment": "cloud (generated fixtures)",
+   "status": "needs-local-validation",
+   "owner_acceptance": "pending",
+   "blockers": [
+    "Real videos on the owner's computer"
+   ],
+   "evidence": [
+    "tests/test_highlights.py: made-up pictures and one generated video with a stand-in model. Best scenes first, dark and accidental parts never suggested, every second accounted for, also with gaps and for 10 hours. 30 minutes take 0.14 s. Checked in Chromium. Quality on real footage is not known"
    ]
   },
   {

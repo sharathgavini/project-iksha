@@ -23,7 +23,7 @@ from importlib import resources
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-from .. import clips, desktop, duplicates, find, library, moments, paths, providers, report, suggest
+from .. import clips, desktop, duplicates, find, highlights, library, moments, paths, providers, report, suggest
 from ..db import CatalogueError, open_catalogue
 from ..content import ContentReader
 from ..desktop import DesktopError, FolderDialog, picture_setup
@@ -168,6 +168,14 @@ def search(server, db, query) -> dict:
     return {**find.search(index, query.get("q", ""), find.allowed(index, **_filters(query))), **find.options(index)}
 
 
+def _no_model(server, error: Exception) -> str:
+    # Broken settings raise another error. Reading them again here would fail once more.
+    if isinstance(error, providers.Unavailable) and not providers.load_settings(server.state).use.get("picture-search"):
+        how = f"double-click {paths.show(file)}" if (file := picture_setup()) else 'run "iksha setup"'
+        return f"there is no picture model yet. To get one, {how} and then search again"
+    return str(error)
+
+
 def search_pictures(server, db, query) -> dict:
     """Moments by what they show. Without a model the page still works, so the reason is part of the answer."""
     index, wanted = _index(server, db), query.get("q", "").strip()
@@ -179,15 +187,23 @@ def search_pictures(server, db, query) -> dict:
                           (step.name, step.version, canonical(step.settings))).fetchone()[0]
         hits = moments.search(db, provider, wanted, only, index=server.moments) if wanted and seen else []
     except (providers.ConfigError, StageUnavailable, StageError) as error:
-        reason = str(error)
-        # Broken settings raise another error. Reading them again here would fail once more.
-        if isinstance(error, providers.Unavailable) and not providers.load_settings(server.state).use.get("picture-search"):
-            how = f"double-click {paths.show(file)}" if (file := picture_setup()) else 'run "iksha setup"'
-            reason = f"there is no picture model yet. To get one, {how} and then search again"
-        return {"ready": False, "reason": reason, "seen": 0, "moments": []}
+        return {"ready": False, "reason": _no_model(server, error), "seen": 0, "moments": []}
     return {"ready": True, "reason": None, "model": info.name, "destination": info.destination, "seen": seen,
             "processor": "--cpu" in getattr(provider, "command", ()), "moments": [
         {**h, "file": find.show(index["entries"][h["content_id"]])} for h in hits if h["content_id"] in index["entries"]]}
+
+
+def highlights_of(server, db, query) -> dict:
+    """Clips of 30 to 60 seconds that may be worth cutting out of one video."""
+    content_id, about = _number(query, "id"), query.get("about", "").strip()[:300]
+    clips.recording(db, content_id)  # Only what is still in the catalogue.
+    try:
+        found = highlights.suggest(db, server.model("picture-search"), content_id, about, server.moments.words)
+    except (providers.ConfigError, StageUnavailable, StageError) as error:
+        return {"ready": False, "reason": _no_model(server, error)}
+    if found is None:
+        return {"ready": False, "reason": "Iksha has not seen this video yet. Press “Let Iksha see videos” on the Find page"}
+    return {"ready": True, "reason": None, **found}
 
 
 def see_places(server, db, query) -> dict:
@@ -339,7 +355,7 @@ def open_outside(server, db, body) -> dict:
 
 
 READ: dict[str, Callable] = {"/api/plan": plan, "/api/overview": overview, "/api/folder": folder, "/api/duplicates": groups,
-                             "/api/recordings": recordings, "/api/recording": recording, "/api/clips": all_clips,
+                             "/api/recordings": recordings, "/api/recording": recording, "/api/highlights": highlights_of, "/api/clips": all_clips,
                              "/api/library": library_overview, "/api/library/event": library_event,
                              "/api/suggestions": suggestions, "/api/look/places": look_places,
                              "/api/find": search, "/api/find/pictures": search_pictures, "/api/see/places": see_places}
