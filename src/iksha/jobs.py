@@ -85,8 +85,9 @@ KINDS: dict[str, Callable[..., dict]] = {"dates": read_dates, "duplicates": chec
 class Job:
     """One run in the background. Its state is only in memory, because all finished work is in the catalogue."""
 
-    def __init__(self, state: str | Path, kind: str, folders: list[str] | None = None):
-        self.folders, self.kind, self.progress = folders, kind, Progress()
+    def __init__(self, state: str | Path, kind: str, folders: list[str] | None = None, work: Callable[..., dict] | None = None):
+        self.kind, self.progress = kind, Progress()
+        self._work = work or (lambda db, progress: KINDS[kind](db, progress, folders))
         self.state, self.result, self.error = "running", None, None
         self._folder, self._ready = state, threading.Event()
         self._thread = threading.Thread(target=self._run, daemon=True)
@@ -112,7 +113,7 @@ class Job:
                 self._ready.set()
                 db = open_catalogue(self._folder)  # Connections belong to one thread.
                 try:
-                    self.result = KINDS[self.kind](db, self.progress, self.folders)
+                    self.result = self._work(db, self.progress)
                 finally:
                     db.close()
             state = "stopped" if self.progress.stopped else "done"

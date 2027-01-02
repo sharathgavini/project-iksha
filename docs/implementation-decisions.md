@@ -286,7 +286,7 @@ Iksha itself opens no outside connection in local mode. This was tested with the
 
 - **Reachable only from this computer.** It needs the private link that `iksha review` prints, which stops working when you close the page server. Pages refer to files by number, so a request cannot ask for an arbitrary path.
 - **No web framework.** There is nothing to build or update, and no outside code runs beside your media. The cost is more handwritten code. Reconsider this if the interface grows a timeline editor.
-- **Clips are saved as times, not as new files.** Nothing is re-encoded and edits are instant. Exporting a clip is not built.
+- **Clips are saved as times, not as new files.** Nothing is re-encoded and edits are instant. A video file is made only when you ask for it, see the next section.
 
 ## The page
 
@@ -313,6 +313,19 @@ In a video of at least 30 seconds, "Suggest clips" shows the best parts of 30 to
 - **Nothing is saved or deleted by itself.** A suggestion becomes a clip only when you press Save.
 - **Alternative:** a model that watches whole scenes and writes what happens. It could understand a story, which this cannot. But it needs a much larger model and many hours for your library. It is the next step if these suggestions are not good enough.
 - **Limits:** something that happens between two pictures is missed. In videos over 80 minutes the pictures lie further apart. The texts and weights are first guesses, tried only with generated videos. Words that are spoken are not used.
+
+## Clips as video files
+
+On 2 January 2027 you asked for this, so it is now part of Iksha although D01 left it out. "Save as video files" on the Clips page makes a new MP4 file for each clip. The code is in `export.py`.
+
+- **Encoded again, not copied.** A copy would lose nothing and take a second, but it can only start at certain pictures, often seconds away from your start. So the clip is made new with high quality (H.264, CRF 17). The cost is time: 4 seconds of 4K took 16 seconds on four processor cores, so a minute of 4K takes some minutes.
+- **HDR stays HDR:** those clips become H.265 with 10 bits. As H.264 their colours would look grey. Some older devices cannot play them.
+- **At most 4K.** Larger recordings are made smaller, because many phones cannot play more.
+- **Nothing private goes along:** the place, the camera and the title are left out of the new file. Its name still holds the name of the recording, the times and your labels.
+- **Never into the library, and nothing is replaced.** Iksha refuses a folder inside your library or its own state folder. If a name is taken, the new file gets a number. So saving twice makes two files.
+- **Checked before it gets its name:** the length must be right. If you stop, or something fails, only the unfinished file of Iksha goes away. After a power cut a file named `.iksha-….part` can stay; you can delete it.
+- **Not possible:** 360 recordings (.insv, .360, .osv) and raw video. Their own programs make a normal video first.
+- **Limits:** the shape stays as it was filmed, so a wide video is not cut to an upright one. It uses the processor, not the graphics card, which would be faster but needs larger files for the same quality. It is one long job, so it waits while Iksha reads other files.
 
 ## Installing
 

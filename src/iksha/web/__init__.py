@@ -23,7 +23,7 @@ from importlib import resources
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-from .. import clips, desktop, duplicates, find, highlights, library, moments, paths, providers, report, suggest
+from .. import clips, desktop, duplicates, export, find, highlights, library, moments, paths, providers, report, suggest
 from ..db import CatalogueError, open_catalogue
 from ..content import ContentReader
 from ..desktop import DesktopError, FolderDialog, picture_setup
@@ -92,6 +92,16 @@ def _number(data: dict, name: str, default: int | None = None) -> int:
     return value
 
 
+def _folder(raw: object) -> str:
+    """The full path of a folder, as someone typed or pasted it."""
+    if not isinstance(raw, str) or not raw.strip() or len(raw) > 4000 or "\0" in raw:
+        raise BadRequest("enter a folder")
+    raw = raw.strip().removeprefix('"').removesuffix('"')  # Windows adds quotes with "Copy as path".
+    if not os.path.isabs(raw):
+        raise BadRequest("enter the full path of the folder, such as D:\\Photos or \\\\NAS\\Photos")
+    return raw
+
+
 # Read routes: (server, db, query) -> data
 
 def overview(server, db, query) -> dict:
@@ -124,7 +134,7 @@ def recording(server, db, query) -> dict:
 
 
 def all_clips(server, db, query) -> dict:
-    return {"items": clips.listing(db, label=query.get("label")), "labels": clips.labels(db)}
+    return {"items": clips.listing(db, label=query.get("label"), limit=export.MOST), "labels": clips.labels(db)}
 
 
 def _library(db) -> dict:
@@ -304,6 +314,30 @@ def remove_clip(server, db, body) -> dict:
     return {}
 
 
+def export_folder(server, db, query) -> dict:
+    return {"folder": paths.show(export.folder(server.state))}
+
+
+def export_clips(server, db, body) -> dict:
+    """Save clips as new video files in a folder outside the library."""
+    numbers, target = body.get("clip_ids"), _folder(body.get("folder"))
+    if not isinstance(numbers, list) or not 0 < len(numbers) <= export.MOST or not all(type(n) is int for n in numbers):
+        raise BadRequest(f"choose between 1 and {export.MOST} clips")
+    if server.busy:
+        raise JobBusy("Iksha is already working. Stop that first, or wait until it ends.")
+    target = export.prepare(db, server.state, target)
+    server.start_job("export", work=lambda db, progress: export.export(db, progress, numbers, target))
+    return {}
+
+
+def show_exported(server, db, body) -> dict:
+    target = export.folder(server.state)  # Never a path from the page.
+    if not os.path.isdir(target):
+        raise LookupError("this folder is not there any more, or its drive is off")
+    desktop.open_file(target)
+    return {}
+
+
 def relink_clip(server, db, body) -> dict:
     clips.relink(db, _number(body, "clip_id"))
     return {}
@@ -372,7 +406,7 @@ def open_outside(server, db, body) -> dict:
 
 
 READ: dict[str, Callable] = {"/api/plan": plan, "/api/overview": overview, "/api/folder": folder, "/api/duplicates": groups,
-                             "/api/recordings": recordings, "/api/recording": recording, "/api/highlights": highlights_of, "/api/highlights/event": event_highlights, "/api/clips": all_clips,
+                             "/api/recordings": recordings, "/api/recording": recording, "/api/highlights": highlights_of, "/api/highlights/event": event_highlights, "/api/clips": all_clips, "/api/export": export_folder,
                              "/api/library": library_overview, "/api/library/event": library_event,
                              "/api/suggestions": suggestions, "/api/look/places": look_places,
                              "/api/find": search, "/api/find/pictures": search_pictures, "/api/see/places": see_places}
@@ -383,6 +417,7 @@ WRITE: dict[str, Callable] = {
     "/api/job/start": start_job, "/api/job/stop": stop_job,
     "/api/library/name": name_event, "/api/clock": fix_clock,
     "/api/clock/remove": remove_clock, "/api/clip": save_clip, "/api/clip/remove": remove_clip, "/api/clip/relink": relink_clip,
+    "/api/export": export_clips, "/api/export/show": show_exported,
 }
 
 
@@ -464,8 +499,8 @@ class ReviewServer(ThreadingHTTPServer):
         if not isinstance(sys.exception(), ConnectionError):  # The browser closed a connection, which is normal.
             super().handle_error(request, client_address)
 
-    def start_job(self, kind: object, folders: list[str] | None = None) -> None:
-        if not isinstance(kind, str) or kind not in KINDS:
+    def start_job(self, kind: object, folders: list[str] | None = None, work: Callable | None = None) -> None:
+        if work is None and (not isinstance(kind, str) or kind not in KINDS):
             raise BadRequest("unknown job")
         with self._lock:
             if self.job and self.job.running:
@@ -473,7 +508,7 @@ class ReviewServer(ThreadingHTTPServer):
             if self._scan and self._scan.is_alive():
                 raise JobBusy("a scan is running; wait until it ends or pause it")
             self.files.forget()
-            self.job = Job(self.state, kind, folders)
+            self.job = Job(self.state, kind, folders, work)
 
     @property
     def busy(self) -> bool:
@@ -493,13 +528,8 @@ class ReviewServer(ThreadingHTTPServer):
             return view
 
     def add_folder(self, raw: object) -> str:
-        """Add one folder and scan it. This is the only route that takes a path, and it needs the session like all others."""
-        if not isinstance(raw, str) or not raw.strip() or len(raw) > 4000 or "\0" in raw:
-            raise BadRequest("enter a folder")
-        raw = raw.strip().removeprefix('"').removesuffix('"')  # Windows adds quotes with "Copy as path".
-        if not os.path.isabs(raw):
-            raise BadRequest("enter the full path of the folder, such as D:\\Photos or \\\\NAS\\Photos")
-        path = paths.resolve_root(raw)  # A drive that is switched off can take a while, so nothing is locked yet.
+        """Add one folder and scan it. Like the folder for exported clips, this path comes from the page, which needs the session."""
+        path = paths.resolve_root(_folder(raw))  # A drive that is switched off can take a while, so nothing is locked yet.
         paths.check_state_outside(self.state, [path])
         with self._lock:
             self._check_idle()

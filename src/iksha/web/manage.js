@@ -26,12 +26,13 @@ function folderRows(items) {
 const FOLDER_HEADS = [["Folder"], ["State"], ["Files", "number"], ["Size", "number"], ["Folders listed", "number"],
   ["Dates not read yet", "number"], ["Complete as of"]];
 
-const JOBS = { dates: "Reading dates", duplicates: "Checking duplicates", look: "Looking at videos", see: "Learning what videos show" };
+const JOBS = { dates: "Reading dates", duplicates: "Checking duplicates", look: "Looking at videos", see: "Learning what videos show", export: "Saving clips as video files" };
 
 function outcome(job) {
   if (job.state === "failed") return `${JOBS[job.kind]} failed: ${job.error}`;
   if (job.state === "stopped") return `${JOBS[job.kind]} was stopped. Finished work is kept. Start it again to continue.`;
   const { new: fresh, problems, notes } = job.result;
+  if (job.kind === "export") return [`${count(fresh, "clip")} saved as video files in ${job.result.folder}.`, ...notes].join(" ");
   return [`${JOBS[job.kind]} is finished: ${fresh ? `${count(fresh, "new result")}` : "nothing new to read"}.`,
     problems && `${count(problems, "file")} could not be read or compared. If files changed since the last scan, scan again. If the drive was disconnected, connect it and start again. Otherwise some may be damaged.`,
     ...notes].filter(Boolean).join(" ");
@@ -82,13 +83,14 @@ async function showJob() {
   } else if (scanning) {
     box.replaceChildren(el("strong", {}, "Scanning folders"), el("span", {}, "You can search while this runs."), el("a", { class: "button", href: "#overview" }, "Show"));
   } else if (ended && job) {
-    box.replaceChildren(el("span", { role: "status" }, outcome(job)), el("button", { onclick: () => openWork(false) }, "Close"));
+    box.replaceChildren(...[el("span", { role: "status" }, outcome(job)),
+      job.kind === "export" && job.result?.new > 0 && el("button", { onclick: () => act("/api/export/show", {}, "") }, "Show folder"), el("button", { onclick: () => openWork(false) }, "Close")].filter(Boolean));
     openWork(true); // The result stays until it is closed.
   } else if (!job || !box.textContent) openWork(false);
   jobTimer = setTimeout(showJob, running ? 1000 : 3000);
   if (ended) edits += 1;
-  if (started && ["overview", "review"].includes(pageName())) render(); // The buttons are off while it runs.
-  if (ended && ["overview", "library", "duplicates", "review"].includes(pageName())) render();
+  if (started && ["overview", "clips", "review"].includes(pageName())) render(); // The buttons are off while it runs.
+  if (ended && ["overview", "clips", "library", "duplicates", "review"].includes(pageName())) render();
 }
 
 function openWork(open) {
@@ -138,8 +140,8 @@ function planCard() {
       el("button", { onclick: () => { plan = null; showCard(null); } }, "Cancel")));
 }
 
-function addCard() {
-  const input = el("input", { id: "folder-path", autocomplete: "off", spellcheck: "false", required: true });
+function folderField(id, value = "") {
+  const input = el("input", { id, value, autocomplete: "off", spellcheck: "false", required: true });
   const browse = el("button", { type: "button", onclick: async () => {
     browse.disabled = true;
     say("Choose a folder in the window that opens. It may appear behind the browser.");
@@ -151,6 +153,29 @@ function addCard() {
     browse.disabled = false;
     input.focus();
   } }, "Browse…");
+  return [input, browse];
+}
+
+async function askExport(list) {
+  const { folder } = await api("/api/export");
+  const [input, browse] = folderField("export-folder", folder);
+  showCard(el("article", { "aria-label": "Save as video files" }, el("h3", {}, `Save ${count(list.length, "clip")} as video files`),
+    el("p", {}, "Each clip becomes a new MP4 file, ready to post. Your recordings are only read, and no file is replaced. The place and the camera are left out of the new files."),
+    el("form", { class: "actions", onsubmit: async (event) => {
+      event.preventDefault();
+      try {
+        await api("/api/export", { clip_ids: list, folder: input.value });
+        showCard(null);
+        say("Saving the clips. You can go on using Iksha.");
+        showJob();
+      } catch (error) { say(error.message); }
+    } },
+    el("label", { for: input.id }, "Folder"), input, browse, el("button", { type: "submit", class: "main" }, "Save files"),
+    el("button", { type: "button", onclick: () => showCard(null) }, "Cancel"))), input.id);
+}
+
+function addCard() {
+  const [input, browse] = folderField("folder-path");
   return el("article", { "aria-label": "Add a folder" }, el("h3", {}, "Add a folder"),
     el("p", {}, "Iksha lists its photos and videos. They are only read, and stay where they are."),
     el("form", { class: "actions", onsubmit: async (event) => {

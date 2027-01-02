@@ -1,6 +1,6 @@
 # Handoff: continue from here
 
-For the next coding session. Written on 27 December 2026 at checkpoint 44, updated on 2 January 2027 at checkpoint 47. Follow `AGENTS.md` first. If this file and the code disagree, trust the code and correct this file.
+For the next coding session. Written on 27 December 2026 at checkpoint 44, updated on 2 January 2027 at checkpoint 48. Follow `AGENTS.md` first. If this file and the code disagree, trust the code and correct this file.
 
 ## What we want to achieve
 
@@ -32,6 +32,7 @@ The owner parked the duplicate review on 27 December 2026: "Let's build the solu
 | Review page (dark, blurry, still, very short videos) | Built. Not tried on real videos |
 | New page (light, dark, clips by dragging, 360 in its app) | Built. Tried only with generated videos in Chromium |
 | Clip suggestions of 30 to 60 s for social media, from one video or a whole event | Built in `highlights.py`. Tried only with generated videos and a stand-in model, so nothing shows yet how good they are on real footage |
+| Clips as new MP4 files, outside the library | Built in `export.py`. Tried only with generated videos, also HDR, 5.3K and turned ones |
 | Find by words | Works on the owner's library: first search 6 s, later ones under 0.5 s |
 | Find by what videos show | Works with SigLIP 2 on the whole library: 18,876 videos, 281 hours. First search 6 s, later ones 1 s. Quality was judged only on cycling videos |
 | One-command install (`install.ps1`, `install.sh`) | Windows: works on a clean GitHub machine at `4870aab`, where the installed Iksha listed, saw and found three generated videos. Mac: works on a clean GitHub machine with an Apple chip at `99f6946`, with update and removal. Not tried on a person's own Mac |
@@ -45,7 +46,7 @@ On 27 December 2026 the owner said: "I don't need that capability altogether." I
 
 ### Next
 
-- **First release (D01), decided by the owner on 27 December 2026:** "The first release finds moments in my own videos by words and pictures, and saves them as clips. Duplicate review is included as it is now, but not developed further." It includes an easy setup for the picture model. Not included: clip export.
+- **First release (D01), decided by the owner on 27 December 2026:** "The first release finds moments in my own videos by words and pictures, and saves them as clips. Duplicate review is included as it is now, but not developed further." It includes an easy setup for the picture model. Not included: clip export. The owner asked for it on 2 January 2027 ("Build clip export"), and it is built.
 - **Installing, decided by the owner on 27 December 2026:** a standalone setup with one command, for Windows (`install.ps1`) and Mac (`install.sh`). No Docker, and no zip. Do not propose them again. Everything goes into one folder. `iksha setup` (`src/iksha/setup.py`) gets FFmpeg and the picture model after asking. The `install` job on GitHub runs both files on clean machines. `install.*` name this branch as their source, and also show the address of `uninstall.*` on this branch. Change both to `main` after the merge.
 - **FFmpeg:** the owner chose on 27 December 2026 that the same setup downloads it, with a fixed version and its own question. Built and tried with the real download. It goes next to the catalogue, and an installed FFmpeg is always used first.
 - **Approval:** go through the finished tickets with the owner in small groups, first those that the owner uses every day. The owner chose this on 27 December 2026. Accepted: listing the library (I02, I03, I04), duplicates (C01 to C04), Library page and clips (H01, R02), models and privacy (A01, A02, A05, A06, T01). Listing and reuse (I01, I05 to I10) were accepted too. They stay open until D02 to D04 and D07 are decided. Not accepted yet: the Review page (R03).
@@ -57,7 +58,7 @@ On 27 December 2026 the owner said: "I don't need that capability altogether." I
   4. Done: `uninstall.ps1` and `uninstall.sh`. The installation shows how to update and how to remove at its end. The `install` job on GitHub now also updates and removes Iksha (`tools/check_remove.py`). Passed on a Mac at `99f6946` and on Windows at `b052a44`.
   5. Done: the owner accepted I01 and I05 to I10 on 27 December 2026. The cloud list is finished.
 - **New page, done on 2 January 2027:** the owner approved `design/mock.html` ("perfect, do it"). It is built as described in `design/spec.md`. The owner also said: "When I encounter a 360 video, I should be able to play it on insta 360 player from the browser, I don't care whether it runs in the browser or opens up in the PC." So every recording can be opened in its own program, and a 360 recording has that as its main button. Not tried with the real Insta360 Studio. A 360 player inside the page is not planned.
-- **Clip suggestions, next steps:** try them on real videos of the owner and note which ones they would post. Then adjust the texts and weights in `highlights.py`, or try a model that understands whole scenes. Making a real video file from a clip is not built; the first release excluded it, so ask first.
+- **Clip suggestions, next steps:** try them on real videos of the owner and note which ones they would post. Then adjust the texts and weights in `highlights.py`, or try a model that understands whole scenes.
 - **Only on the owner's computer:** scanning the library again (one new folder waits for it), updating the owner's own Iksha (it is still at `671bccb`), the Review page on real videos (R03), **the new page with real videos and the button for the 360 app**, and removing the trial folders. Ask before each.
 
 ### Later
@@ -95,6 +96,7 @@ uv run python tools/check_ledger.py
 | `src/iksha/library.py`, `exif.py`, `containers.py`, `media.py` | Dates, cameras, events, FFmpeg |
 | `src/iksha/footage.py`, `suggest.py` | Measurements and hints for the Review page |
 | `src/iksha/find.py`, `moments.py`, `columns.py` | Search by words and by pictures, and the fast comparison |
+| `src/iksha/export.py` | Makes a new video file from a clip |
 | `src/iksha/highlights.py` | Suggests short clips from a long video or an event |
 | `tools/windows/` | Builds and checks the Windows folder |
 | `src/iksha/providers.py` | Contracts for models, local programs and endpoints |

@@ -87,7 +87,7 @@ const ICONS = {
   light: "M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0zM12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.4 1.4M17.6 17.6 19 19M5 19l1.4-1.4M17.6 6.4 19 5",
   dark: "M20 14A8 8 0 0 1 10 4a8 8 0 1 0 10 10z", back: "m15 5-7 7 7 7", next: "m9 5 7 7-7 7", play: "M8 5v14l11-7z", pause: "M8 5v14M16 5v14",
   sound: "M4 9v6h4l5 4V5L8 9zM16 9a4 4 0 0 1 0 6", muted: "M4 9v6h4l5 4V5L8 9zM17 10l4 4M21 10l-4 4", full: "M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5",
-  plus: "M12 5v14M5 12h14", close: "M6 6l12 12M18 6 6 18",
+  plus: "M12 5v14M5 12h14", save: "M12 4v11M7 11l5 5 5-5M5 20h14", close: "M6 6l12 12M18 6 6 18",
 };
 function icon(name) {
   const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");

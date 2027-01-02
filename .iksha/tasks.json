@@ -1704,6 +1704,31 @@
    ]
   },
   {
+   "id": "R02.5",
+   "parent": "R02",
+   "title": "Save clips as new video files",
+   "objective": "Make files that can be posted. The owner asked for it on 2 January 2027, after D01 had left it out",
+   "role": "implementable",
+   "planning_state": null,
+   "depends_on": [
+    "R02.3"
+   ],
+   "acceptance": [
+    "The file starts and ends exactly where the clip does, in high quality, without place or camera data. No file is replaced and nothing is written into the library",
+    "Clips from the owner's cameras look right after upload, also HDR"
+   ],
+   "size": "M",
+   "verification_environment": "cloud (generated fixtures)",
+   "status": "needs-local-validation",
+   "owner_acceptance": "pending",
+   "blockers": [
+    "Real videos on the owner's computer"
+   ],
+   "evidence": [
+    "tests/test_export.py: exact pictures, HDR, 5.3K, turned video, taken names, stop, missing or changed recordings, folders inside the library refused. Checked in Chromium. 4 s of 4K take 16 s on 4 cores. No real recording was used"
+   ]
+  },
+  {
    "id": "A01.1",
    "parent": "A01",
    "title": "Typed provider contract and capability check",

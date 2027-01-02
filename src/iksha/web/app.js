@@ -327,15 +327,20 @@ const SOURCE = {
 async function clipList(label) {
   const chosen = decoded(label);
   const data = await api(`/api/clips${chosen ? `?label=${encodeURIComponent(chosen)}` : ""}`);
+  const ready = data.items.filter((clip) => clip.source.state === "ready").map((clip) => clip.clip_id);
   return [
-    el("div", { class: "heading" }, el("h2", { class: "title" }, "Clips"), el("a", { class: "button", href: "#ideas" }, "Suggest clips")),
+    el("div", { class: "heading" }, el("h2", { class: "title" }, "Clips"), el("div", { class: "actions" }, el("a", { class: "button", href: "#ideas" }, "Suggest clips"),
+      ready.length > 0 && el("button", { class: "main", disabled: jobRunning, onclick: () => askExport(ready) }, `Save ${ready.length === 1 ? "it" : `all ${ready.length}`} as video files`))),
+    el("div", { id: "card" }),
     data.labels.length > 0 && el("div", { class: "actions pills" }, el("a", { class: "button", href: "#clips", "aria-current": chosen ? null : "true" }, "All"), data.labels.map((entry) => el("a", {
       class: "button", href: `#clips/${encodeURIComponent(entry.label)}`, "aria-current": entry.label === chosen ? "true" : null,
     }, entry.label, el("span", { class: "muted" }, entry.clips)))),
     data.items.length ? grow(el("div", { class: "grid" }), data.items, (clip) => {
       const title = clip.labels.join(", ") || "no label";
       if (clip.source.state === "ready") {
-        return tile({ id: clip.content_id, path: clip.source.path, start: clip.start, end: clip.end, title, text: fileName(clip.source.path), tag: `${minutes(clip.start)} to ${minutes(clip.end)}` });
+        const card = tile({ id: clip.content_id, path: clip.source.path, start: clip.start, end: clip.end, title, text: fileName(clip.source.path), tag: `${minutes(clip.start)} to ${minutes(clip.end)}` });
+        card.append(el("button", { class: "icon add glassy", title: "Save as video file", "aria-label": `Save ${title} as a video file`, disabled: jobRunning, onclick: () => { askExport([clip.clip_id]).catch((error) => say(error.message)); scrollTo({ top: 0, behavior: "smooth" }); } }, icon("save")));
+        return card;
       }
       return el("article", { class: "hit" }, el("span", { class: "pic" }), el("span", { class: "cap" }, el("strong", {}, title), el("span", {}, fileName(clip.source.path))),
         el("p", { class: "note" }, `${SOURCE[clip.source.state]}.`), clip.source.state === "replaced" && el("button", {

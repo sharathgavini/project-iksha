@@ -256,3 +256,5 @@ fieldset { border: 1px solid var(--line); border-radius: var(--round); margin: 8
 @media (min-width: 701px) {
   .wide { grid-column: span 2; grid-row: span 2; }
 }
+#job { overflow-wrap: anywhere; }
+#export-folder { flex: 1 1 260px; }

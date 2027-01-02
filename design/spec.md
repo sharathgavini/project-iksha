@@ -9,7 +9,7 @@ Asked for by the owner on 2 January 2027: rich, clean, modern, transparent, ligh
 | Find | **Find**, the first page |
 | Library | **Library**: years and events with pictures. An event opens its files and the camera clock |
 | Recordings | Every video opens from Find, Library, Clips or Review. The full list is **All files** under Sources |
-| Clips | **Clips**, with labels as filters. **Suggested clips** shows the best parts of all videos of an event |
+| Clips | **Clips**, with labels as filters. **Suggested clips** shows the best parts of all videos of an event. **Save as video files** makes files to post |
 | Review | **Review**: one video at a time, three answers, and undo |
 | Overview, Duplicates | **Sources**: folders, current work, the list of identical files as it is today, light or dark |
 
@@ -40,7 +40,7 @@ Asked for by the owner on 2 January 2027: rich, clean, modern, transparent, ligh
 
 ## Limits for the real page
 
-- No framework, no web fonts, nothing from the internet. At most 130 KB for the page code, not compressed. It is 121 KB, with the clip suggestions. The first plan said 100 KB; the old page had 57 KB.
+- No framework, no web fonts, nothing from the internet. At most 130 KB for the page code, not compressed. It is 123 KB, with clip suggestions and clip export. The first plan said 100 KB; the old page had 57 KB.
 - No task may block the page for more than 50 ms. Long lists are drawn in parts.
 - Everything works with the keyboard, and from 360 pixels wide.
 - Every page has a state for loading, empty, drive not reachable and nothing found.
