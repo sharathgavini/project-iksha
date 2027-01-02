@@ -1,0 +1,63 @@
+# Removes Project Iksha for the current Windows user: its folder, the desktop icon and the entry in your own PATH.
+# The catalogue stays, with all clips and decisions. Photos and videos are not touched.
+# For tests: IKSHA_YES=1 answers the question with yes.
+
+function Remove-ProjectIksha {
+    $ErrorActionPreference = 'Stop'
+    $place = Join-Path $env:LOCALAPPDATA 'Programs\project-iksha'
+    $icon = Join-Path ([Environment]::GetFolderPath('Desktop')) 'Project Iksha.cmd'
+    $state = Join-Path $env:LOCALAPPDATA 'iksha'
+    if ($env:IKSHA_STATE) { $state = $env:IKSHA_STATE }
+
+    if (-not (Test-Path -LiteralPath $place)) { throw "Project Iksha is not installed here: $place" }
+    $inside = Get-ChildItem -LiteralPath $place -Recurse -Force -Filter 'catalogue.iksha.db' | Select-Object -First 1
+    if ($inside) {
+        throw "Nothing was removed, because a catalogue is inside the program folder. Move it first: $($inside.FullName)"
+    }
+    # An icon that opens another Iksha stays. The own one also knows where its catalogue is. In a .cmd file, % is written twice.
+    $own = $false
+    if (Test-Path -LiteralPath $icon) {
+        $text = [IO.File]::ReadAllText($icon)
+        $own = $text.Contains('Made by: iksha shortcut') -and $text.Contains("$place\".Replace('%', '%%'))
+        if ($own -and $text -match '--state "([^"]*)" start') { $state = $Matches[1].Replace('%%', '%') }
+    }
+
+    Write-Host 'This removes Project Iksha.'
+    Write-Host ''
+    Write-Host "  Removed  $place"
+    if ($own) { Write-Host '           the icon on your desktop' }
+    Write-Host '           the command iksha in your own PATH'
+    Write-Host "  Stays    $state"
+    Write-Host '           Your catalogue with all clips and decisions. The picture model and FFmpeg are there too.'
+    Write-Host ''
+    Write-Host 'Your photos and videos are not touched.'
+    if (-not $env:IKSHA_YES) {
+        if ((Read-Host 'Remove? Type yes') -notin 'y', 'yes') { Write-Host 'Nothing was removed.'; return }
+    }
+
+    # Windows would let the removal begin and then stop in the middle, so this is checked before anything is touched.
+    $open = Get-Process -ErrorAction SilentlyContinue |
+        Where-Object { $_.Path -and $_.Path.StartsWith("$place\", [StringComparison]::OrdinalIgnoreCase) }
+    if ($open) { throw 'Nothing was removed, because Iksha is open. Close its window and try again.' }
+
+    if ($own) { Remove-Item -LiteralPath $icon }
+
+    # Read without filling in variables such as %USERPROFILE%, so that the other entries stay as they are.
+    $key = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('Environment', $true)
+    $path = $key.GetValue('Path', '', [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)
+    $kept = @($path -split ';' | Where-Object { $_.TrimEnd('\') -ne "$place\bin" }) -join ';'
+    if ($kept -ne $path) {
+        $key.SetValue('Path', $kept, $key.GetValueKind('Path'))
+        [Environment]::SetEnvironmentVariable('IKSHA_REMOVED', $null, 'User')  # Tells Windows that something changed.
+    }
+    $key.Close()
+
+    # Last, so that an interrupted removal can be repeated. rd removes links inside the folder without following them.
+    & cmd.exe /d /c rd /s /q $place
+    if (Test-Path -LiteralPath $place) { throw "This folder could not be removed completely. Try again later: $place" }
+    Write-Host ''
+    Write-Host "Project Iksha is removed. If you do not need your catalogue any more, delete this folder yourself: $state"
+}
+
+# The last line, so that nothing runs if the download of this file was cut off.
+Remove-ProjectIksha

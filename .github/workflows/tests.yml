@@ -1,0 +1,117 @@
+name: tests
+on:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  pytest:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        python: ["3.12", "3.13"]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      # actions/checkout makes a SHA-1 clone, which cannot fetch from this SHA-256 repository.
+      - shell: bash
+        run: |
+          git init -q --object-format=sha256 .
+          git fetch -q --depth 1 "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" "$GITHUB_REF"
+          git -c advice.detachedHead=false checkout -q FETCH_HEAD
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      # Lets the offline test cut off its own network.
+      - if: runner.os == 'Linux'
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update -q && sudo apt-get install -yq ffmpeg
+      - if: runner.os == 'Windows'
+        run: choco install ffmpeg -y --no-progress
+      - if: runner.os == 'macOS'
+        run: brew install -q ffmpeg
+      - run: python -m pip install -q uv
+      - shell: bash
+        run: uv run --locked --python ${{ matrix.python }} pytest -rsfE --color=no 2>&1 | tee tests.txt
+      # The log needs a sign-in, but a note does not. The tests use generated files only.
+      - if: failure()
+        shell: bash
+        run: |
+          if [ -f tests.txt ]; then
+            echo "::error title=End of the test log::$(tail -c 9000 tests.txt | sed 's/%/%25/g; s/\r$//' | awk '{printf "%s%%0A", $0}')"
+          fi
+      - run: uv run --locked --python ${{ matrix.python }} iksha demo
+      - run: python tools/check_ledger.py
+  # The folder is only built and tried here. It is never uploaded.
+  windows-setup:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+    steps:
+      # A SHA-256 clone, as above.
+      - run: |
+          git init -q --object-format=sha256 .
+          git fetch -q --depth 1 "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" "$GITHUB_REF"
+          git -c advice.detachedHead=false checkout -q FETCH_HEAD
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -q uv
+      - run: python tools/windows/build.py build/windows
+      # Only the zip is left, so nothing can use the place where it was built.
+      - run: mv build/windows/project-iksha-windows.zip . && rm -r build
+      - run: python tools/windows/check.py project-iksha-windows.zip
+  # Both install files, on machines that never had Iksha. Then three generated videos are seen and found.
+  install:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    env:
+      IKSHA_YES: "1"
+      IKSHA_SOURCE: ${{ github.server_url }}/${{ github.repository }}/archive/${{ github.event.pull_request.head.sha || github.sha }}.zip
+      IKSHA_STATE: ${{ github.workspace }}/state
+    steps:
+      # A SHA-256 clone, as above.
+      - shell: bash
+        run: |
+          git init -q --object-format=sha256 .
+          git fetch -q --depth 1 "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" "$GITHUB_REF"
+          git -c advice.detachedHead=false checkout -q FETCH_HEAD
+      # 1.5 GB. It is only downloaded again after the setup changed.
+      - uses: actions/cache@v4
+        with:
+          path: state/picture-search/model
+          key: model-${{ runner.os }}-${{ hashFiles('src/iksha/setup.py') }}
+      - if: runner.os == 'Windows'
+        shell: bash
+        run: powershell -NoProfile -ExecutionPolicy Bypass -Command "Get-Content -Raw install.ps1 | Invoke-Expression" 2>&1 | tee install.txt
+      - if: runner.os == 'macOS'
+        shell: bash
+        run: cat install.sh | sh 2>&1 | tee install.txt
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - shell: bash
+        run: |
+          if [ "$RUNNER_OS" = Windows ]; then
+            program="$LOCALAPPDATA/Programs/project-iksha/bin/iksha.exe" icon="Project Iksha.cmd" end=.exe
+          else
+            program="$HOME/.local/share/project-iksha/bin/iksha" icon="Project Iksha.command" end=
+          fi
+          ls "$HOME/Desktop/$icon" "$IKSHA_STATE/ffmpeg"
+          python tools/check_install.py "$program" "$IKSHA_STATE/ffmpeg/ffmpeg$end" 2>&1 | tee -a install.txt
+          python tools/check_remove.py "$program" 2>&1 | tee -a install.txt
+      - if: failure()
+        shell: bash
+        run: |
+          echo "::error title=End of the installation::$(tail -c 6000 install.txt | tr -d '\000' | sed 's/%/%25/g; s/\r/ /g' | awk '{printf "%s%%0A", $0}')"

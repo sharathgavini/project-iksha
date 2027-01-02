@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>Project Iksha</title>
+<link rel="stylesheet" href="/app.css">
+<script src="/base.js" defer></script>
+<script src="/manage.js" defer></script>
+<script src="/player.js" defer></script>
+<script src="/app.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header id="bar" class="glass">
+  <h1>Iksha</h1>
+  <nav aria-label="Pages"><span id="spot"></span></nav>
+  <button id="busy" aria-controls="job" aria-expanded="false" hidden></button>
+  <a id="sources" class="icon" href="#overview" aria-label="Sources and settings" title="Sources and settings"></a>
+  <button id="theme" class="icon"></button>
+</header>
+<div id="air" aria-hidden="true"></div>
+<main id="main" tabindex="-1"></main>
+<footer>Iksha never deletes, moves or changes your files. Decisions are saved in the catalogue only.</footer>
+<section id="player" role="dialog" aria-modal="true" aria-label="Recording" tabindex="-1" hidden></section>
+<section id="job" class="glass float" aria-label="Current work" hidden></section>
+<section id="menu" class="glass float" role="dialog" aria-label="Go to" hidden></section>
+<p id="status" class="glass float" role="status" aria-live="polite"></p>
+<noscript>This page needs JavaScript. The same data is available with iksha summary and iksha duplicates.</noscript>
+</body>
+</html>

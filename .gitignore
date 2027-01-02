@@ -221,3 +221,8 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Iksha generated state
+iksha-state/
+*.iksha.db
+*.iksha.db-*

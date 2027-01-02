@@ -1,0 +1,1798 @@
+{
+ "schema_version": 1,
+ "tracker": "authoritative",
+ "source": "requirements.md backlog, 25 December 2026",
+ "conventions": {
+  "statuses": [
+   "proposed",
+   "ready",
+   "active",
+   "review",
+   "blocked",
+   "needs-local-validation",
+   "done"
+  ],
+  "sizes": "Relative effort, not elapsed time: S is one narrow change, M one module with tests, L several modules or an external environment.",
+  "dependency_rule": "Reversible prototypes may start before owner-led dependencies close. No task is done until all its dependencies are done and its own evidence exists.",
+  "definition_of_done": "Acceptance checks pass in the stated verification environment, regression suite passes, evidence is recorded, and the owner accepts the original ticket. Subtasks close on verified implementation; original tickets need the owner."
+ },
+ "decisions": [
+  {
+   "id": "D01",
+   "topic": "Release scope",
+   "status": "accepted",
+   "provisional": null
+  },
+  {
+   "id": "D02",
+   "topic": "Execution location",
+   "status": "open",
+   "provisional": "Single local process on the machine that sees the folders"
+  },
+  {
+   "id": "D03",
+   "topic": "File identity",
+   "status": "open",
+   "provisional": "Location is an absolute path; content is SHA-256 plus size; metadata only narrows candidates"
+  },
+  {
+   "id": "D04",
+   "topic": "Runtime and persistence",
+   "status": "open",
+   "provisional": "Python standard library and SQLite; pytest for development"
+  },
+  {
+   "id": "D05",
+   "topic": "Search",
+   "status": "open",
+   "provisional": "None"
+  },
+  {
+   "id": "D06",
+   "topic": "Mixed inference providers",
+   "status": "accepted",
+   "provisional": null
+  },
+  {
+   "id": "D07",
+   "topic": "Adapter design",
+   "status": "open",
+   "provisional": "None"
+  }
+ ],
+ "tasks": [
+  {
+   "id": "P01",
+   "parent": null,
+   "title": "Draft roadmap, design and board",
+   "objective": "Draft roadmap, design and board",
+   "role": "owner-led",
+   "planning_state": "Done",
+   "depends_on": [],
+   "acceptance": [
+    "This document contains all three"
+   ],
+   "size": "S",
+   "verification_environment": "planning board",
+   "status": "done",
+   "owner_acceptance": "recorded on planning board",
+   "blockers": [],
+   "evidence": [
+    "Owner planning snapshot marks this Done. The board itself is not in this repository."
+   ]
+  },
+  {
+   "id": "P02",
+   "parent": null,
+   "title": "Choose the first user outcome",
+   "objective": "Choose the first user outcome",
+   "role": "owner-led",
+   "planning_state": "Active",
+   "depends_on": [
+    "P01"
+   ],
+   "acceptance": [
+    "Record the chosen demo, exclusions and reason in D01"
+   ],
+   "size": "S",
+   "verification_environment": "owner decision",
+   "status": "done",
+   "owner_acceptance": "accepted in chat, 27 December 2026",
+   "blockers": [],
+   "evidence": [
+    "D01, chosen by the owner on 27 December 2026: The first release finds moments in my own videos by words and pictures, and saves them as clips. Duplicate review is included as it is now, but not developed further. It includes an easy setup for the picture model. Left out: speech search, hiding used moments, clip export, and deleting or moving files"
+   ]
+  },
+  {
+   "id": "P03",
+   "parent": null,
+   "title": "Decide where scanning runs",
+   "objective": "Decide where scanning runs",
+   "role": "owner-led",
+   "planning_state": "Planned",
+   "depends_on": [
+    "P02"
+   ],
+   "acceptance": [
+    "D02 compares deployment, read volume and restart behaviour"
+   ],
+   "size": "M",
+   "verification_environment": "owner decision",
+   "status": "proposed",
+   "owner_acceptance": "pending",
+   "blockers": [
+    "D02"
+   ],
+   "evidence": []
+  },
+  {
+   "id": "P04",
+   "parent": null,
+   "title": "Define file identity and consistency",
+   "objective": "Define file identity and consistency",
+   "role": "owner-led",
+   "planning_state": "Planned",
+   "depends_on": [
+    "P02"
+   ],
+   "acceptance": [
+    "D03 covers rename, copy, replacement and incomplete reads"
+   ],
+   "size": "M",
+   "verification_environment": "owner decision",
+   "status": "proposed",
+   "owner_acceptance": "pending",
+   "blockers": [
+    "D03"
+   ],
+   "evidence": []
+  },
+  {
+   "id": "P05",
+   "parent": null,
+   "title": "Select runtime and persistence",
+   "objective": "Select runtime and persistence",
+   "role": "owner-led",
+   "planning_state": "Planned",
+   "depends_on": [
+    "P03",
+    "P04"
+   ],
+   "acceptance": [
+    "D04 compares two stacks and sketches one transaction"
+   ],
+   "size": "M",
+   "verification_environment": "owner decision",
+   "status": "proposed",
+   "owner_acceptance": "pending",
+   "blockers": [
+    "D04"
+   ],
+   "evidence": []
+  },
+  {
+   "id": "I01",
+   "parent": null,
+   "title": "Build a synthetic camera dump",
+   "objective": "Build a synthetic camera dump",
+   "role": "implementable",
+   "planning_state": "Planned",
+   "depends_on": [
+    "P05"
+   ],
+   "acceptance": [
+    "Manifest lists expected counts, sizes, duplicates and sidecars"
+   ],
+   "size": "S",
+   "verification_environment": "cloud (generated fixtures)",
+   "status": "review",
+   "owner_acceptance": "accepted in chat, 27 December 2026",
+   "blockers": [],
+   "evidence": [
+    "I01.1 done. Closing needs owner acceptance and P05."
+   ]
+  },
+  {
+   "id": "I02",
+   "parent": null,
+   "title": "Enumerate allowed folders read-only",
+   "objective": "Enumerate allowed folders read-only",
+   "role": "implementable",
+   "planning_state": "Planned",
+   "depends_on": [
+    "I01"
+   ],
+   "acceptance": [
+    "Counts match fixture, unreadable folders reported, links cannot escape scope"
+   ],
+   "size": "M",
+   "verification_environment": "cloud (generated fixtures) + Windows",
+   "status": "needs-local-validation",
+   "owner_acceptance": "accepted in chat, 27 December 2026",
+   "blockers": [],
+   "evidence": [
+    "Linux and Windows runner evidence complete. Mapped drives and the owner's own Windows computer are pending.",
+    "Owner library over SMB, 27 December 2026: an independent listing found all 163,527 entries of the catalogue on the NAS with equal sizes, and nothing that the last scan had missed. Three scans without a reading problem. A mapped drive was not tried"
+   ]
+  },
+  {
+   "id": "I03",
+   "parent": null,
+   "title": "Persist and resume scan jobs",
+   "objective": "Persist and resume scan jobs",
+   "role": "implementable",
+   "planning_state": "Planned",
+   "depends_on": [
+    "I02"
+   ],
+   "acceptance": [
+    "Kill the worker mid-scan, resume and compare with a clean run"
+   ],
+   "size": "M",
+   "verification_environment": "cloud (generated fixtures)",
+   "status": "review",
+   "owner_acceptance": "accepted in chat, 27 December 2026",
+   "blockers": [],
+   "evidence": [
+    "I03.1 and I03.2 done. Closing needs owner acceptance and earlier tickets."
+   ]
+  },
+  {
+   "id": "I04",
+   "parent": null,
+   "title": "Reconcile changes on rescan",
+   "objective": "Reconcile changes on rescan",
+   "role": "implementable",
+   "planning_state": "Planned",
+   "depends_on": [
+    "I03"
+   ],
+   "acceptance": [
+    "Rename, replace and disconnect tests pass without false removals"
+   ],
+   "size": "M",
+   "verification_environment": "cloud (generated fixtures)",
+   "status": "review",
+   "owner_acceptance": "accepted in chat, 27 December 2026",
+   "blockers": [],
+   "evidence": [
+    "I04.1 done on simulated disconnects. Real network disconnects belong to I05.",
+    "Owner library over SMB, 27 December 2026: an independent listing found all 163,527 entries of the catalogue on the NAS with equal sizes, and nothing that the last scan had missed"
+   ]
+  },
+  {
+   "id": "I05",
+   "parent": null,
+   "title": "Benchmark a small read-only SMB sample",
+   "objective": "Benchmark a small read-only SMB sample",
+   "role": "owner-led",
+   "planning_state": "Planned",
+   "depends_on": [
+    "I04"
+   ],
+   "acceptance": [
+    "Record files/s, bytes read, failures and repeat-scan cost"
+   ],
+   "size": "M",
+   "verification_environment": "owner LAN with SMB share",
+   "status": "review",
+   "owner_acceptance": "accepted in chat, 27 December 2026",
+   "blockers": [],
+   "evidence": [
+    "Owner test 1, Windows 11 over a UNC path at commit ff9a370: two scans of more than 100,000 files at about 900 files per second, 0 errors, repeat scan equally fast, source sizes, dates and paths unchanged.",
+    "Owner test 2 at commit 9f1fbe4 on a folder of about 700 files: analyze --dates handled 28 files per second with 0 failures, source sizes, dates and paths unchanged. That folder held no unread duplicate candidates, so reading speed is still unknown.",
+    "Owner test 3 on the whole library over SMB: the duplicate check read 134 GB for digests and 486 GB for byte comparisons, the latter at 189 MB/s on average, starting at about 250 MB/s with the largest files. 8,550 files read, 5,027 comparisons, 0 failures, 0 mismatches. Figures as printed by the owner's run; the source inventory was not compared afterwards."
+   ]
+  },
+  {
+   "id": "I06",
+   "parent": null,
+   "title": "Maintain a persistent scan map",
+   "objective": "Maintain a persistent scan map",
+   "role": "implementable",
+   "planning_state": "Planned",
+   "depends_on": [
+    "I04"
+   ],
+   "acceptance": [
+    "After restart show directory coverage, last successful scan, file status and outstanding analysis. Partial scans leave unrelated folders unchanged"
+   ],
+   "size": "M",
+   "verification_environment": "cloud (generated fixtures)",
+   "status": "review",
+   "owner_acceptance": "accepted in chat, 27 December 2026",
+   "blockers": [],
+   "evidence": [
+    "Folder coverage and outstanding analysis shown per folder: tests/test_rescan.py::test_folder_map_after_restart, tests/test_duplicates.py::test_command_line_report"
+   ]
+  },
+  {
+   "id": "I07",
+   "parent": null,
+   "title": "Select source and comparison target independently",
+   "objective": "Select source and comparison target independently",
+   "role": "implementable",
+   "planning_state": "Planned",
+   "depends_on": [
+    "I06"
+   ],
+   "acceptance": [
+    "Refresh both trees on every run. Add a file only to the previously selected target and verify it appears. Show all current results plus changes"
+   ],
+   "size": "S",
+   "verification_environment": "cloud (generated fixtures)",
+   "status": "review",
+   "owner_acceptance": "accepted in chat, 27 December 2026",
+   "blockers": [],
+   "evidence": [
+    "I07.1 done."
+   ]
+  },
+  {
+   "id": "I08",
+   "parent": null,
+   "title": "Handle identical and overlapping roots",
+   "objective": "Handle identical and overlapping roots",
+   "role": "implementable",
+   "planning_state": "Planned",
+   "depends_on": [
+    "I07"
+   ],
+   "acceptance": [
+    "Scan shared paths once. Report distinct duplicate paths within the same folder, exclude self-matches and repeated pairs. Flag inaccessible targets as incomplete"
+   ],
+   "size": "S",
+   "verification_environment": "cloud (generated fixtures) + Windows",
+   "status": "review",
+   "owner_acceptance": "accepted in chat, 27 December 2026",
+   "blockers": [],
+   "evidence": [
+    "I08.1 done. Groups contain each path once: tests/test_duplicates.py::test_fixture_duplicates_are_confirmed_and_sources_stay_unchanged"
+   ]
+  },
+  {
+   "id": "I09",
+   "parent": null,
+   "title": "Match new files against the whole catalogue before scheduling analysis",
+   "objective": "Match new files against the whole catalogue before scheduling analysis",
+   "role": "implementable",
+   "planning_state": "Planned",
+   "depends_on": [
+    "I06",
+    "C01"
+   ],
+   "acceptance": [
+    "Scan A, restart, then scan B alone. A verified copy in B links to A’s content and shows as a duplicate with zero repeat inference. Same metadata with different bytes stays separate. Missing or offline originals remain unconfirmed"
+   ],
+   "size": "M",
+   "verification_environment": "cloud (generated fixtures)",
+   "status": "review",
+   "owner_acceptance": "accepted in chat, 27 December 2026",
+   "blockers": [],
+   "evidence": [
+    "I09.1 done with a counting test double. No real inference was run."
+   ]
+  },
+  {
+   "id": "I10",
+   "parent": null,
+   "title": "Reuse valid results per content and stage",
+   "objective": "Reuse valid results per content and stage",
+   "role": "implementable",
+   "planning_state": "Planned",
+   "depends_on": [
+    "I09"
+   ],
+   "acceptance": [
+    "Concurrent copies share one job per stage and input version. Run only missing or invalidated stages. Keep path metadata separate and distinguish rescans, moves and aliases from extra copies"
+   ],
+   "size": "M",
+   "verification_environment": "cloud (generated fixtures)",
+   "status": "review",
+   "owner_acceptance": "accepted in chat, 27 December 2026",
+   "blockers": [],
+   "evidence": [
+    "I10.1 done."
+   ]
+  },
+  {
+   "id": "H01",
+   "parent": null,
+   "title": "Compare virtual and physical organisation",
+   "objective": "Compare virtual and physical organisation",
+   "role": "mixed",
+   "planning_state": "Planned",
+   "depends_on": [
+    "I04"
+   ],
+   "acceptance": [
+    "Browse one event across cameras. Preview path collisions, missing dates and broken editor links without moving files"
+   ],
+   "size": "M",
+   "verification_environment": "cloud (generated fixtures) + owner review",
+   "status": "review",
+   "owner_acceptance": "accepted in chat, 27 December 2026",
+   "blockers": [],
+   "evidence": [
+    "iksha library and the Library page: one event across cameras, clock correction per camera, name collisions, missing dates and time zones, and editing projects found by extension. No file is moved or changed (tests/test_library.py). Editor links inside project files are not read.",
+    "Owner library, 27 December 2026: 2,749 events, 1,087 with several cameras. 82 % of the files have a date. For 12,096 files with a date inside the file and another one in the name, both name the same day for 12,059 (99.7 %). 3 dates lie in the future"
+   ]
+  },
+  {
+   "id": "H02",
+   "parent": null,
+   "title": "Specify optional physical organisation",
+   "objective": "Specify optional physical organisation",
+   "role": "owner-led",
+   "planning_state": "Planned",
+   "depends_on": [
+    "H01"
+   ],
+   "acceptance": [
+    "Owner chooses whether to support moves. If so, test a reversible plan on synthetic media with companion files and interrupted moves"
+   ],
+   "size": "M",
+   "verification_environment": "owner decision",
+   "status": "blocked",
+   "owner_acceptance": "pending",
+   "blockers": [
+    "Owner has not chosen whether to support moves"
+   ],
+   "evidence": []
+  },
+  {
+   "id": "R01",
+   "parent": null,
+   "title": "Define discard and keep examples",
+   "objective": "Define discard and keep examples",
+   "role": "owner-led",
+   "planning_state": "Planned",
+   "depends_on": [
+    "P02"
+   ],
+   "acceptance": [
+    "Owner labels valuable audio, static shots, accidental recordings and uncertain cases"
+   ],
+   "size": "S",
+   "verification_environment": "owner footage",
+   "status": "proposed",
+   "owner_acceptance": "pending",
+   "blockers": [
+    "Owner labels needed"
+   ],
+   "evidence": []
+  },
+  {
+   "id": "R02",
+   "parent": null,
+   "title": "Generate editable virtual clips",
+   "objective": "Generate editable virtual clips",
+   "role": "mixed",
+   "planning_state": "Planned",
+   "depends_on": [
+    "I04",
+    "R01"
+   ],
+   "acceptance": [
+    "Seek to suggested boundaries and persist corrections across rescans"
+   ],
+   "size": "L",
+   "verification_environment": "cloud (generated fixtures) + owner footage",
+   "status": "review",
+   "owner_acceptance": "accepted in chat, 27 December 2026",
+   "blockers": [],
+   "evidence": [
+    "Suggested ranges open at their start and can be saved as editable clips (tests/test_suggest.py, tests/test_media.py). Limits are first guesses until the owner has given examples for R01.",
+    "Copy of the owner's catalogue, 27 December 2026: three clips on real videos were saved, one was edited, and all were unchanged after a full scan (182 s) that also found 30 new files",
+    "New player, 2 January 2027: clips are set by dragging, by keys or by typing a time, and saving and removing can be undone. Checked in Chromium with generated videos"
+   ]
+  },
+  {
+   "id": "R03",
+   "parent": null,
+   "title": "Rank recordings for human review",
+   "objective": "Rank recordings for human review",
+   "role": "mixed",
+   "planning_state": "Planned",
+   "depends_on": [
+    "R02"
+   ],
+   "acceptance": [
+    "Protect mixed recordings, incomplete analysis and uncertain audio. Show duration and reasons separately from whole-file bytes"
+   ],
+   "size": "M",
+   "verification_environment": "cloud (generated fixtures) + owner footage",
+   "status": "needs-local-validation",
+   "owner_acceptance": "pending",
+   "blockers": [],
+   "evidence": [
+    "tests/test_suggest.py: mixed recordings, unread parts and unknown sound are kept apart; reasons and times are shown; source files unchanged. Generated videos only.",
+    "Real read errors in the middle of a generated video, 27 December 2026: 60 seconds were measured as 3 and stored. Now the video is read again, and nothing is stored if the readings differ (tests/test_suggest.py)",
+    "Review shows one video at a time with three answers and undo, 2 January 2027. Checked in Chromium with generated videos only"
+   ]
+  },
+  {
+   "id": "R04",
+   "parent": null,
+   "title": "Demo the pilot",
+   "objective": "Demo the pilot",
+   "role": "owner-led",
+   "planning_state": "Planned",
+   "depends_on": [
+    "H01",
+    "R03",
+    "V03",
+    "T01"
+   ],
+   "acceptance": [
+    "Reproduce the pilot offline and report errors on a held-out ride"
+   ],
+   "size": "M",
+   "verification_environment": "owner hardware and held-out ride",
+   "status": "proposed",
+   "owner_acceptance": "pending",
+   "blockers": [
+    "Held-out ride"
+   ],
+   "evidence": []
+  },
+  {
+   "id": "T01",
+   "parent": null,
+   "title": "Verify the offline boundary",
+   "objective": "Verify the offline boundary",
+   "role": "mixed",
+   "planning_state": "Planned",
+   "depends_on": [
+    "I03"
+   ],
+   "acceptance": [
+    "Run inventory, inference and preview with internet blocked and model servers absent. Audit connections, allow only configured SMB access and test missing weights"
+   ],
+   "size": "M",
+   "verification_environment": "cloud (generated fixtures) + owner Windows/SMB",
+   "status": "needs-local-validation",
+   "owner_acceptance": "accepted in chat, 27 December 2026",
+   "blockers": [],
+   "evidence": [
+    "tests/test_offline.py: scan, verify, analysis with a fake local model, missing weights, preview and playback in a Linux namespace without a network; no connection except the test's own to the review page. Pending: a real model, the owner's Windows computer and the SMB audit.",
+    "Owner computer, 27 December 2026: during five searches by picture with previews, 1,285 snapshots of all network connections showed none from Iksha, the model program or FFmpeg to another computer. A control connection was seen. Windows itself reads the NAS, so that traffic is not part of this. ONNX Runtime reported its use to Windows by default; the model program now switches this off"
+   ]
+  },
+  {
+   "id": "C01",
+   "parent": null,
+   "title": "Group by size and verify candidates",
+   "objective": "Group by size and verify candidates",
+   "role": "implementable",
+   "planning_state": "Planned",
+   "depends_on": [
+    "I04"
+   ],
+   "acceptance": [
+    "Equal-size different files stay separate, changes mid-read cause retry"
+   ],
+   "size": "M",
+   "verification_environment": "cloud (generated fixtures)",
+   "status": "review",
+   "owner_acceptance": "accepted in chat, 27 December 2026",
+   "blockers": [],
+   "evidence": [
+    "C01.1 and C01.2 done.",
+    "Owner library, 27 December 2026: 84 groups of identical files chosen at random were read in full by a separate script, and all 177 files matched within their group. 80 pairs of equal size that Iksha keeps apart were really different"
+   ]
+  },
+  {
+   "id": "C02",
+   "parent": null,
+   "title": "Protect camera groups and backups",
+   "objective": "Protect camera groups and backups",
+   "role": "implementable",
+   "planning_state": "Planned",
+   "depends_on": [
+    "C01"
+   ],
+   "acceptance": [
+    "RAW pairs, sidecars, linked files and multi-part recordings excluded from standalone cleanup"
+   ],
+   "size": "M",
+   "verification_environment": "cloud (generated fixtures)",
+   "status": "review",
+   "owner_acceptance": "accepted in chat, 27 December 2026",
+   "blockers": [],
+   "evidence": [
+    "C02.1 done by file name within one folder. RAW and JPEG files kept in separate folders are not paired."
+   ]
+  },
+  {
+   "id": "C03",
+   "parent": null,
+   "title": "Rank groups by potential savings",
+   "objective": "Rank groups by potential savings",
+   "role": "implementable",
+   "planning_state": "Planned",
+   "depends_on": [
+    "C02"
+   ],
+   "acceptance": [
+    "Three independent identical 1 GB imports count as 2 GB excess. Backups excluded"
+   ],
+   "size": "S",
+   "verification_environment": "cloud (generated fixtures)",
+   "status": "review",
+   "owner_acceptance": "accepted in chat, 27 December 2026",
+   "blockers": [],
+   "evidence": [
+    "C03.1 done. Owner to confirm how protected copies affect the count."
+   ]
+  },
+  {
+   "id": "C04",
+   "parent": null,
+   "title": "Demo duplicate review",
+   "objective": "Demo duplicate review",
+   "role": "mixed",
+   "planning_state": "Planned",
+   "depends_on": [
+    "C03",
+    "I05"
+   ],
+   "acceptance": [
+    "Show match evidence, exclusions and errors offline. Verify source tree unchanged"
+   ],
+   "size": "L",
+   "verification_environment": "cloud (generated fixtures) + owner review",
+   "status": "review",
+   "owner_acceptance": "accepted in chat, 27 December 2026",
+   "blockers": [],
+   "evidence": [
+    "C04.1 and C04.2 done on generated files. Closing depends on I05 and the owner."
+   ]
+  },
+  {
+   "id": "RES-09",
+   "parent": null,
+   "title": "Trace exported clips to their source recording and time range",
+   "objective": "Trace exported clips to their source recording and time range",
+   "role": "mixed",
+   "planning_state": "Planned",
+   "depends_on": [],
+   "acceptance": [
+    "Compare audio and visual fingerprinting with Video Duplicate Finder on known excerpts, including a 15-second clip from a two-hour recording. Test re-encoded, cropped, muted and unrelated clips. Report source accuracy, timestamp error, false matches and runtime. Keep partial matches separate from exact duplicates and deletion suggestions."
+   ],
+   "size": "L",
+   "verification_environment": "cloud spike + owner footage",
+   "status": "proposed",
+   "owner_acceptance": "pending",
+   "blockers": [],
+   "evidence": []
+  },
+  {
+   "id": "V01",
+   "parent": null,
+   "title": "Define clip intervals and category rules",
+   "objective": "Define clip intervals and category rules",
+   "role": "mixed",
+   "planning_state": "Planned",
+   "depends_on": [
+    "R02"
+   ],
+   "acceptance": [
+    "One ride has multiple overlapping labels, including uncertain cases"
+   ],
+   "size": "M",
+   "verification_environment": "cloud (generated fixtures) + owner footage",
+   "status": "proposed",
+   "owner_acceptance": "pending",
+   "blockers": [],
+   "evidence": []
+  },
+  {
+   "id": "V02",
+   "parent": null,
+   "title": "Build a private evaluation set",
+   "objective": "Build a private evaluation set",
+   "role": "owner-led",
+   "planning_state": "Planned",
+   "depends_on": [
+    "V01"
+   ],
+   "acceptance": [
+    "Annotate timestamps and reserve entire unseen rides for testing"
+   ],
+   "size": "L",
+   "verification_environment": "owner footage",
+   "status": "proposed",
+   "owner_acceptance": "pending",
+   "blockers": [
+    "Private annotations"
+   ],
+   "evidence": []
+  },
+  {
+   "id": "V03",
+   "parent": null,
+   "title": "Compare two local analysis strategies",
+   "objective": "Compare two local analysis strategies",
+   "role": "owner-led",
+   "planning_state": "Planned",
+   "depends_on": [
+    "V02",
+    "A02"
+   ],
+   "acceptance": [
+    "Report precision, recall, missed short events, GPU memory and time per media hour"
+   ],
+   "size": "L",
+   "verification_environment": "owner GPU",
+   "status": "proposed",
+   "owner_acceptance": "pending",
+   "blockers": [
+    "GPU and local weights"
+   ],
+   "evidence": [
+    "First comparison on one ride, 19 minutes in 23 videos over SMB: about 40 s per model, of which 6 s are the model. The owner has not judged the results yet, so there is no precision or recall",
+    "Owner's blind judgement of ten searches on one ride: SigLIP 2 better 3, CLIP better 2, both good 3, neither right 2 (rain, wet road)",
+    "Follow-up with a folder named for rain (2 videos): the word rain does not tell it from the other ride, cycling in the rain puts 6 of 6 results there with both models. Wet road works with CLIP (5 of 6) and not with SigLIP 2 (0 of 6). Two folders only, and they may differ in more than the weather",
+    "Time on the owner's cycling folders over SMB with SigLIP 2: 31 minutes for about 19 hours of video in 1,308 files",
+    "Owner judged the first 8 results of ten searches over 1,333 cycling videos with SigLIP 2: 57 of 80 fit. Group from behind 8, close-up of a bicycle 8, city traffic 7, riding alone 7, sunrise 6, resting with coffee 8, sprinting 6, cycling in the rain 5, steep climb 2, group from behind in rain 0. This is precision only: missed moments were not counted"
+   ]
+  },
+  {
+   "id": "V04",
+   "parent": null,
+   "title": "Search and preview clips",
+   "objective": "Search and preview clips",
+   "role": "mixed",
+   "planning_state": "Planned",
+   "depends_on": [
+    "V03"
+   ],
+   "acceptance": [
+    "Search for group ride + rear view + rain and play from the matching timestamp"
+   ],
+   "size": "L",
+   "verification_environment": "cloud (generated fixtures) + owner GPU",
+   "status": "active",
+   "owner_acceptance": "pending",
+   "blockers": [],
+   "evidence": [
+    "Find page: words over folders, names, events, cameras, dates and labels, with filters. Moments by picture through a provider, opened at their time. Tested with a stand-in model that knows three colours, so quality is not proven",
+    "Owner library over SMB, about 160,000 files, on a copy of the catalogue: first word search 6.2 s, later ones 0.07 s median and 0.42 s at most. Filters, pictures and playback work in a browser. When the NAS stopped answering, the page blamed the format; it now says that the file is out of reach",
+    "Search by picture at the size of the owner's library: 262,000 generated moments, about 1.1 s per search through the page, 13 s for the first one after a start. Same results as the former row-by-row search in 20 of 20 comparisons, and in the tests",
+    "Owner computer, 27 December 2026: the model looked at the whole library in 5.0 h, 18,876 of 18,884 videos, 281 hours, 256,949 moments. Catalogue 0.72 GB, quick_check ok. First search 6.1 s, later ones 1.0 s. 53 videos have places where no picture can be read, 23 minutes in total; a second try failed in the same places, so it was not the drive",
+    "Design proposal for the page, 2 January 2027: design/mock.html and design/spec.md. Tried in Chromium in light and dark at 390, 760 and 1280 px, no script errors. Approved by the owner on the same day",
+    "New page built after the design, 2 January 2027. In Chromium with 28 generated videos: search, player, clip by dragging and by keys, undo, back to the same place, both themes, 390 and 1280 px. With 1,500 generated events a click takes 47 to 66 ms"
+   ]
+  },
+  {
+   "id": "V04.1",
+   "parent": "V04",
+   "title": "Store what is said in a recording",
+   "objective": "Store what is said in a recording",
+   "role": "implementable",
+   "planning_state": null,
+   "depends_on": [],
+   "acceptance": [
+    "Times are right, a word at the border of two pieces is found once, and a lost drive leaves no transcript"
+   ],
+   "size": "M",
+   "verification_environment": "cloud (generated fixtures)",
+   "status": "blocked",
+   "owner_acceptance": "pending",
+   "blockers": [
+    "Dropped by the owner on 27 December 2026: speech search is not needed",
+    "On 2 January 2027 the owner wrote \"Speed search is needed\". Asked whether that means speech"
+   ],
+   "evidence": [
+    "tests/test_speech.py: times of the recording, a word at a border once, no call without sound, nothing stored if the drive drops out or the sound is cut off, copies share one transcript",
+    "Generated sound and a stand-in model only",
+    "Owner library over SMB: 35 videos, 41 minutes, in 9.2 min without a problem. FFmpeg read 1 to 18 % of six files to get their sound. The words are not usable yet: the model guesses the language, and it guessed English for footage in another language, see HANDOFF.md",
+    "Built, tried once with a real model, then removed. The code is in the Git history up to 8d152e8"
+   ]
+  },
+  {
+   "id": "V04.2",
+   "parent": "V04",
+   "title": "Find moments by what is said",
+   "objective": "Find moments by what is said",
+   "role": "implementable",
+   "planning_state": null,
+   "depends_on": [
+    "V04.1"
+   ],
+   "acceptance": [
+    "Words are found across two neighbouring segments, with filters, and in scripts with vowel signs"
+   ],
+   "size": "S",
+   "verification_environment": "cloud (generated fixtures)",
+   "status": "blocked",
+   "owner_acceptance": "pending",
+   "blockers": [
+    "Dropped by the owner on 27 December 2026: speech search is not needed"
+   ],
+   "evidence": [
+    "tests/test_speech.py and test_find.py: words across two segments, filters, missing files, Hindi, Thai, Arabic and Hebrew",
+    "Generated rows, 8,000 recordings with 400,000 segments: first search 3.9 s, later ones 0.04 to 0.19 s, without the web request",
+    "Built, tried once with a real model, then removed. The code is in the Git history up to 8d152e8"
+   ]
+  },
+  {
+   "id": "V04.3",
+   "parent": "V04",
+   "title": "Show what is said on the Find page",
+   "objective": "Show what is said on the Find page",
+   "role": "implementable",
+   "planning_state": null,
+   "depends_on": [
+    "V04.2"
+   ],
+   "acceptance": [
+    "The page explains a missing model, opens the moment and shows a hostile transcript as plain text"
+   ],
+   "size": "M",
+   "verification_environment": "cloud (generated fixtures)",
+   "status": "blocked",
+   "owner_acceptance": "pending",
+   "blockers": [
+    "Dropped by the owner on 27 December 2026: speech search is not needed"
+   ],
+   "evidence": [
+    "tests/test_speech.py: with and without a model, a hostile transcript is only text, a folder with only sound can be chosen",
+    "Chromium at 1100 and 390 px with the program of V04.4 and a stand-in for its model: no script errors, no overflow, no outside requests, keyboard use, player opens at the right second",
+    "Built, tried once with a real model, then removed. The code is in the Git history up to 8d152e8"
+   ]
+  },
+  {
+   "id": "V04.4",
+   "parent": "V04",
+   "title": "Local program for speech",
+   "objective": "Local program for speech",
+   "role": "implementable",
+   "planning_state": null,
+   "depends_on": [],
+   "acceptance": [
+    "Follows the transcription contract, gives an empty list for noise and never downloads"
+   ],
+   "size": "M",
+   "verification_environment": "cloud with a stand-in + owner computer with a real model",
+   "status": "blocked",
+   "owner_acceptance": "pending",
+   "blockers": [
+    "Dropped by the owner on 27 December 2026: speech search is not needed"
+   ],
+   "evidence": [
+    "tools/speech_model: 7 tests on Python 3.12 and 3.13 with a stand-in for the model. Never downloads, leaves out parts without speech, answers follow the contract",
+    "No real model was run. Imitated engine noise passes the speech filter for about half a second, so invented words are possible",
+    "Owner computer, whisper large-v3 turbo (revision 0a363e91, MIT, 1.62 GB, checksum matches), int8 on the processor: all words of a generated English voice were right, also with noise as loud as the voice. Silence, hiss and wind gave no words, but imitated engine noise gave one invented word, so check.py stops there. About 14 s of work per minute of varied speech; more threads do not help. check.py repeats one sound and so shows about 34 s",
+    "Built, tried once with a real model, then removed. The code is in the Git history up to 8d152e8"
+   ]
+  },
+  {
+   "id": "V05",
+   "parent": null,
+   "title": "Save corrections and reuse history",
+   "objective": "Save corrections and reuse history",
+   "role": "implementable",
+   "planning_state": "Planned",
+   "depends_on": [
+    "V04"
+   ],
+   "acceptance": [
+    "Corrections survive reindexing and used segments can be filtered out"
+   ],
+   "size": "M",
+   "verification_environment": "cloud (generated fixtures)",
+   "status": "blocked",
+   "owner_acceptance": "pending",
+   "blockers": [
+    "The owner skipped hiding used moments on 27 December 2026"
+   ],
+   "evidence": []
+  },
+  {
+   "id": "A01",
+   "parent": null,
+   "title": "Define task contracts with worked examples",
+   "objective": "Define task contracts with worked examples",
+   "role": "implementable",
+   "planning_state": "Planned",
+   "depends_on": [
+    "P05"
+   ],
+   "acceptance": [
+    "Show how tagging, transcription and embeddings differ. Reject an incompatible model before a long scan"
+   ],
+   "size": "M",
+   "verification_environment": "cloud (generated fixtures)",
+   "status": "review",
+   "owner_acceptance": "accepted in chat, 27 December 2026",
+   "blockers": [
+    "D07"
+   ],
+   "evidence": [
+    "A01.1 done as a prototype. D07 stays open.",
+    "Fourth capability picture-search: pictures and words in one space"
+   ]
+  },
+  {
+   "id": "A02",
+   "parent": null,
+   "title": "Implement offline model selection",
+   "objective": "Implement offline model selection",
+   "role": "mixed",
+   "planning_state": "Planned",
+   "depends_on": [
+    "A01"
+   ],
+   "acceptance": [
+    "Swap two compatible visual models by configuration and run the same clip through both without editing the workflow. Test missing weights and invalid output"
+   ],
+   "size": "M",
+   "verification_environment": "cloud (generated fixtures) + owner GPU",
+   "status": "review",
+   "owner_acceptance": "accepted in chat, 27 December 2026",
+   "blockers": [
+    "D07"
+   ],
+   "evidence": [
+    "Swapping two fake local models by settings works: tests/test_providers.py::test_switching_models_keeps_results_and_corrections. Two real visual models have not been tried.",
+    "Owner computer, RTX 5070 Ti: CLIP ViT-B/32 and SigLIP 2 base, chosen by providers.json only, looked at the same 23 videos without a problem. Each found 8 of 8 sample pictures with known content, with equal results on graphics card and processor (tools/picture_model/check.py)",
+    "Owner settings with a missing model folder: Iksha names the missing model, downloads nothing and uses no other model"
+   ]
+  },
+  {
+   "id": "A03",
+   "parent": null,
+   "title": "Keep results reproducible",
+   "objective": "Keep results reproducible",
+   "role": "implementable",
+   "planning_state": "Planned",
+   "depends_on": [
+    "A02"
+   ],
+   "acceptance": [
+    "Switching taggers preserves corrections and transcripts. Conflicting embedding spaces never mix"
+   ],
+   "size": "M",
+   "verification_environment": "cloud (generated fixtures)",
+   "status": "active",
+   "owner_acceptance": "pending",
+   "blockers": [],
+   "evidence": [
+    "Results of both models and manual clips are kept. Embedding storage does not exist yet, so mixing of spaces is untested."
+   ]
+  },
+  {
+   "id": "A04",
+   "parent": null,
+   "title": "Write and test an adapter guide",
+   "objective": "Write and test an adapter guide",
+   "role": "owner-led",
+   "planning_state": "Planned",
+   "depends_on": [
+    "A03"
+   ],
+   "acceptance": [
+    "A contributor adds a local adapter using the documented contract and passes offline fixture tests"
+   ],
+   "size": "M",
+   "verification_environment": "owner-authored guide",
+   "status": "proposed",
+   "owner_acceptance": "pending",
+   "blockers": [],
+   "evidence": []
+  },
+  {
+   "id": "A05",
+   "parent": null,
+   "title": "Support an explicitly selected inference endpoint",
+   "objective": "Support an explicitly selected inference endpoint",
+   "role": "implementable",
+   "planning_state": "Planned",
+   "depends_on": [
+    "A01"
+   ],
+   "acceptance": [
+    "Run a fixture through a mock endpoint. Verify only authorised input goes to the selected provider. Never switch providers silently"
+   ],
+   "size": "M",
+   "verification_environment": "cloud (generated fixtures) (mock endpoint)",
+   "status": "review",
+   "owner_acceptance": "accepted in chat, 27 December 2026",
+   "blockers": [
+    "D07"
+   ],
+   "evidence": [
+    "A05.1 done against a mock endpoint only.",
+    "The Find page says when the processor does the work: tests/test_picture_setup.py, and Chromium at 1100 and 390 px"
+   ]
+  },
+  {
+   "id": "A06",
+   "parent": null,
+   "title": "Check local mode isolation",
+   "objective": "Check local mode isolation",
+   "role": "implementable",
+   "planning_state": "Planned",
+   "depends_on": [
+    "A05",
+    "T01"
+   ],
+   "acceptance": [
+    "With a remote provider configured, force a local model failure. Verify zero endpoint calls and a visible failure"
+   ],
+   "size": "S",
+   "verification_environment": "cloud (generated fixtures)",
+   "status": "review",
+   "owner_acceptance": "accepted in chat, 27 December 2026",
+   "blockers": [],
+   "evidence": [
+    "A06.1 done. Closing depends on T01."
+   ]
+  },
+  {
+   "id": "O01",
+   "parent": null,
+   "title": "Choose name, licence and contribution rules",
+   "objective": "Choose name, licence and contribution rules",
+   "role": "owner-led",
+   "planning_state": "Planned",
+   "depends_on": [
+    "P02"
+   ],
+   "acceptance": [
+    "Owner approves licence and project identity. Document dependency review"
+   ],
+   "size": "S",
+   "verification_environment": "owner decision",
+   "status": "active",
+   "owner_acceptance": "pending",
+   "blockers": [
+    "Owner approves identity and licence"
+   ],
+   "evidence": [
+    "Licence chosen by the owner on 27 December 2026: Apache-2.0, as already in LICENSE. The name is still open. LICENSE has no line that names the copyright owner",
+    "Dependency review, 27 December 2026, from what each package declares: Iksha has no runtime packages. The picture model setup downloads 24 packages under MIT, BSD, Apache-2.0, MPL-2.0, PSF-2.0 and similar licences, a model under Apache-2.0 and FFmpeg under GPL-3.0. None of them is in the repository or the Windows folder. The Windows folder contains Python with its libraries, and now the licence text of each. DirectML.dll inside onnxruntime-directml comes from Microsoft, and that package has no separate text for it",
+    "Name check, 27 December 2026, no legal advice. US register: no mark contains the word iksha. TMview (EU and national offices): six registered marks contain the word Iksha, all in India, in classes 14, 25, 30, 41, 44 and 45. In the software classes 9 and 42, the closest is Ikshapro.com, India 3720166, class 42. India's own register needs a sign-in and was not searched, so pending Indian applications may be missing. iksha is free on PyPI",
+    "Name chosen by the owner on 27 December 2026, after the check: project-iksha, shown to people as Project Iksha. The command, the Python module and the state folder stay iksha. Still open: contribution rules, and a line that names the copyright owner"
+   ]
+  },
+  {
+   "id": "O02",
+   "parent": null,
+   "title": "Prepare a public development diary",
+   "objective": "Prepare a public development diary",
+   "role": "owner-led",
+   "planning_state": "Planned",
+   "depends_on": [
+    "P02"
+   ],
+   "acceptance": [
+    "Draft first post with synthetic screen captures and one design trade-off"
+   ],
+   "size": "S",
+   "verification_environment": "owner-authored",
+   "status": "proposed",
+   "owner_acceptance": "pending",
+   "blockers": [],
+   "evidence": []
+  },
+  {
+   "id": "O03",
+   "parent": null,
+   "title": "Prepare reproducible Windows release",
+   "objective": "Prepare reproducible Windows release",
+   "role": "mixed",
+   "planning_state": "Planned",
+   "depends_on": [
+    "O01",
+    "I05"
+   ],
+   "acceptance": [
+    "Clean install completes an offline fixture scan. Review sample data, logs and repository history for private details"
+   ],
+   "size": "L",
+   "verification_environment": "clean Windows machine",
+   "status": "proposed",
+   "owner_acceptance": "pending",
+   "blockers": [
+    "Windows validation"
+   ],
+   "evidence": [
+    "Picture model setup, 27 December 2026, on the owner's computer with the Python of the built Windows folder and a new state folder: packages and two small files were downloaded, the three large model files were copied from an earlier download. 56 s. Three generated videos were then seen, and three searches each found the right one first. The full 1.5 GB download with this program was not tried",
+    "FFmpeg, 27 December 2026: the owner chose that the setup downloads it. Tried with the built Windows folder and no other FFmpeg on the path: 119 MB downloaded from the publisher, fingerprint checked, a generated video was seen, found and shown as a preview. Together with the check of the model 45 s",
+    "The owner wants a command-line install, and a container or standalone setup for other computers instead of a zip (27 December 2026). iksha setup now replaces the separate setup script",
+    "Owner's decision, 27 December 2026: a standalone setup with one command for Windows and Mac. No container and no zip",
+    "install.ps1, 27 December 2026: passed on a clean GitHub Windows machine at 4870aab with the full download of the model. The installed Iksha listed three generated videos, saw them, and three searches each found the right one first. Two earlier runs failed, because the model program ended without an answer. Setup now starts it a second time without the graphics card. Installing again over an old version was tried on the owner's computer in a separate folder: 9 s, new code in place, settings kept",
+    "install.sh, 27 December 2026: passed on a clean GitHub Mac with an Apple chip at 99f6946, with the full download of the model. Three generated videos were listed, seen and found first",
+    "Update and removal: passed on GitHub's Windows machine at b052a44 and on a Mac with an Apple chip at 99f6946. The catalogue and every other file in its folder stayed the same (tools/check_remove.py, tests/test_uninstall.py)",
+    "GitHub at ff28808, 27 December 2026: all nine jobs passed. The tests ran on two Macs with 359 passed and 9 skipped each, and install, update and removal passed on Windows and Mac"
+   ]
+  },
+  {
+   "id": "O03.1",
+   "parent": "O03",
+   "title": "Windows folder with its own Python",
+   "objective": "Windows folder with its own Python",
+   "role": "implementable",
+   "planning_state": null,
+   "depends_on": [],
+   "acceptance": [
+    "The built folder works on a GitHub Windows runner from a path with a space and an accent, without FFmpeg. Nothing is uploaded"
+   ],
+   "size": "M",
+   "verification_environment": "GitHub Windows runner + owner computer",
+   "status": "review",
+   "owner_acceptance": "pending",
+   "blockers": [],
+   "evidence": [
+    "GitHub Windows runner at 05f7594: unpacked in a folder with spaces and accents, without FFmpeg, setup twice, icon, page, folder window library and demo work. Nothing uploaded",
+    "Owner computer, 27 December 2026: built there, and tools/windows/check.py passed with its own desktop folder and an empty catalogue. Licence texts of some parts of Python are missing"
+   ]
+  },
+  {
+   "id": "O04",
+   "parent": null,
+   "title": "Review optional AI distribution",
+   "objective": "Review optional AI distribution",
+   "role": "owner-led",
+   "planning_state": "Planned",
+   "depends_on": [
+    "O03",
+    "V04",
+    "T01"
+   ],
+   "acceptance": [
+    "Document model licences, installation, offline test and limits on lower-end hardware"
+   ],
+   "size": "M",
+   "verification_environment": "owner review",
+   "status": "proposed",
+   "owner_acceptance": "pending",
+   "blockers": [],
+   "evidence": []
+  },
+  {
+   "id": "L01",
+   "parent": null,
+   "title": "Write the first decision record",
+   "objective": "Write the first decision record",
+   "role": "owner-led",
+   "planning_state": "Planned",
+   "depends_on": [
+    "P02"
+   ],
+   "acceptance": [
+    "Explain two alternatives, downside, measurement and a condition for reversing the decision"
+   ],
+   "size": "S",
+   "verification_environment": "owner-authored",
+   "status": "proposed",
+   "owner_acceptance": "pending",
+   "blockers": [],
+   "evidence": []
+  },
+  {
+   "id": "L02",
+   "parent": null,
+   "title": "Write a contributor walkthrough",
+   "objective": "Write a contributor walkthrough",
+   "role": "owner-led",
+   "planning_state": "Planned",
+   "depends_on": [
+    "R04"
+   ],
+   "acceptance": [
+    "A second person reproduces a synthetic example from setup through error recovery using only the guide"
+   ],
+   "size": "M",
+   "verification_environment": "owner-authored + second person",
+   "status": "proposed",
+   "owner_acceptance": "pending",
+   "blockers": [],
+   "evidence": []
+  },
+  {
+   "id": "L03",
+   "parent": null,
+   "title": "Independently build a second AI workflow",
+   "objective": "Independently build a second AI workflow",
+   "role": "owner-led",
+   "planning_state": "Planned",
+   "depends_on": [
+    "R04"
+   ],
+   "acceptance": [
+    "Design and implement a new category such as bicycle maintenance, evaluate unseen footage, document errors and defend the trade-offs before AI review"
+   ],
+   "size": "L",
+   "verification_environment": "owner exercise",
+   "status": "proposed",
+   "owner_acceptance": "pending",
+   "blockers": [],
+   "evidence": []
+  },
+  {
+   "id": "I01.1",
+   "parent": "I01",
+   "title": "Generated media tree with manifest",
+   "objective": "Generated media tree with manifest",
+   "role": "implementable",
+   "planning_state": null,
+   "depends_on": [],
+   "acceptance": [
+    "Manifest counts, byte totals, duplicates and sidecars match an independent walk of the tree"
+   ],
+   "size": "S",
+   "verification_environment": "cloud (generated fixtures)",
+   "status": "done",
+   "owner_acceptance": "pending",
+   "blockers": [],
+   "evidence": [
+    "tests/test_scan.py::test_manifest_matches_an_independent_walk"
+   ]
+  },
+  {
+   "id": "I02.1",
+   "parent": "I02",
+   "title": "Path validation and state isolation",
+   "objective": "Path validation and state isolation",
+   "role": "implementable",
+   "planning_state": null,
+   "depends_on": [
+    "I01.1"
+   ],
+   "acceptance": [
+    "State inside, above or aliased into a selected root is refused before anything is written"
+   ],
+   "size": "S",
+   "verification_environment": "cloud (generated fixtures)",
+   "status": "done",
+   "owner_acceptance": "pending",
+   "blockers": [],
+   "evidence": [
+    "tests/test_scan.py: state overlap and link alias cases"
+   ]
+  },
+  {
+   "id": "I02.2",
+   "parent": "I02",
+   "title": "Read-only enumeration with recorded skips",
+   "objective": "Read-only enumeration with recorded skips",
+   "role": "implementable",
+   "planning_state": null,
+   "depends_on": [
+    "I02.1"
+   ],
+   "acceptance": [
+    "Counts match the manifest; links and unreadable folders are recorded; source snapshot is identical afterwards"
+   ],
+   "size": "M",
+   "verification_environment": "cloud (generated fixtures)",
+   "status": "done",
+   "owner_acceptance": "pending",
+   "blockers": [],
+   "evidence": [
+    "tests/test_scan.py: links, special files, swapped folder, permission errors as an unprivileged user, unchanged source snapshot"
+   ]
+  },
+  {
+   "id": "I02.3",
+   "parent": "I02",
+   "title": "Genuine Windows path, junction and UNC checks",
+   "objective": "Genuine Windows path, junction and UNC checks",
+   "role": "implementable",
+   "planning_state": null,
+   "depends_on": [
+    "I02.2"
+   ],
+   "acceptance": [
+    "Suite passes on real Windows with junction, UNC, drive and locked-file cases"
+   ],
+   "size": "M",
+   "verification_environment": "genuine Windows (GitHub Actions runner)",
+   "status": "review",
+   "owner_acceptance": "pending",
+   "blockers": [
+    "Changing drive letters and mapped network drives have not been tested"
+   ],
+   "evidence": [
+    "tests/test_windows.py passes on GitHub's Windows runner: junctions, letter case, a locked file and a UNC path through the local administrative share"
+   ]
+  },
+  {
+   "id": "I03.1",
+   "parent": "I03",
+   "title": "SQLite schema, migrations and persisted inventory",
+   "objective": "SQLite schema, migrations and persisted inventory",
+   "role": "implementable",
+   "planning_state": null,
+   "depends_on": [
+    "I02.2"
+   ],
+   "acceptance": [
+    "Reopened catalogue returns the same summary; a newer schema is refused; failed migration rolls back"
+   ],
+   "size": "M",
+   "verification_environment": "cloud (generated fixtures)",
+   "status": "done",
+   "owner_acceptance": "pending",
+   "blockers": [],
+   "evidence": [
+    "tests/test_scan.py: reopen in a new process, failed migration rollback, newer schema refused"
+   ]
+  },
+  {
+   "id": "I03.2",
+   "parent": "I03",
+   "title": "Durable directory queue with resume, pause and cancel",
+   "objective": "Durable directory queue with resume, pause and cancel",
+   "role": "implementable",
+   "planning_state": null,
+   "depends_on": [
+    "I03.1"
+   ],
+   "acceptance": [
+    "SIGKILL mid-scan then resume equals a clean run; a live scan cannot be claimed twice"
+   ],
+   "size": "M",
+   "verification_environment": "cloud (generated fixtures)",
+   "status": "done",
+   "owner_acceptance": "pending",
+   "blockers": [],
+   "evidence": [
+    "tests/test_rescan.py: SIGKILL at seven points equals a clean run; live ownership, lost lease, pause and cancel"
+   ]
+  },
+  {
+   "id": "I04.1",
+   "parent": "I04",
+   "title": "Safe reconciliation and disconnect handling",
+   "objective": "Safe reconciliation and disconnect handling",
+   "role": "implementable",
+   "planning_state": null,
+   "depends_on": [
+    "I03.2"
+   ],
+   "acceptance": [
+    "Rename, replace and disconnect cases produce no false removals"
+   ],
+   "size": "M",
+   "verification_environment": "cloud (generated fixtures)",
+   "status": "done",
+   "owner_acceptance": "pending",
+   "blockers": [],
+   "evidence": [
+    "tests/test_rescan.py: rename, replace, delete, disconnect, empty mount point, truncated listing, concurrent scans"
+   ]
+  },
+  {
+   "id": "I06.1",
+   "parent": "I06",
+   "title": "Folder coverage map and scan history",
+   "objective": "Folder coverage map and scan history",
+   "role": "implementable",
+   "planning_state": null,
+   "depends_on": [
+    "I04.1"
+   ],
+   "acceptance": [
+    "After restart, coverage and last complete scan are shown; partial scans leave unrelated folders unchanged"
+   ],
+   "size": "M",
+   "verification_environment": "cloud (generated fixtures)",
+   "status": "done",
+   "owner_acceptance": "pending",
+   "blockers": [],
+   "evidence": [
+    "tests/test_rescan.py::test_folder_map_after_restart"
+   ]
+  },
+  {
+   "id": "I07.1",
+   "parent": "I07",
+   "title": "Independent source and target scopes",
+   "objective": "Independent source and target scopes",
+   "role": "implementable",
+   "planning_state": null,
+   "depends_on": [
+    "I06.1"
+   ],
+   "acceptance": [
+    "A file added only to a previously selected target appears on the next run"
+   ],
+   "size": "S",
+   "verification_environment": "cloud (generated fixtures)",
+   "status": "done",
+   "owner_acceptance": "pending",
+   "blockers": [],
+   "evidence": [
+    "tests/test_rescan.py::test_target_only_change_leaves_unrelated_inventory_alone"
+   ]
+  },
+  {
+   "id": "I08.1",
+   "parent": "I08",
+   "title": "Overlapping, nested and aliased scopes",
+   "objective": "Overlapping, nested and aliased scopes",
+   "role": "implementable",
+   "planning_state": null,
+   "depends_on": [
+    "I07.1"
+   ],
+   "acceptance": [
+    "Shared directories are enumerated once; every selection keeps its own totals"
+   ],
+   "size": "S",
+   "verification_environment": "cloud (generated fixtures)",
+   "status": "done",
+   "owner_acceptance": "pending",
+   "blockers": [],
+   "evidence": [
+    "tests/test_rescan.py: overlapping roots read once, separate totals, unreachable target incomplete"
+   ]
+  },
+  {
+   "id": "C01.1",
+   "parent": "C01",
+   "title": "Stable-read digests for size candidates",
+   "objective": "Stable-read digests for size candidates",
+   "role": "implementable",
+   "planning_state": null,
+   "depends_on": [
+    "I04.1"
+   ],
+   "acceptance": [
+    "Equal-size unequal files stay separate; change during read is retried then reported"
+   ],
+   "size": "M",
+   "verification_environment": "cloud (generated fixtures)",
+   "status": "done",
+   "owner_acceptance": "pending",
+   "blockers": [],
+   "evidence": [
+    "tests/test_duplicates.py: size candidates, unstable reads, silent changes"
+   ]
+  },
+  {
+   "id": "C01.2",
+   "parent": "C01",
+   "title": "Byte comparison and dated verification",
+   "objective": "Byte comparison and dated verification",
+   "role": "implementable",
+   "planning_state": null,
+   "depends_on": [
+    "C01.1"
+   ],
+   "acceptance": [
+    "Only byte-compared copies become confirmed; a later change voids the evidence"
+   ],
+   "size": "S",
+   "verification_environment": "cloud (generated fixtures)",
+   "status": "done",
+   "owner_acceptance": "pending",
+   "blockers": [],
+   "evidence": [
+    "tests/test_duplicates.py: byte comparison, wrong digest, voided evidence"
+   ]
+  },
+  {
+   "id": "I09.1",
+   "parent": "I09",
+   "title": "Whole-catalogue lookup for a later folder",
+   "objective": "Whole-catalogue lookup for a later folder",
+   "role": "implementable",
+   "planning_state": null,
+   "depends_on": [
+    "C01.1",
+    "I06.1"
+   ],
+   "acceptance": [
+    "Scan A, restart, scan B: one content, two locations, zero repeated analysis calls"
+   ],
+   "size": "M",
+   "verification_environment": "cloud (generated fixtures)",
+   "status": "done",
+   "owner_acceptance": "pending",
+   "blockers": [],
+   "evidence": [
+    "tests/test_duplicates.py::test_renamed_copy_in_a_later_folder_reuses_everything and the disconnected original case"
+   ]
+  },
+  {
+   "id": "I10.1",
+   "parent": "I10",
+   "title": "Atomic per-stage claims and result reuse",
+   "objective": "Atomic per-stage claims and result reuse",
+   "role": "implementable",
+   "planning_state": null,
+   "depends_on": [
+    "I09.1"
+   ],
+   "acceptance": [
+    "Concurrent workers run one job per key; a settings change reruns only affected stages"
+   ],
+   "size": "M",
+   "verification_environment": "cloud (generated fixtures)",
+   "status": "done",
+   "owner_acceptance": "pending",
+   "blockers": [],
+   "evidence": [
+    "tests/test_duplicates.py: affected stages only, context keys, four concurrent workers, bounded failures, lost lease"
+   ]
+  },
+  {
+   "id": "C02.1",
+   "parent": "C02",
+   "title": "Companion groups and protected folders",
+   "objective": "Companion groups and protected folders",
+   "role": "implementable",
+   "planning_state": null,
+   "depends_on": [
+    "C01.2"
+   ],
+   "acceptance": [
+    "RAW pairs, sidecars, multipart recordings and protected folders are excluded with reasons"
+   ],
+   "size": "M",
+   "verification_environment": "cloud (generated fixtures)",
+   "status": "done",
+   "owner_acceptance": "pending",
+   "blockers": [],
+   "evidence": [
+    "tests/test_duplicates.py: companions, multipart recordings, protected folders, hard links"
+   ]
+  },
+  {
+   "id": "C03.1",
+   "parent": "C03",
+   "title": "Excess estimate and ranking",
+   "objective": "Excess estimate and ranking",
+   "role": "implementable",
+   "planning_state": null,
+   "depends_on": [
+    "C02.1"
+   ],
+   "acceptance": [
+    "Three independent copies count twice their size; aliases, offline and protected copies count zero"
+   ],
+   "size": "S",
+   "verification_environment": "cloud (generated fixtures)",
+   "status": "done",
+   "owner_acceptance": "pending",
+   "blockers": [],
+   "evidence": [
+    "tests/test_duplicates.py::test_three_independent_copies_count_twice_and_protected_ones_do_not"
+   ]
+  },
+  {
+   "id": "C04.1",
+   "parent": "C04",
+   "title": "Read-only duplicate report in the CLI",
+   "objective": "Read-only duplicate report in the CLI",
+   "role": "implementable",
+   "planning_state": null,
+   "depends_on": [
+    "C03.1"
+   ],
+   "acceptance": [
+    "JSON and text show evidence, exclusions and errors; source tree unchanged"
+   ],
+   "size": "S",
+   "verification_environment": "cloud (generated fixtures)",
+   "status": "done",
+   "owner_acceptance": "pending",
+   "blockers": [],
+   "evidence": [
+    "tests/test_duplicates.py::test_command_line_report"
+   ]
+  },
+  {
+   "id": "C04.2",
+   "parent": "C04",
+   "title": "Loopback review interface with stored decisions",
+   "objective": "Loopback review interface with stored decisions",
+   "role": "implementable",
+   "planning_state": null,
+   "depends_on": [
+    "C04.1"
+   ],
+   "acceptance": [
+    "Keep, protect, dismiss and revisit persist; no route reads or changes arbitrary files"
+   ],
+   "size": "L",
+   "verification_environment": "cloud (generated fixtures)",
+   "status": "done",
+   "owner_acceptance": "pending",
+   "blockers": [],
+   "evidence": [
+    "tests/test_review.py: session, cross-site refusal, no arbitrary files, stored decisions, rescan. Browser check on two viewports: keyboard keep and dismiss, hostile file name, no outside requests"
+   ]
+  },
+  {
+   "id": "R02.1",
+   "parent": "R02",
+   "title": "Metadata probe stage for generated media",
+   "objective": "Metadata probe stage for generated media",
+   "role": "implementable",
+   "planning_state": null,
+   "depends_on": [
+    "I10.1"
+   ],
+   "acceptance": [
+    "Duration, codec and dimensions of generated clips are stored once per content; corrupt files are flagged"
+   ],
+   "size": "M",
+   "verification_environment": "cloud (generated fixtures)",
+   "status": "done",
+   "owner_acceptance": "pending",
+   "blockers": [],
+   "evidence": [
+    "tests/test_media.py: stored once per content, damaged files flagged, playlist and option traps refused, missing tool visible"
+   ]
+  },
+  {
+   "id": "R02.2",
+   "parent": "R02",
+   "title": "Bounded previews and range playback",
+   "objective": "Bounded previews and range playback",
+   "role": "implementable",
+   "planning_state": null,
+   "depends_on": [
+    "R02.1",
+    "C04.2"
+   ],
+   "acceptance": [
+    "Cache stays under its cap; playback refuses paths outside catalogued roots"
+   ],
+   "size": "M",
+   "verification_environment": "cloud (generated fixtures)",
+   "status": "done",
+   "owner_acceptance": "pending",
+   "blockers": [],
+   "evidence": [
+    "tests/test_media.py: bounded preview cache, byte ranges, swapped link refused"
+   ]
+  },
+  {
+   "id": "R02.3",
+   "parent": "R02",
+   "title": "Editable virtual clips",
+   "objective": "Editable virtual clips",
+   "role": "implementable",
+   "planning_state": null,
+   "depends_on": [
+    "R02.2"
+   ],
+   "acceptance": [
+    "Half-open intervals survive rescan and rename; a replaced source requires review"
+   ],
+   "size": "M",
+   "verification_environment": "cloud (generated fixtures)",
+   "status": "done",
+   "owner_acceptance": "pending",
+   "blockers": [],
+   "evidence": [
+    "tests/test_media.py::test_clips_survive_rename_and_a_replaced_source_needs_review. Browser check: a clip from 3 s to 4 s stopped at 4.01 s"
+   ]
+  },
+  {
+   "id": "R02.4",
+   "parent": "R02",
+   "title": "Suggest clips of 30 to 60 seconds for social media",
+   "objective": "From a long video, recommend short clips worth posting. The owner's goal since 2 January 2027",
+   "role": "implementable",
+   "planning_state": null,
+   "depends_on": [
+    "R02.3"
+   ],
+   "acceptance": [
+    "Suggestions last 30 to 60 seconds and do not overlap. Every other second is listed with a reason. Nothing is saved or deleted by itself",
+    "The owner would post a useful share of the suggestions from real videos"
+   ],
+   "size": "M",
+   "verification_environment": "cloud (generated fixtures)",
+   "status": "needs-local-validation",
+   "owner_acceptance": "pending",
+   "blockers": [
+    "Real videos on the owner's computer"
+   ],
+   "evidence": [
+    "tests/test_highlights.py: made-up pictures and one generated video with a stand-in model. Best scenes first, dark and accidental parts never suggested, every second accounted for, also with gaps and for 10 hours. 30 minutes take 0.14 s. Checked in Chromium. Quality on real footage is not known",
+    "Also for all videos of an event, compared with each other, 2 January 2027. 300 made-up videos of 54 s take 1.8 s, 1,000 take 6 s. Checked in Chromium, light and dark, 390 and 1280 px"
+   ]
+  },
+  {
+   "id": "R02.5",
+   "parent": "R02",
+   "title": "Save clips as new video files",
+   "objective": "Make files that can be posted. The owner asked for it on 2 January 2027, after D01 had left it out",
+   "role": "implementable",
+   "planning_state": null,
+   "depends_on": [
+    "R02.3"
+   ],
+   "acceptance": [
+    "The file starts and ends exactly where the clip does, in high quality, without place or camera data. No file is replaced and nothing is written into the library",
+    "Clips from the owner's cameras look right after upload, also HDR"
+   ],
+   "size": "M",
+   "verification_environment": "cloud (generated fixtures)",
+   "status": "needs-local-validation",
+   "owner_acceptance": "pending",
+   "blockers": [
+    "Real videos on the owner's computer"
+   ],
+   "evidence": [
+    "tests/test_export.py: exact pictures, HDR, 5.3K, turned video, taken names, stop, missing or changed recordings, folders inside the library refused. Checked in Chromium. 4 s of 4K take 16 s on 4 cores. No real recording was used"
+   ]
+  },
+  {
+   "id": "A01.1",
+   "parent": "A01",
+   "title": "Typed provider contract and capability check",
+   "objective": "Typed provider contract and capability check",
+   "role": "implementable",
+   "planning_state": null,
+   "depends_on": [
+    "I10.1"
+   ],
+   "acceptance": [
+    "An incompatible provider is rejected before any file is read; malformed output is refused"
+   ],
+   "size": "M",
+   "verification_environment": "cloud (generated fixtures)",
+   "status": "done",
+   "owner_acceptance": "pending",
+   "blockers": [],
+   "evidence": [
+    "tests/test_providers.py: worked examples of three capabilities, malformed answers, incompatible provider refused before any read"
+   ]
+  },
+  {
+   "id": "A05.1",
+   "parent": "A05",
+   "title": "Explicit endpoint provider against a mock server",
+   "objective": "Explicit endpoint provider against a mock server",
+   "role": "implementable",
+   "planning_state": null,
+   "depends_on": [
+    "A01.1"
+   ],
+   "acceptance": [
+    "Only authorised fields reach the selected mock endpoint; no silent provider switch"
+   ],
+   "size": "M",
+   "verification_environment": "cloud (generated fixtures)",
+   "status": "done",
+   "owner_acceptance": "pending",
+   "blockers": [],
+   "evidence": [
+    "tests/test_providers.py: authorised fields only, no redirect, proxy or retry, against a mock server on this computer"
+   ]
+  },
+  {
+   "id": "A06.1",
+   "parent": "A06",
+   "title": "Strict local mode isolation test",
+   "objective": "Strict local mode isolation test",
+   "role": "implementable",
+   "planning_state": null,
+   "depends_on": [
+    "A05.1"
+   ],
+   "acceptance": [
+    "With a remote configured and local weights missing, zero endpoint calls and a visible failure"
+   ],
+   "size": "S",
+   "verification_environment": "cloud (generated fixtures)",
+   "status": "done",
+   "owner_acceptance": "pending",
+   "blockers": [],
+   "evidence": [
+    "tests/test_providers.py::test_local_mode_with_missing_weights_contacts_nobody"
+   ]
+  }
+ ]
+}

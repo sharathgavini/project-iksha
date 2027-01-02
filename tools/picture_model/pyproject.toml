@@ -1,0 +1,19 @@
+# The environment of picture_model.py only. Iksha itself has no dependencies.
+[project]
+name = "iksha-picture-model"
+version = "0.0.1"
+requires-python = ">=3.12,<3.14"
+dependencies = [
+    "numpy>=2,<3",
+    "pillow>=11",
+    "tokenizers>=0.20,<1",
+    "onnxruntime-directml>=1.20; sys_platform == 'win32'",
+    "onnxruntime>=1.20; sys_platform != 'win32'",
+]
+
+[dependency-groups]
+check = ["scikit-image>=0.25"]
+
+[tool.uv]
+default-groups = []
+package = false
