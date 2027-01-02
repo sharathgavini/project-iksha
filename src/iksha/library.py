@@ -220,6 +220,11 @@ def build(db: sqlite3.Connection) -> list[dict]:
     return sorted(items, key=lambda i: (i["year"], i["event"], i["camera"], i["taken"] or datetime.min, i["name"]))
 
 
+def _spread(numbers: list[int], most: int = 3) -> list[int]:
+    """A few from the whole list, so that the pictures of an event are not all from its first minute."""
+    return numbers if len(numbers) <= most else [numbers[len(numbers) * (2 * i + 1) // (2 * most)] for i in range(most)]
+
+
 def overview(db: sqlite3.Connection, limit: int = 100, items: list[dict] | None = None) -> dict:
     """The tree, plus what would go wrong if the same layout were applied to real files."""
     items = build(db) if items is None else items
@@ -230,10 +235,12 @@ def overview(db: sqlite3.Connection, limit: int = 100, items: list[dict] | None 
         if event is None:
             event = events[(item["year"], item["event"])] = {
                 "year": item["year"], "event": item["event"], "named": bool(item["named"]), "files": 0, "bytes": 0,
-                "from": item["taken"], "to": item["taken"], "cameras": Counter()}
+                "from": item["taken"], "to": item["taken"], "cameras": Counter(), "samples": []}
         event["files"] += 1
         event["bytes"] += item["size"]
         event["cameras"][item["camera"]] += 1
+        if item["kind"] != "audio":
+            event["samples"].append(item["content_id"])
         if item["taken"]:
             event["from"], event["to"] = min(event["from"], item["taken"]), max(event["to"], item["taken"])
         targets[tuple(_safe(part) for part in (
@@ -247,7 +254,7 @@ def overview(db: sqlite3.Connection, limit: int = 100, items: list[dict] | None 
     return {
         "schema": report.SCHEMA,
         "events": [{**e, "from": e["from"] and e["from"].isoformat(), "to": e["to"] and e["to"].isoformat(),
-                    "cameras": dict(sorted(e["cameras"].items()))} for e in events.values()],
+                    "cameras": dict(sorted(e["cameras"].items())), "samples": _spread(e["samples"])} for e in events.values()],
         "if_moved": {
             "name_collisions": len(collisions),
             "collisions": [{"target": "/".join((s[0]["year"], s[0]["event"], s[0]["camera"], paths.show(s[0]["name"]))),

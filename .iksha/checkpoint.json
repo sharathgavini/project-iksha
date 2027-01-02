@@ -1,20 +1,23 @@
 {
  "schema_version": 1,
- "checkpoint": 44,
- "outcome": "A clickable mock and a short proposal for a new page. The program itself is unchanged",
+ "checkpoint": 45,
+ "outcome": "The new page is built. Every recording can be opened in its own program, 360 recordings above all",
  "branch": "claude/hopeful-ramanujan-e8auqz",
- "verified_base": "ff28808",
+ "verified_base": "1287602",
  "task_ids": [
-  "V04"
+  "V04",
+  "R02",
+  "R03"
  ],
  "commands": [
-  "design/mock.html in Chromium, light and dark, 390, 760 and 1280 px",
+  "python -m pytest on Python 3.12 and 3.13, also without root rights",
+  "the page in Chromium with 28 generated videos: both themes, 390 and 1280 px, keys, mouse, 1,500 generated events",
   "python tools/check_ledger.py"
  ],
  "results": [
-  "Mock: no script errors and no task over 50 ms in Chromium without a graphics card. Not tried in Safari",
-  "Linux, Python 3.12 and 3.13: 360 passed, 8 skipped",
-  "GitHub at ff28808: all nine jobs passed on Linux, Windows and Mac. Mac: 359 passed, 9 skipped, on Python 3.12 and 3.13. Install, update and removal passed on Windows and Mac",
+  "Page: no script errors, no task over 50 ms, a click takes 47 to 66 ms with 1,500 generated events. The button for other programs was checked with a stand-in program",
+  "Linux, Python 3.12 and 3.13: 366 passed, 9 skipped",
+  "GitHub at 1287602: all nine jobs passed on Linux, Windows and Mac",
   "Owner computer, 27 December 2026: the model looked at the whole library in 5.0 h, 18,876 of 18,884 videos, 281 hours, 256,949 moments. Catalogue 0.72 GB, quick_check ok. First search 6.1 s, later ones 1.0 s. 53 videos have places where no picture can be read, 23 minutes in total; a second try failed in the same places, so it was not the drive",
   "Owner library, 27 December 2026: an independent listing of the NAS found all 163,527 entries of the catalogue with equal sizes. It also found 30 files in one folder that was added after the last scan. No reading problems in three scans"
  ],
@@ -24,7 +27,8 @@
   "The folder window on a real desktop",
   "Dates and previews of real files checked by eye",
   "Accuracy of the models on the owner's footage",
-  "HDR and 360 video"
+  "HDR video. 360 recordings in the real Insta360 Studio or GoPro Player",
+  "The new page in Safari, Firefox and Edge, and with real videos"
  ],
  "remaining_risks": [
   "On storage that records no change time, such as FAT cards, an edit that keeps size and date is found only by iksha fingerprint --full",
@@ -37,5 +41,5 @@
   "One GitHub job (Linux, Python 3.13) failed once at 08b8d1c, for a reason that is not known. That is before the test above existed",
   "Measurements for the Review page from before checkpoint 43 may be cut off. They were not checked again"
  ],
- "next_step": "Record the owner's answer about design/mock.html, then start with step 1 of design/spec.md. The steps on the owner's computer (update, scan, R03) are still open"
+ "next_step": "On the owner's computer: backup, update, then try the new page and the 360 button with real videos. Scan and R03 after that"
 }

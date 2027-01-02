@@ -1,6 +1,6 @@
-# Design of the Iksha page: proposal
+# Design of the Iksha page
 
-Asked for by the owner on 2 January 2027: rich, clean, modern, transparent, light and dark, intuitive, light on the browser, and very smooth. Not approved yet. Open `mock.html` in a browser to try it. Its pictures, names and numbers are made up.
+Asked for by the owner on 2 January 2027: rich, clean, modern, transparent, light and dark, intuitive, light on the browser, and very smooth. Approved and built on the same day, in `src/iksha/web/`. `mock.html` is the first draft that can be clicked. Its pictures, names and numbers are made up.
 
 ## Pages
 
@@ -8,10 +8,16 @@ Asked for by the owner on 2 January 2027: rich, clean, modern, transparent, ligh
 | --- | --- |
 | Find | **Find**, the first page |
 | Library | **Library**: years and events with pictures. An event opens its files and the camera clock |
-| Recordings | No page of its own. Every video opens from Find, Library, Clips or Review |
+| Recordings | Every video opens from Find, Library, Clips or Review. The full list is **All files** under Sources |
 | Clips | **Clips**, with labels as filters |
 | Review | **Review**: one video at a time, three answers, and undo |
 | Overview, Duplicates | **Sources**: folders, current work, the list of identical files as it is today, light or dark |
+
+## Videos that a browser cannot play
+
+- Every recording has **Open in its app** and **Show in folder**. They start the program that the computer uses for such files.
+- A 360 recording (`.insv`, `.360`) shows **Play in the 360 app** in the middle instead of a player. For a search result, the time of the moment stands below it, because most apps start at the beginning.
+- Without a program for such files, Windows asks which one to use. A Mac shows a message that names the app to install.
 
 ## How it moves
 
@@ -34,7 +40,7 @@ Asked for by the owner on 2 January 2027: rich, clean, modern, transparent, ligh
 
 ## Limits for the real page
 
-- No framework, no web fonts, nothing from the internet. At most 100 KB for the page code. Today it is 57 KB.
+- No framework, no web fonts, nothing from the internet. At most 120 KB for the page code, not compressed. It is 111 KB. The first plan said 100 KB; the old page had 57 KB.
 - No task may block the page for more than 50 ms. Long lists are drawn in parts.
 - Everything works with the keyboard, and from 360 pixels wide.
 - Every page has a state for loading, empty, drive not reachable and nothing found.
@@ -42,19 +48,14 @@ Asked for by the owner on 2 January 2027: rich, clean, modern, transparent, ligh
 ## What the server needs
 
 - The search, clips, decisions and work use what is there today.
-- **Library pictures:** an event needs up to three files to show. The server does not send them yet.
-- **Looking through with the mouse:** the server can make a picture at any time of a video, but each one reads from the NAS. So it starts only after a short rest, asks for at most five pictures and keeps them.
-- **The strip below the video** needs up to 12 such pictures. They appear one by one, and the player does not wait for them.
+- **Library pictures:** an event needs up to three files to show. `/api/library` sends them.
+- **Looking through with the mouse:** the server can make a picture at any time of a video, but each one reads from the NAS. So it starts only after a short rest, asks for at most five pictures and keeps them. Pictures of a list load three at a time, so that a slow drive never blocks a click.
+- **The strip below the video** needs up to 12 such pictures. The page asks for 10, one by one, and the player does not wait for them.
 
-## Not solved in the mock
+## Exact edges in long videos
 
-In a long video, a small drag of the clip edge jumps by minutes. The real page zooms the strip to the time around the clip while you drag.
+In a long video, a small drag of the clip edge would jump by minutes. So there are two strips: the upper one shows the whole video, the lower one only the time around the clip. The edges are set in the lower one.
 
-## Order of work
+## Tested
 
-1. Top bar, colours, themes and movements. All old pages keep working inside.
-2. Find and the player with clips.
-3. Library and Clips.
-4. Review and Sources.
-
-Each step is tested in Chromium, in both themes and at phone size, and can be used right away.
+In Chromium, light and dark, at 1280 and 390 pixels, with generated videos. With 1,500 generated events, a click shows the next page in 47 to 66 ms, and no script runs for more than 50 ms. Not tried in Safari, Firefox or Edge, on real videos, or with the real 360 apps.

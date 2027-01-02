@@ -23,7 +23,7 @@ from importlib import resources
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-from .. import clips, duplicates, find, library, moments, paths, providers, report, suggest
+from .. import clips, desktop, duplicates, find, library, moments, paths, providers, report, suggest
 from ..db import CatalogueError, open_catalogue
 from ..content import ContentReader
 from ..desktop import DesktopError, FolderDialog, picture_setup
@@ -34,8 +34,11 @@ from ..scanner import ScanBusy, Scanner, Scope
 from ..stages import StageUnavailable, canonical
 
 HOST = "127.0.0.1"
+THEME = "iksha_theme"  # A cookie, because the port and with it the storage of the browser changes with each start.
 MAX_BODY = 10_000
-ASSETS = {"/": ("index.html", "text/html"), "/app.js": ("app.js", "text/javascript"), "/app.css": ("app.css", "text/css")}
+ASSETS = {"/": ("index.html", "text/html"), "/app.js": ("app.js", "text/javascript"), "/app.css": ("app.css", "text/css"),
+          **{f"/{name}.js": (f"{name}.js", "text/javascript") for name in ("base", "manage", "player")}}
+OPENABLE = ("video", "photo", "raw", "audio")  # Another program might run the contents of other kinds.
 SECURITY = {
     "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; "
                                "img-src 'self'; media-src 'self'; form-action 'none'; base-uri 'none'; "
@@ -56,6 +59,27 @@ PLAYABLE = {
 
 class BadRequest(ValueError):
     pass
+
+
+def _present(db, location_id: int):
+    """A present, catalogued file below a selected folder."""
+    row = db.execute("SELECT * FROM locations WHERE location_id=? AND state='present'", (location_id,)).fetchone()
+    if row is None or not any(paths.contains(paths.text(r[0]), paths.text(row["path"]))
+                              for r in db.execute("SELECT path FROM roots")):
+        raise LookupError("no such file")
+    return row
+
+
+def _unchanged(row):
+    """The open file, if it is still the one that was catalogued."""
+    try:
+        handle = LocalFiles().open(paths.text(row["path"]))
+    except OSError as error:
+        raise LookupError("Iksha cannot reach this file now. Its drive may be off or not answering. Try again in a moment.") from error
+    if signature(LocalFiles().fstat(handle)) != (row["size"], row["mtime_ns"], row["ctime_ns"]):
+        handle.close()
+        raise LookupError("the file changed; scan its folder again")
+    return handle
 
 
 def _number(data: dict, name: str, default: int | None = None) -> int:
@@ -93,7 +117,9 @@ def recordings(server, db, query) -> dict:
 
 def recording(server, db, query) -> dict:
     content_id = _number(query, "id")
-    return {**clips.recording(db, content_id), "items": clips.listing(db, content_id=content_id)}
+    found = clips.recording(db, content_id)
+    playable = os.path.splitext(found["paths"][0])[1][1:].lower() in PLAYABLE
+    return {**found, "playable": playable, "items": clips.listing(db, content_id=content_id)}
 
 
 def all_clips(server, db, query) -> dict:
@@ -297,13 +323,28 @@ def stop_job(server, db, body) -> dict:
     return {}
 
 
+def open_outside(server, db, body) -> dict:
+    """Open a recording in its own program, such as the player of a 360 camera, or show it in its folder."""
+    row = _present(db, _number(body, "location_id"))
+    if row["kind"] not in OPENABLE:
+        raise LookupError("only photos, videos and sound can be opened")
+    folder, name = os.path.split(row["path"])
+    if match := re.fullmatch(rb"(?i)(vid_\d{8}_\d{6}_)10(_\d{3}\.insv)", name):  # One lens. Its program opens both from the first file.
+        whole = os.path.join(folder, match[1] + b"00" + match[2])
+        if other := db.execute("SELECT location_id FROM locations WHERE path=? AND state='present'", (whole,)).fetchone():
+            row = _present(db, other[0])
+    _unchanged(row).close()
+    desktop.open_file(paths.text(row["path"]), body.get("folder") is True)
+    return {}
+
+
 READ: dict[str, Callable] = {"/api/plan": plan, "/api/overview": overview, "/api/folder": folder, "/api/duplicates": groups,
                              "/api/recordings": recordings, "/api/recording": recording, "/api/clips": all_clips,
                              "/api/library": library_overview, "/api/library/event": library_event,
                              "/api/suggestions": suggestions, "/api/look/places": look_places,
                              "/api/find": search, "/api/find/pictures": search_pictures, "/api/see/places": see_places}
 WRITE: dict[str, Callable] = {
-    "/api/judge": judge, "/api/decision": decide, "/api/protect": protect, "/api/unprotect": unprotect, "/api/recheck": recheck,
+    "/api/open": open_outside, "/api/judge": judge, "/api/decision": decide, "/api/protect": protect, "/api/unprotect": unprotect, "/api/recheck": recheck,
     "/api/main": add_main, "/api/main/remove": remove_main, "/api/scan": rescan, "/api/pause": stop_scan,
     "/api/folder/add": add_folder, "/api/folder/choose": choose_folder,
     "/api/job/start": start_job, "/api/job/stop": stop_job,
@@ -546,12 +587,16 @@ class Handler(BaseHTTPRequestHandler):
         # Stops a web page whose name was re-pointed at this machine.
         return self.headers.get("Host") in self.server.hosts
 
-    def _signed_in(self) -> bool:
+    def _cookie(self, name: str) -> str | None:
         try:
-            cookie = SimpleCookie(self.headers.get("Cookie", "")).get(self.server.cookie)
+            cookie = SimpleCookie(self.headers.get("Cookie", "")).get(name)
         except CookieError:
-            return False
-        return cookie is not None and hmac.compare_digest(cookie.value.encode(), self.server.token.encode())
+            return None
+        return cookie and cookie.value
+
+    def _signed_in(self) -> bool:
+        value = self._cookie(self.server.cookie)
+        return value is not None and hmac.compare_digest(value.encode(), self.server.token.encode())
 
     def do_GET(self) -> None:
         url = urlsplit(self.path)
@@ -567,7 +612,10 @@ class Handler(BaseHTTPRequestHandler):
             return self._refuse(HTTPStatus.FORBIDDEN, "open the address printed by iksha review")
         if url.path in ASSETS:
             name, kind = ASSETS[url.path]
-            return self._reply(HTTPStatus.OK, resources.files(__package__).joinpath(name).read_bytes(), kind)
+            data = resources.files(__package__).joinpath(name).read_bytes()
+            if url.path == "/" and (theme := self._cookie(THEME)) in ("light", "dark"):  # Otherwise the page would flash first.
+                data = data.replace(b'<html lang="en">', f'<html lang="en" data-theme="{theme}">'.encode(), 1)
+            return self._reply(HTTPStatus.OK, data, kind)
         if url.path == "/extra-copies.csv":
             # The mark at the start tells spreadsheet programs that names may have letters such as é.
             return self._run(lambda db: self._reply(
@@ -578,7 +626,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._run(lambda db: send(db, query))
         if url.path == "/api/job":  # Asked every second, so it does not open the catalogue.
             job = self.server.job
-            return self._json(HTTPStatus.OK, {"job": job and job.show()})
+            scan = self.server._scan
+            return self._json(HTTPStatus.OK, {"job": job and job.show(), "scanning": bool(scan and scan.is_alive())})
         if url.path not in READ:
             return self._refuse(HTTPStatus.NOT_FOUND, "not found")
         self._run(lambda db: READ[url.path](self.server, db, query))
@@ -606,28 +655,10 @@ class Handler(BaseHTTPRequestHandler):
         self._run(lambda db: WRITE[self.path](self.server, db, body))
         self.server.edits += 1  # A view that was built during the change may be old.
 
-    def _location(self, db, location_id: int):
-        """A present, catalogued file below a selected folder."""
-        row = db.execute("SELECT * FROM locations WHERE location_id=? AND state='present'", (location_id,)).fetchone()
-        if row is None or not any(paths.contains(paths.text(r[0]), paths.text(row["path"]))
-                                  for r in db.execute("SELECT path FROM roots")):
-            raise LookupError("no such file")
-        return row
-
-    def _open(self, row):
-        try:
-            handle = LocalFiles().open(paths.text(row["path"]))
-        except OSError as error:
-            raise LookupError("Iksha cannot reach this file now. Its drive may be off or not answering. Try again in a moment.") from error
-        if signature(LocalFiles().fstat(handle)) != (row["size"], row["mtime_ns"], row["ctime_ns"]):
-            handle.close()
-            raise LookupError("the file changed; scan its folder again")
-        return handle
-
     def _preview(self, db, query) -> None:
         item = clips.recording(db, _number(query, "id"))
-        row = self._location(db, item["location_id"])
-        self._open(row).close()
+        row = _present(db, item["location_id"])
+        _unchanged(row).close()
         digest = db.execute("SELECT digest FROM contents WHERE content_id=?", (row["content_id"],)).fetchone()[0]
         length = item["metadata"]["duration"] if item["metadata"] else None
         at = query.get("at")
@@ -639,11 +670,11 @@ class Handler(BaseHTTPRequestHandler):
 
     def _play(self, db, query) -> None:
         """Send a file, or the part of it that the player asked for."""
-        row = self._location(db, _number(query, "id"))
+        row = _present(db, _number(query, "id"))
         kind = PLAYABLE.get(row["ext"])
         if kind is None:
             raise LookupError("this format cannot be played in a browser")
-        with self._open(row) as handle:
+        with _unchanged(row) as handle:
             size, first, last, status = row["size"], 0, row["size"] - 1, HTTPStatus.OK
             headers = {"Accept-Ranges": "bytes"}
             if asked := self.headers.get("Range"):

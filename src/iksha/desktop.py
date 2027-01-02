@@ -133,6 +133,35 @@ def make_icon(state: str, folder: Path) -> Path:
     return target
 
 
+def open_file(path: str, folder: bool = False) -> None:
+    """Open a file in the program that this computer uses for it, or show it in its folder. Iksha itself changes nothing."""
+    try:
+        if os.name == "nt":
+            if folder:  # A name cannot contain a quotation mark on Windows. The Explorer wants the quotes exactly here.
+                explorer = Path(os.environ.get("SystemRoot", r"C:\Windows"), "explorer.exe")
+                subprocess.Popen(f'"{explorer}" /select,"{path}"')
+                return
+            try:
+                os.startfile(path)
+            except OSError as error:
+                if error.winerror != 1155:  # No program is set for this kind of file.
+                    raise
+                os.startfile(path, "openas")  # Windows asks which one to use, and can remember it.
+            return
+        if sys.platform == "darwin":
+            command = ["open", "-R", path] if folder else ["open", path]
+        else:
+            command = ["xdg-open", os.path.dirname(path) if folder else path]
+        done = subprocess.run(command, check=False, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                              stderr=subprocess.DEVNULL, timeout=20).returncode == 0
+    except (OSError, subprocess.TimeoutExpired):
+        done = False
+    if not done:
+        kind = os.path.splitext(path)[1].lower()
+        need = {".insv": " Install Insta360 Studio first.", ".360": " Install GoPro Player first."}.get(kind, "")
+        raise DesktopError(f"This computer has no program for {kind or 'this'} files, or it did not start.{need}")
+
+
 def open_page(address: str, state: str | Path) -> bool:
     """Show the page in the browser. The address is private, and other users of a Mac could see it in the process list."""
     if os.name == "nt":

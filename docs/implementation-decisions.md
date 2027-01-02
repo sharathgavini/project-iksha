@@ -288,6 +288,16 @@ Iksha itself opens no outside connection in local mode. This was tested with the
 - **No web framework.** There is nothing to build or update, and no outside code runs beside your media. The cost is more handwritten code. Reconsider this if the interface grows a timeline editor.
 - **Clips are saved as times, not as new files.** Nothing is re-encoded and edits are instant. Exporting a clip is not built.
 
+## The page
+
+- **Plain JavaScript in four files, no framework.** The page is 111 KB and needs no build step. The alternative, React, brings a build chain and more code to load. The cost: drawing and keeping pages in memory is our own code.
+- **Pages stay in memory** (the last 12), with their place in the list. Going back is instant. Each change that Iksha saves raises a counter. A kept page with an older count is shown at once and then built again.
+- **The browser draws the movements** (View Transitions). A browser without them changes the page at once. A new click ends the running movement.
+- **Three pictures load at a time.** A browser keeps six connections to one server. If all of them waited for a slow drive, a click would have to wait too.
+- **Recordings open in the program of the computer** (`POST /api/open`). 360 recordings always do, because a browser cannot show `.insv` and `.360` files. The alternative is a 360 player inside the page. It needs both lenses joined together, which the camera's own app does better. The cost: most apps start at the beginning, so the page shows the time of the moment. Only photos, videos and sound can be opened, only from the catalogue, only below an added folder, and only if the file did not change since the scan. Another kind of file could start something. The page sends a number, never a path.
+- **Two files for two lenses:** if the second one (`_10_`) is opened, the first (`_00_`) goes to the app, which then loads both.
+- **Light or dark is kept in a cookie,** because the address of the page changes with each start and the browser's own storage with it. The server writes it into the page, so that it does not flash white first.
+
 ## Installing
 
 ### One command, one folder

@@ -1,696 +1,193 @@
 "use strict";
 
-const main = document.getElementById("main");
-const status = document.getElementById("status");
-let view = "open";
-let timer = 0;
-let request = 0;
-let jobTimer = 0;
-let jobRunning = false;
-let plan = null;
-let adding = false;
+/* The pages for finding and looking, and the way from one to the next. */
 
-/* Text from the catalogue is only ever added as text, never as markup. */
-function el(tag, props = {}, ...children) {
-  const node = document.createElement(tag);
-  for (const [name, value] of Object.entries(props)) {
-    if (name.startsWith("on")) node.addEventListener(name.slice(2), value);
-    else if (value === true) node.setAttribute(name, "");
-    else if (value !== false && value != null) node.setAttribute(name, value);
-  }
-  node.append(...children.flat().filter((child) => child != null && child !== false));
-  return node;
-}
-
-function size(bytes) {
-  const units = ["B", "KB", "MB", "GB", "TB"];
-  let unit = 0;
-  while (bytes >= 1000 && unit < units.length - 1) { bytes /= 1000; unit += 1; }
-  return `${unit ? bytes.toFixed(1) : bytes} ${units[unit]}`;
-}
-
-function count(number, one, many = `${one}s`) {
-  return `${number.toLocaleString()} ${number === 1 ? one : many}`;
-}
-
-const time = (stamp) => (stamp ? new Date(stamp).toLocaleString() : "never");
-
-async function api(path, body) {
-  const options = body === undefined ? {} : {
-    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
-  };
-  let response;
-  try {
-    response = await fetch(path, options);
-  } catch {
-    throw new Error("Iksha is not running. Start it again with: iksha review");
-  }
-  const data = await response.json();
-  if (!response.ok) throw new Error(data.error);
-  return data;
-}
-
-function table(caption, heads, rows) {
-  return el("div", { class: "scroll", tabindex: "0", role: "region", "aria-label": caption }, el("table", {},
-    el("caption", { class: "muted" }, caption),
-    el("thead", {}, el("tr", {}, heads.map(([text, kind]) => el("th", { scope: "col", class: kind }, text)))),
-    el("tbody", {}, rows)));
-}
-
-function figures(items) {
-  return el("dl", { class: "figures" }, items.map(([name, value]) => el("div", {}, el("dt", {}, name), el("dd", {}, value))));
-}
-
-function folderRows(items) {
-  return items.map((item) => {
-    return el("tr", {},
-      el("td", { class: "path" }, el("a", { href: `#folder/${item.dir_id}` }, item.path)),
-      el("td", {}, el("span", { class: `state ${item.state}` }, item.state)),
-      el("td", { class: "number" }, item.files.toLocaleString()),
-      el("td", { class: "number" }, size(item.logical_bytes)),
-      el("td", { class: "number" }, `${item.folders_complete} of ${item.folders}`),
-      el("td", { class: "number" }, item.without_dates_read.toLocaleString()),
-      el("td", {}, time(item.complete_as_of)));
-  });
-}
-
-const FOLDER_HEADS = [["Folder"], ["State"], ["Files", "number"], ["Size", "number"], ["Folders listed", "number"],
-  ["Dates not read yet", "number"], ["Complete as of"]];
-
-const JOBS = { dates: "Reading dates", duplicates: "Checking duplicates", look: "Looking at videos", see: "Learning what videos show" };
-
-function duration(value) {
-  const minutes = Math.round(value / 60);
-  if (minutes < 1) return "less than a minute";
-  return minutes < 60 ? `about ${minutes} min` : `about ${Math.floor(minutes / 60)} h ${minutes % 60} min`;
-}
-
-function outcome(job) {
-  if (job.state === "failed") return `${JOBS[job.kind]} failed: ${job.error}`;
-  if (job.state === "stopped") return `${JOBS[job.kind]} was stopped. Finished work is kept. Start it again to continue.`;
-  const { new: fresh, problems, notes } = job.result;
-  return [`${JOBS[job.kind]} is finished: ${fresh ? `${count(fresh, "new result")}` : "nothing new to read"}.`,
-    problems && `${count(problems, "file")} could not be read or compared. If files changed since the last scan, scan again. If the drive was disconnected, connect it and start again. Otherwise some may be damaged.`,
-    ...notes].filter(Boolean).join(" ");
-}
-
-/* Shown on every page and updated on its own, so that forms on the page are not disturbed. */
-async function showJob() {
-  clearTimeout(jobTimer);
-  let job;
-  try {
-    ({ job } = await api("/api/job"));
-  } catch (error) {
-    if (jobRunning) status.textContent = error.message;
-    jobTimer = setTimeout(showJob, 5000);
-    return;
-  }
-  const running = Boolean(job && job.state === "running");
-  const ended = jobRunning && !running;
-  const started = running && !jobRunning;
-  jobRunning = running;
-  for (const button of document.querySelectorAll("#see")) button.disabled = running; // The Find page is not drawn again.
-  const box = document.getElementById("job");
-  box.hidden = !job;
-  if (running) {
-    if (!box.querySelector("progress")) {
-      box.replaceChildren(el("strong", {}), el("progress", { max: "1", "aria-label": "Progress" }), el("span", {}),
-        el("button", { onclick: () => act("/api/job/stop", {}, "Stopping") }, "Stop"));
-    }
-    const [title, bar, details, stop] = box.children;
-    title.textContent = JOBS[job.kind];
-    if (job.files) bar.value = job.share; else bar.removeAttribute("value");
-    details.textContent = job.stopping ? "Stopping…" : [job.step || "Preparing",
-      job.files > 0 && `${job.done.toLocaleString()} of ${job.files.toLocaleString()} files`,
-      job.size > 0 && `${size(job.read)} of ${size(job.size)}`, job.size > 0 && job.read > 0 && `${size(Math.round(job.speed))}/s`,
-      job.seconds_left != null && `${duration(job.seconds_left)} left`].filter(Boolean).join(", ");
-    stop.disabled = job.stopping;
-    jobTimer = setTimeout(showJob, 1000);
-  } else if (job) {
-    box.replaceChildren(el("span", { role: "status" }, outcome(job)),
-      el("button", { onclick: () => { box.hidden = true; } }, "Close"));
-  }
-  if (started && ["", "overview", "review"].includes(location.hash.slice(1))) render(); // The buttons are off while it runs.
-  if (ended && ["", "overview", "library", "duplicates", "review"].includes(location.hash.slice(1))) render();
-}
-
-async function startJob(kind, more = {}) {
-  plan = null;
-  await act("/api/job/start", { kind, ...more }, "");
-  showJob();
-}
-
-/* Cards open in a place of their own (one per page, so that no id exists twice), because loading the whole page again takes seconds for a large library. */
-function showCard(card, focus) {
-  const slot = document.getElementById("card");
-  if (!slot) return; // Another page was opened in the meantime.
-  slot.replaceChildren(...(card ? [card] : []));
-  if (card) document.getElementById(focus).focus();
-}
-
-async function askDuplicates(event) {
-  const button = event.currentTarget;
-  button.disabled = true;
-  adding = false;
-  status.textContent = "Working out how much there is to read…";
-  try {
-    plan = await api("/api/plan");
-    status.textContent = "";
-    showCard(planCard(), "start-check");
-  } catch (error) {
-    status.textContent = error.message;
-  }
-  button.disabled = false;
-}
-
-function planCard() {
-  const least = plan.sample_bytes + plan.compare_bytes;
-  const nothing = !plan.files && !plan.samples && !plan.compare_bytes;
-  return el("article", { "aria-label": "Check duplicates" }, el("h3", {}, "Check duplicates"),
-    el("p", {}, nothing ? "All files that could have a copy were already checked."
-      : `Iksha has to read between ${size(least)} and about ${size(least + 3 * plan.bytes)}, depending on how many copies it finds. `
-        + "On a network drive this can take hours. You can stop at any time and continue later."),
-    el("p", { class: "note" }, "Files are only read. Nothing is deleted or changed."),
-    el("div", { class: "actions" },
-      el("button", { id: "start-check", onclick: () => startJob("duplicates") }, nothing ? "Check again" : "Start checking"),
-      el("button", { onclick: () => { plan = null; showCard(null); } }, "Cancel")));
-}
-
-function addCard() {
-  const input = el("input", { id: "folder-path", autocomplete: "off", spellcheck: "false", required: true });
-  const say = (text) => { status.textContent = text; };
-  const browse = el("button", { type: "button", onclick: async () => {
-    browse.disabled = true;
-    say("Choose a folder in the window that opens. It may appear behind the browser.");
-    try {
-      const { path } = await api("/api/folder/choose", {});
-      if (path) input.value = path;
-      say("");
-    } catch (error) { say(error.message); }
-    browse.disabled = false;
-    input.focus();
-  } }, "Browse…");
-  return el("article", { "aria-label": "Add a folder" }, el("h3", {}, "Add a folder"),
-    el("p", {}, "Iksha lists its photos and videos. They are only read, and stay where they are."),
-    el("form", { class: "actions", onsubmit: async (event) => {
-      event.preventDefault();
-      say("Opening the folder…");
-      try {
-        await api("/api/folder/add", { path: input.value });
-        adding = false;
-        await render();
-        say("The folder is being scanned. After that, press “Read dates”.");
-      } catch (error) { say(error.message); }
-    } },
-    el("label", { for: input.id }, "Folder"), input, browse, el("button", { type: "submit" }, "Add and scan"),
-    el("button", { type: "button", onclick: () => { adding = false; showCard(null); } }, "Cancel")));
-}
-
-async function overview() {
-  const data = await api("/api/overview");
-  const running = data.scans.find((scan) => scan.status === "running" || scan.status === "pending");
-  const scan = data.last_scan;
-  if (running) timer = setTimeout(render, 1500);
-  const issues = scan ? scan.issues.filter((issue) => issue.severity === "error") : [];
-  return [
-    el("h2", {}, "Overview"),
-    figures([["Files", data.inventory.files.toLocaleString()], ["Size", size(data.inventory.logical_bytes)],
-      ["Missing files", data.inventory.missing_files.toLocaleString()]]),
-    el("div", { class: "actions" },
-      running
-        ? el("button", { onclick: () => act("/api/pause", { scan_id: running.scan_id }, "Pausing") }, "Pause scan")
-        : el("button", {
-          disabled: !data.roots.length || jobRunning,
-          onclick: () => act("/api/scan", { dir_ids: data.roots.map((root) => root.dir_id) }, "Scan started"),
-        }, "Scan all folders again"),
-      el("button", { disabled: Boolean(running) || jobRunning, onclick: () => {
-        adding = true;
-        plan = null;
-        showCard(addCard(), "folder-path");
-      } }, "Add folder"),
-      el("button", { disabled: !data.roots.length || Boolean(running) || jobRunning, onclick: () => startJob("dates") }, "Read dates"),
-      el("button", { disabled: !data.roots.length || Boolean(running) || jobRunning, onclick: askDuplicates }, "Check duplicates"),
-      running && el("span", {}, `${count(running.folders_done, "folder")} done, ${running.folders_waiting} waiting`)),
-    el("div", { id: "card" }, running || jobRunning ? null : adding ? addCard() : plan && planCard()),
-    data.roots.length
-      ? table("Selected folders", FOLDER_HEADS, folderRows(data.roots))
-      : el("p", {}, "No folders yet. Press “Add folder” to choose where your photos and videos are."),
-    scan && el("h3", {}, `Last scan: ${scan.status}`),
-    scan && el("p", {}, `${count(scan.errors, "error")}, ${count(scan.skipped, "item")} skipped.`),
-    issues.length > 0 && table("Problems", [["Path"], ["Reason"]], issues.map((issue) => el("tr", {},
-      el("td", { class: "path" }, issue.path), el("td", {}, `${issue.code}: ${issue.detail}`)))),
-    data.changes && el("ul", {}, data.changes.scopes.map((scope) => el("li", { class: "path" },
-      `${scope.path}: ${Object.entries(scope.counts).map(([name, n]) => `${n} ${name}`).join(", ") || "no changes"}`))),
-  ];
-}
-
-async function folder(id) {
-  const data = await api(`/api/folder?id=${encodeURIComponent(id)}`);
-  return [
-    el("p", {}, el("a", { href: "#overview" }, "All folders")),
-    el("h2", { class: "path" }, data.folder.path),
-    table("This folder", FOLDER_HEADS, folderRows([data.folder])),
-    data.children.length ? table("Folders inside", FOLDER_HEADS, folderRows(data.children))
-      : el("p", {}, "No folders inside."),
-  ];
-}
-
-const STATUS = {
-  "confirmed": "Confirmed copies", "same-digest": "Same digest, not compared yet", "historical": "Seen before, not checked",
-  "aliases-only": "Same file under several names", "single-available-copy": "Only one copy is reachable",
-};
-
-function copy(group, member) {
-  const notes = [
-    member.alias_of && `Another name for ${member.alias_of}`,
-    member.compared_at ? `Compared ${time(member.compared_at)}` : "Not compared byte by byte",
-    member.excluded_because && `Not counted: ${member.excluded_because}`,
-  ].filter(Boolean).join(". ");
-  const isProtected = (member.excluded_because || "").startsWith("protected");
-  return el("li", {},
-    el("div", { class: "path" }, member.path, el("br"),
-      el("span", { class: `state note ${member.availability}` }, member.availability),
-      el("span", { class: "note" }, `. ${notes}`)),
-    el("div", { class: "actions" },
-      el("button", {
-        "aria-pressed": String(member.kept), "aria-label": `Keep ${member.path}`,
-        onclick: () => act("/api/decision", {
-          content_id: group.content_id, location_id: member.location_id, decision: member.kept ? null : "keep",
-        }, "Saved"),
-      }, "Keep"),
-      el("button", {
-        "aria-pressed": String(isProtected), "aria-label": `Protect the folder of ${member.path}`,
-        onclick: () => act("/api/protect", { location_id: member.location_id, protect: !isProtected },
-          isProtected ? "The folder is no longer protected." : "The whole folder is protected now, with all folders inside it. Its copies no longer count as excess."),
-      }, "Protect folder")));
-}
-
-function groupCard(group) {
-  const name = group.members[0].path;
-  const chosen = group.decision && group.decision.value;
-  const button = (value, label) => el("button", {
-    "aria-pressed": String(chosen === value), "aria-label": `${label}: ${name}`,
-    onclick: () => act("/api/decision", { content_id: group.content_id, decision: chosen === value ? null : value }, "Saved"),
-  }, label);
-  return el("article", { "aria-label": `${STATUS[group.status]}, ${size(group.size)}` },
-    el("header", {},
-      el("h3", {}, `${STATUS[group.status]} · ${size(group.size)} each`),
-      el("strong", {}, `${size(group.excess_bytes)} excess`)),
-    group.decision && group.decision.outdated && el("p", { class: "state changed" }, "Copies changed since your decision."),
-    group.suggested_keeper && el("p", { class: "path" },
-      `Suggested keeper: ${group.suggested_keeper.path} (${group.suggested_keeper.reason})`),
-    el("ul", { class: "copies" }, group.members.map((member) => copy(group, member))),
-    el("div", { class: "actions" }, button("dismiss", "Dismiss"), button("revisit", "Revisit later"),
-      el("span", { class: "note" }, `${group.method}, ${group.algorithm} ${group.digest.slice(0, 12)}`)));
-}
-
-function sharedFolders(data) {
-  const folder = ({ dir_id: id, name, path, main: rank }) => el("td", { class: "path" }, name, " ",
-    rank ? el("strong", { class: "note" }, `main ${rank}`) : id && el("button", {
-      class: "small", "aria-label": `Make ${name} a main folder`, title: path,
-      onclick: () => act("/api/main", { dir_id: id }, `${name} is a main folder now. Iksha suggests to keep the copies there.`),
-    }, "Make main"));
-  const result = ([a, b]) => (a.main === b.main ? "Not decided" : `Keep ${(a.main || Infinity) < (b.main || Infinity) ? a.name : b.name}`);
-  return [
-    data.main_folders.length > 0 && table("Main folders. If a file is in several of them, the first one wins", [["Folder"], [""]],
-      data.main_folders.map((item) => el("tr", {}, el("td", { class: "path" }, item.path), el("td", {}, el("button", {
-        "aria-label": `Remove main folder ${item.path}`,
-        onclick: () => act("/api/main/remove", { id: item.id }, "Removed from the main folders."),
-      }, "Remove"))))),
-    data.shared_folders.length > 0 && el("p", {}, "The same files are in both folders of each row. Make the folder main in which you want to keep them. "
-      + "This settles all rows with that folder at once."),
-    data.shared_folders.length > 0 && table("Folders that share the most copies", [["Folder"], ["Folder"], ["Files", "number"], ["Size", "number"], ["Suggestion"]],
-      data.shared_folders.map((row) => el("tr", {}, ...row.folders.map(folder), el("td", { class: "number" }, row.files.toLocaleString()),
-        el("td", { class: "number" }, size(row.bytes)), el("td", { class: "path" }, result(row.folders))))),
-    data.decided_copies > 0 && el("p", {}, `You have decided what to keep for ${count(data.decided_copies, "extra copy", "extra copies")} (${size(data.decided_bytes)}). `,
-      el("a", { href: "/extra-copies.csv", download: "" }, "Save them as a list"), ". Iksha deletes nothing."),
-  ];
-}
-
-async function duplicates() {
-  const data = await api(`/api/duplicates?view=${encodeURIComponent(view)}`);
-  const picker = el("select", { id: "view", onchange: (event) => { view = event.target.value; render(); } },
-    [["open", "To review"], ["revisit", "Revisit later"], ["dismissed", "Dismissed"], ["all", "All"]].map(
-      ([value, label]) => el("option", { value, selected: value === view }, label)));
-  const waiting = data.unresolved;
-  return [
-    el("h2", {}, "Duplicates"),
-    figures([["All identical copies", size(data.identical_bytes)], ["Number of copies", data.identical_copies.toLocaleString()],
-      ["Potential excess", size(data.excess_bytes)], ["Groups", data.groups_total.toLocaleString()]]),
-    el("p", {}, "Potential excess counts only copies that stand on their own. "
-      + (data.not_counted.length ? "The table shows why the others are left out. Being left out does not mean that a copy is needed." : "")),
-    data.not_counted.length > 0 && table("Copies that are not counted", [["Reason"], ["Copies", "number"], ["Size", "number"]],
-      data.not_counted.map((row) => el("tr", {}, el("td", {}, `${row.text[0].toUpperCase()}${row.text.slice(1)}`),
-        el("td", { class: "number" }, row.copies.toLocaleString()), el("td", { class: "number" }, size(row.bytes))))),
-    data.away > 0 && el("p", { class: "actions" }, el("button", {
-      onclick: () => act("/api/recheck", {}, "All copies were looked up again."),
-    }, "Look for these copies again"), "Do this first if the drive was disconnected or asleep."),
-    data.protections.length > 0 && table("Protected folders, including everything inside them", [["Folder"], [""]],
-      data.protections.map((item) => el("tr", {}, el("td", { class: "path" }, item.path), el("td", {}, el("button", {
-        "aria-label": `Stop protecting ${item.path}`,
-        onclick: () => act("/api/unprotect", { id: item.id }, "The folder is no longer protected."),
-      }, "Stop protecting"))))),
-    el("p", { class: "note" }, data.note),
-    ...sharedFolders(data),
-    el("div", { class: "actions" }, el("label", { for: "view" }, "Show"), picker),
-    waiting.count > 0 && el("p", {}, `${count(waiting.count, "file")} may match another file but could not be `
-      + "confirmed. Press “Check duplicates” on the Overview page."),
-    data.groups.length ? data.groups.map(groupCard) : el("p", {}, "No groups in this view."),
-  ];
-}
-
-const SOUND = { none: "no sound was recorded", quiet: "very quiet", heard: "there is sound, so listen first", unknown: "the sound could not be checked" };
-const LEVELS = {
-  1: ["The whole video, without much sound", "Some may have been recorded by accident. These are quick to check."],
-  2: ["The whole video, but with sound", "Someone may be talking, so listen before you decide."],
-  3: ["Only a part of the video", "The rest looks normal, so the video itself is probably worth keeping."],
-};
-const JUDGE = [["keep", "Worth keeping"], ["discard", "Not needed"], ["unsure", "Not sure"]];
-let judged = "open";
-
-/* Ends are rounded down, because a clip must not end after its recording. */
-const clock3 = (value) => Math.floor(value * 1000) / 1000;
-const minutes = (value) => `${Math.floor(value / 60)}:${String(Math.floor(value % 60)).padStart(2, "0")}`;
-
-function suggestion(item) {
-  const name = fileName(item.path);
-  return el("article", { "aria-label": name, class: "suggestion" },
-    el("img", { src: `/media/preview?id=${item.content_id}`, alt: "", loading: "lazy", onerror: noPicture }),
-    el("div", {},
-      el("h4", { class: "path" }, el("a", { href: `#recording/${item.content_id}` }, name)),
-      el("p", { class: "note path" }, `${minutes(item.duration)} long, ${size(item.size)}${item.copies > 1 ? `, ${item.copies} copies` : ""}. ${item.path}`),
-      el("ul", {}, item.findings.map((found) => el("li", {},
-        el("a", { href: `#recording/${item.content_id}/${clock3(found.start)}` }, `${minutes(found.start)} to ${minutes(found.end)}`),
-        `: ${found.text}, ${SOUND[found.sound]} `,
-        found.end - found.start > 0.1 && el("button", {
-          class: "small", "aria-label": `Save ${minutes(found.start)} to ${minutes(found.end)} of ${name} as a clip`,
-          onclick: () => act("/api/clip", {
-            content_id: item.content_id, start: clock3(found.start), end: clock3(found.end), labels: [found.text.split(",")[0]],
-          }, "Clip saved. You can change it on the page of the recording."),
-        }, "Save as clip")))),
-      el("div", { class: "actions" }, JUDGE.map(([value, label]) => el("button", {
-        "aria-pressed": String(item.decision === value), "aria-label": `${label}: ${name}`,
-        onclick: () => act("/api/judge", { content_id: item.content_id, decision: item.decision === value ? null : value }, "Saved"),
-      }, label)))));
-}
-
-async function askLook(event, kind = "look") {
-  const button = event.currentTarget;
-  button.disabled = true;
-  try {
-    const { places } = await api(`/api/${kind}/places`);
-    const slot = document.getElementById("card");
-    if (slot && button.isConnected) button.closest(".actions").after(slot); // The Find page has two such buttons.
-    showCard(lookCard(places, kind), places.length ? "look-folder" : "look-close");
-  } catch (error) { status.textContent = error.message; }
-  button.disabled = false;
-}
-
-const LOOK = {
-  look: ["Look at videos", "Iksha measures brightness, sharpness, movement and sound.", "Files are only read. Nothing is sent anywhere, and no AI is used.", "Start looking"],
-  see: ["Let Iksha see videos", "The selected model looks at one picture about every four seconds.", "Files are only read. The sound is not used.", "Start"],
-};
-
-function lookCard(places, kind) {
-  const [title, what, note, start] = LOOK[kind];
-  const close = el("button", { type: "button", id: "look-close", onclick: () => showCard(null) }, places.length ? "Cancel" : "Close");
-  if (!places.length) return el("article", { "aria-label": title }, el("p", {}, "There are no videos left to look at."), close);
-  const picker = el("select", { id: "look-folder", required: true }, el("option", { value: "" }, "Choose a folder"),
-    places.map((place) => el("option", { value: place.dir_id }, `${place.path} (${count(place.files, "video")}, ${size(place.bytes)})`)));
-  return el("article", { "aria-label": title }, el("h3", {}, title),
-    el("p", {}, what, " Start with one folder to see how long it takes. "
-      + "You can stop at any time and continue later."),
-    el("p", { class: "note" }, note),
-    el("form", { class: "stack", onsubmit: (event) => { event.preventDefault(); startJob(kind, { dir_id: Number(picker.value) }); } },
-      el("label", { for: picker.id }, "Folder, including the folders inside it"), picker,
-      el("div", { class: "actions" }, el("button", { type: "submit" }, start), close)));
-}
-
-async function review() {
-  const data = await api(`/api/suggestions?view=${encodeURIComponent(judged)}`);
-  const { counts } = data;
-  const picker = el("select", { id: "judged", onchange: (event) => { judged = event.target.value; render(); } },
-    [["open", "To review"], ...JUDGE].map(([value, label]) => el("option", { value, selected: value === judged }, `${label} (${data.views[value].toLocaleString()})`)));
-  const groups = judged === "open" ? Object.entries(LEVELS) : [["", ["", ""]]];
-  return [
-    el("h2", {}, "Review"),
-    el("p", {}, "Videos that may be worth a look first. These are only hints: a dark or still video can still matter to you."),
-    figures([["Looked at", counts.looked.toLocaleString()], ["Not looked at yet", counts.waiting.toLocaleString()],
-      ["Could not be read", counts.failed.toLocaleString()]]),
-    el("div", { class: "actions" }, el("button", { disabled: jobRunning || !counts.videos, onclick: askLook }, "Look at videos"),
-      el("label", { for: "judged" }, "Show"), picker),
-    el("div", { id: "card" }),
-    ...groups.flatMap(([level, [title, text]]) => {
-      const items = data.items.filter((item) => !level || String(item.level) === level);
-      return items.length ? [title && el("h3", {}, title), text && el("p", { class: "note" }, text), ...items.map(suggestion)] : [];
-    }),
-    data.total > data.items.length && el("p", {}, `Showing the first ${data.items.length} of ${data.total.toLocaleString()}. Decide on some to see more.`),
-    !data.items.length && el("p", {}, judged !== "open" ? "No videos in this view."
-      : counts.looked ? "Nothing to check in the videos that Iksha has looked at." : "Press “Look at videos” to begin."),
-    data.judged.length > 0 && table("How well the hints fit your decisions", [["Hint"], ...JUDGE.map(([, label]) => [label, "number"])],
-      data.judged.map((row) => el("tr", {}, el("td", {}, row.text), JUDGE.map(([value]) => el("td", { class: "number" }, row[value]))))),
-  ];
-}
-
+const NAV = [["find", "Find"], ["library", "Library"], ["clips", "Clips"], ["review", "Review"]];
 const KIND = { video: "Videos", photo: "Photos", audio: "Sound", "": "Everything" };
 const plainQuery = (values) => new URLSearchParams(Object.entries(values).filter(([, value]) => value)).toString();
-let pictures = 0; // Answers to an older search are dropped.
+const typed = (text) => text.split(",").join(" ").trim().slice(0, 60);
+const day = (stamp) => (stamp ? clockTime(stamp).slice(0, 10) : "no date");
+/* An event without a name is called after its date, which is enough to read once. */
+const about = (title, file, ...more) => [!title.startsWith(day(file.taken)) && day(file.taken), file.camera !== "Unknown camera" && file.camera, ...more].filter(Boolean).join(" · ");
+const decoded = (part) => decodeURIComponent(part || "");
 
-let asking = false; // One question is enough for a page full of pictures.
-/* A picture or player only knows that it failed. The server knows why, for example that the drive is out of reach. */
-async function explain(src, otherwise) {
-  if (asking) return;
-  asking = true;
-  const here = location.hash;
-  try {
-    const answer = await fetch(src, { headers: { Range: "bytes=0-0" } });
-    const reason = answer.status === 404 ? (await answer.json()).error : otherwise;
-    if (reason && location.hash === here) status.textContent = reason;
-  } catch { status.textContent = "Iksha does not answer. Is it still running?"; } finally { asking = false; }
-}
-const noPicture = (event) => { event.target.hidden = true; explain(event.target.src); };
-
-const when = (file) => [file.taken ? clockTime(file.taken).slice(0, 16) : "no date", file.camera, file.event].join(" · ");
-const typed = (text) => text.split(",").join(" ").slice(0, 60);
-
-function hit(file, range, note, labels) {
-  const name = fileName(file.path);
-  const at = range ? clock3(range.best ?? range.start) : null;
-  const from = range ? `/${clock3(range.start)}` : "";
-  return el("article", { class: "hit", "aria-label": range ? `${name} at ${minutes(range.start)}` : name },
-    file.kind !== "audio" && el("a", { href: `#recording/${file.content_id}${from}`, tabindex: "-1", "aria-hidden": "true" }, el("img", {
-      src: `/media/preview?id=${file.content_id}${at === null ? "" : `&at=${at}`}`, alt: "", loading: "lazy",
-      onerror: noPicture,
-    })),
-    el("div", {},
-      el("a", { class: "path", href: `#recording/${file.content_id}${from}`, title: file.path },
-        range ? `${minutes(range.start)} to ${minutes(range.end)} in ${name}` : name),
-      el("p", { class: "note path" }, when(file)), note && el("p", { class: "note" }, note),
-      labels && range.end > range.start && el("button", {
-        class: "small", "aria-label": `Save ${minutes(range.start)} to ${minutes(range.end)} of ${name} as a clip`,
-        onclick: async (event) => {
-          const button = event.currentTarget;
-          button.disabled = true;
-          try {
-            await api("/api/clip", { content_id: file.content_id, start: clock3(range.start), end: clock3(range.end), labels });
-            button.textContent = "Saved";
-            status.textContent = "Clip saved. You can change it on the page of the recording.";
-          } catch (error) { button.disabled = false; status.textContent = error.message; }
-        },
-      }, "Save as clip")));
+/* A picture that opens its recording. Moving the mouse across a moment looks through it. */
+function tile({ id, path, at, start, end, title, text, tag, wide }) {
+  const from = start == null ? "" : `/${clock3(start)}${end > start ? `/${clock3(end)}` : ""}`;
+  const pic = el("span", { class: "pic" }, picture(preview(id, at ?? start)),
+    around(path) && el("span", { class: "tag left" }, "360°"), tag && el("span", { class: "tag" }, tag));
+  const link = el("a", { class: "shot", href: `#recording/${id}${from}`, title: path }, pic,
+    el("span", { class: "cap" }, el("strong", {}, title), el("span", {}, text)));
+  if (end - start > 1) lookThrough(pic, id, start, end);
+  return el("article", { class: wide ? "hit wide" : "hit" }, link);
 }
 
-/* Comes after the other results, because the model may need some seconds to start. */
-async function findPictures(values, box) {
-  const mine = ++pictures;
-  if (values.q) box.replaceChildren(el("h3", {}, "Seen in the picture"), el("p", { class: "note" }, "Searching…"));
-  let data;
-  try {
-    data = await api(`/api/find/pictures?${plainQuery(values)}`);
-  } catch (error) { data = { ready: true, moments: [], seen: 0, reason: error.message }; }
-  if (mine !== pictures) return;
-  const see = el("button", { id: "see", disabled: jobRunning, onclick: (event) => askLook(event, "see") }, "Let Iksha see videos");
-  const leaves = data.destination && data.destination !== "this computer" && `Pictures and words are sent to ${data.destination}. `;
-  box.replaceChildren(...[
-    el("h3", {}, "Seen in the picture"),
-    !data.ready ? el("p", { class: "note" }, `Not possible yet: ${data.reason}. The search by names, places and labels works without it.`)
-      : el("div", { class: "actions" }, see, el("span", { class: "note" }, leaves, `${count(data.seen, "video")} seen so far.`)),
-    data.processor && el("p", { class: "note" }, "The processor does this work, not a graphics card. Looking at videos takes several times longer that way."),
-    data.ready && data.reason && el("p", {}, data.reason),
-    data.moments.length > 0 && el("p", { class: "note" }, "Best first. The model always names something, even if nothing really fits. The times are estimates. Describe the whole scene: “cycling in the rain” works better than “rain”."),
-    data.moments.length > 0 && el("div", { class: "hits" }, data.moments.map((found) => hit(found.file, found, null, [typed(values.q)]))),
-    data.ready && values.q && data.seen > 0 && !data.moments.length && !data.reason && el("p", {}, "Nothing in this selection was seen yet."),
-  ].filter(Boolean));
+function lookThrough(pic, id, start, end) {
+  const COUNT = 5;
+  const frames = new Map();
+  let now = -1;
+  let rest = 0;
+  const line = el("span", { class: "scrub" });
+  const show = (n) => { for (const [i, img] of frames) img.classList.toggle("on", i === n); };
+  pic.append(line);
+  pic.addEventListener("pointermove", (event) => {
+    if (event.pointerType !== "mouse") return;
+    const share = Math.max(0, Math.min(0.999, event.offsetX / pic.clientWidth));
+    line.style.transform = `scaleX(${share})`;
+    const n = Math.floor(share * COUNT);
+    if (n === now) return;
+    now = n;
+    clearTimeout(rest);
+    if (frames.has(n)) return show(n);
+    rest = setTimeout(async () => { // Only where the mouse rests, because each picture may come from a slow drive.
+      const img = el("img", { class: "frame", alt: "", src: preview(id, start + (end - start) * (n + 0.5) / COUNT) });
+      try { await img.decode(); } catch { return; }
+      frames.set(n, img);
+      pic.querySelector("img").after(img);
+      if (now === n) requestAnimationFrame(() => show(n));
+    }, 130);
+  });
+  pic.addEventListener("pointerleave", () => { clearTimeout(rest); now = -1; line.style.transform = "scaleX(0)"; show(-1); });
 }
+
+const waiting = (number = 8) => el("div", { class: "grid", "aria-hidden": "true" }, Array.from({ length: number }, () => el("div", { class: "hit wait" }, el("span", { class: "pic" }), el("span", { class: "cap" }))));
+const empty = (title, text, ...more) => el("div", { class: "empty" }, el("h2", {}, title), el("p", { class: "muted" }, text), more);
+
+/* ---- Find ---- */
 
 async function find(...parts) {
   const [q = "", kind = "video", camera = "", year = "", folder = ""] = parts.map((part) => (part === undefined ? undefined : decodeURIComponent(part)));
   const values = { q, kind: kind === "all" ? "" : kind, camera, year, folder };
-  const data = await api(`/api/find?${plainQuery(values)}`);
-  const select = (id, label, items, value) => [el("label", { for: id }, label), el("select", { id },
-    items.map(([key, text]) => el("option", { value: key, selected: key === value }, text)))];
-  const input = (id, label, value, extra) => [el("label", { for: id }, label), el("input", { id, value, maxlength: "300", ...extra })];
-  const form = el("form", { role: "search", onsubmit: (event) => {
-    event.preventDefault();
+  const submit = () => {
     const field = (id) => document.getElementById(id).value.trim();
-    const next = `#find/${[field("find-q"), field("find-kind") || "all", field("find-camera"), field("find-year"), field("find-folder")]
-      .map(encodeURIComponent).join("/")}`;
-    if (location.hash === next) render(); else location.hash = next;
-  } },
-  el("div", { class: "actions" }, input("find-q", "What are you looking for?", q, { type: "search", placeholder: "group ride from behind in rain" }),
-    el("button", { type: "submit" }, "Find")),
-  el("div", { class: "actions filters" },
-    select("find-kind", "Show", Object.entries(KIND), values.kind),
-    select("find-camera", "Camera", [["", "Any"], ...data.cameras.map((name) => [name, name])], camera),
-    select("find-year", "Year", [["", "Any"], ...data.years.map((name) => [name, name])], year),
-    input("find-folder", "Folder contains", folder, { type: "text" })));
-  const box = el("section", { "aria-label": "Seen in the picture" });
-  findPictures(values, box);
+    go(`#find/${[field("find-q"), field("find-kind") || "all", field("find-camera"), field("find-year"), field("find-folder")]
+      .map(encodeURIComponent).join("/")}`);
+  };
+  const select = (id, label, items, value) => el("select", { id, "aria-label": label, onchange: submit },
+    items.map(([key, text]) => el("option", { value: key, selected: key === value }, text)));
+  const form = el("form", { role: "search", onsubmit: (event) => { event.preventDefault(); submit(); } },
+    el("div", { id: "ask" }, icon("find"),
+      el("input", { id: "find-q", type: "search", "aria-label": "What are you looking for?", placeholder: "group ride from behind in rain", value: q, maxlength: "300", autocomplete: "off" }),
+      el("kbd", {}, "/"), el("button", { type: "submit", class: "main" }, "Find")),
+    el("div", { class: "actions" }, select("find-kind", "Show", Object.entries(KIND), values.kind),
+      select("find-camera", "Camera", [["", "Any camera"], ...(camera ? [[camera, camera]] : [])], camera),
+      select("find-year", "Year", [["", "Any year"], ...(year ? [[year, year]] : [])], year),
+      el("input", { id: "find-folder", "aria-label": "Folder contains", placeholder: "Folder contains…", value: folder, maxlength: "300", onchange: submit })));
+  const seen = el("section", { "aria-label": "Seen in the picture" });
+  const named = el("section", { "aria-label": "Found by name, place, date or label" });
   const asked = q || camera || year || folder;
-  const matches = data.partial && data.total + data.clips.length > 0;
-  return [
-    el("h2", {}, "Find"), form, el("div", { id: "card" }), box,
-    asked && el("h3", {}, "Found by name, place, date or label"),
-    asked && data.missing.length > 0 && el("p", {}, `Not found anywhere: ${data.missing.join(", ")}.`),
-    asked && matches && el("p", {}, "No file has all of the words. These have most of them."),
-    asked && data.clips.length > 0 && el("h4", {}, "Your clips"),
-    asked && data.clips.length > 0 && el("div", { class: "hits" }, data.clips.map((clip) => hit(clip.file, clip, clip.labels.join(", ")))),
-    asked && data.files.length > 0 && el("h4", {}, `Files (${data.total.toLocaleString()})`),
-    asked && el("div", { class: "hits" }, data.files.map((file) => hit(file, null, file.copies > 1 && `${file.copies} copies`))),
-    asked && data.total > data.files.length && el("p", {}, `Showing the newest ${data.files.length}. Add a word or a filter to narrow it down.`),
-    asked && !data.total && !data.clips.length && el("p", {}, "No names, places or labels fit. Try fewer words, or show everything instead of videos only."),
-    !asked && el("p", { class: "note" }, "You can use names of folders, events, cameras, months and your own clip labels. The more words fit, the better."),
-  ];
+  findPictures(values, seen);
+  findNames(values, named, form, asked);
+  return [el("h2", { class: "title" }, "Find a moment"), form, el("div", { id: "card" }), seen, named];
 }
 
-const seconds = (value) => `${Math.floor(value / 60)}:${(value % 60).toFixed(2).padStart(5, "0")}`;
-const fileName = (path) => path.split(/[\\/]/).pop();
-
-function describe(item) {
-  if (!item.metadata) return item.problem ? `Could not be read: ${item.problem}` : (item.kind === "photo" || item.kind === "raw" ? "" : "Not read yet. Press “Read dates” on the Overview page.");
-  const { video, audio, duration } = item.metadata;
-  return [duration && seconds(duration), video && `${video.width}×${video.height}`, video && video.codec, video && video.hdr,
-    audio && `${audio.codec} sound`].filter(Boolean).join(", ");
+/* The pictures come after the names, because the model may need some seconds to start. */
+async function findPictures(values, place) {
+  if (values.q) place.replaceChildren(el("h3", {}, "Seen in the picture"), waiting());
+  let data;
+  try {
+    data = await api(`/api/find/pictures?${plainQuery(values)}`);
+  } catch (error) { data = { ready: true, moments: [], seen: 0, reason: error.message }; }
+  const see = el("button", { id: "see", disabled: jobRunning, onclick: (event) => askLook(event, "see") }, "Let Iksha see videos");
+  const leaves = data.destination && data.destination !== "this computer" && `Pictures and words are sent to ${data.destination}. `;
+  const { moments } = data;
+  place.moments = moments;
+  place.words = values.q;
+  if (place.isConnected) { hits = moments; words = values.q; }
+  place.replaceChildren(...[
+    el("div", { class: "heading" }, el("h3", {}, moments.length ? `${count(moments.length, "moment")}, best first` : "Seen in the picture"),
+      data.ready && el("div", { class: "actions" }, el("span", { class: "note" }, leaves, `${count(data.seen, "video")} seen so far.`), see)),
+    !data.ready && el("p", { class: "note" }, `Not possible yet: ${data.reason}. The search by names, places and labels works without it.`),
+    data.processor && el("p", { class: "note" }, "The processor does this work, not a graphics card. Looking at videos takes several times longer that way."),
+    data.ready && data.reason && el("p", {}, data.reason),
+    moments.length > 0 && grow(el("div", { class: "grid" }), moments, (hit, i) => saving(tile({
+      id: hit.content_id, path: hit.file.path, at: hit.best, start: hit.start, end: hit.end, title: hit.file.event, text: about(hit.file.event, hit.file) || fileName(hit.file.path),
+      tag: `${minutes(hit.start)} to ${minutes(hit.end)}`, wide: !i && moments.length > 4,
+    }), hit, values.q)),
+    moments.length > 0 && el("p", { class: "note" }, "The model always names something, even if nothing really fits. The times are estimates. Describe the whole scene: “cycling in the rain” works better than “rain”."),
+    data.ready && values.q && data.seen > 0 && !moments.length && !data.reason && el("p", {}, "Nothing in this selection was seen yet."),
+  ].filter(Boolean));
 }
 
-async function recordings(after) {
-  const data = await api(`/api/recordings?after=${encodeURIComponent(after || 0)}`);
-  return [
-    el("h2", {}, "Recordings"),
-    data.items.length ? table("Identified media", [["Name"], ["Details"], ["Size", "number"], ["Copies", "number"], ["Clips", "number"]],
-      data.items.map((item) => el("tr", {},
-        el("td", { class: "path" }, el("a", { href: `#recording/${item.content_id}` }, fileName(item.paths[0]))),
-        el("td", {}, describe(item)), el("td", { class: "number" }, size(item.size)),
-        el("td", { class: "number" }, item.paths.length), el("td", { class: "number" }, item.clips))))
-      : el("p", {}, "Nothing here yet. Press “Read dates” on the Overview page."),
-    data.next && el("a", { href: `#recordings/${data.next}` }, "Next page"),
-  ];
-}
-
-function clipForm(item, player, clip) {
-  const field = (name, label, value, extra = {}) => {
-    const input = el("input", { id: `${name}-${clip ? clip.clip_id : "new"}`, name, value, ...extra });
-    return [el("label", { for: input.id }, label), input];
-  };
-  const number = { type: "number", step: "0.001", min: "0", max: item.metadata.duration, required: true };
-  const mark = (name, label) => player && el("button", {
-    type: "button", onclick: () => { form.elements[name].value = player.currentTime.toFixed(3); },
-  }, label);
-  const form = el("form", {
-    class: "clip", "aria-label": clip ? `Clip at ${seconds(clip.start)}` : "New clip",
-    onsubmit: (event) => {
-      event.preventDefault();
-      const values = form.elements;
-      act("/api/clip", {
-        clip_id: clip ? clip.clip_id : null, content_id: item.content_id, start: Number(values.start.value),
-        end: Number(values.end.value), labels: values.labels.value.split(","), note: clip ? clip.note : "",
-      }, "Clip saved");
+/* A small button that saves the moment without opening it. */
+function saving(node, hit, label) {
+  if (hit.end <= hit.start) return node;
+  node.append(el("button", {
+    class: "icon add glassy", title: "Save as clip", "aria-label": `Save ${minutes(hit.start)} to ${minutes(hit.end)} of ${fileName(hit.file.path)} as a clip`,
+    onclick: async (event) => {
+      const button = event.currentTarget;
+      button.disabled = true;
+      try {
+        const { clip_id: id } = await api("/api/clip", { content_id: hit.content_id, start: clock3(hit.start), end: clock3(hit.end), labels: [typed(label)] });
+        button.replaceChildren(icon("review"));
+        say("Clip saved", async () => {
+          try { await api("/api/clip/remove", { clip_id: id }); button.disabled = false; button.replaceChildren(icon("plus")); } catch (error) { say(error.message); }
+        });
+      } catch (error) { button.disabled = false; say(error.message); }
     },
-  },
-  field("start", "Start (s)", clip ? clip.start : 0, number), mark("start", "Set start here"),
-  field("end", "End (s)", clip ? clip.end : "", number), mark("end", "Set end here"),
-  field("labels", "Labels, separated by commas", clip ? clip.labels.join(", ") : ""),
-  el("button", { type: "submit" }, clip ? "Save" : "Add clip"),
-  clip && player && el("button", { type: "button", onclick: () => playRange(player, clip) }, "Play clip"),
-  clip && el("button", { type: "button", onclick: () => act("/api/clip/remove", { clip_id: clip.clip_id }, "Clip removed") }, "Remove clip"));
-  return form;
+  }, icon("plus")));
+  return node;
 }
 
-function playRange(player, clip) {
-  const stop = () => {
-    if (player.paused) return;
-    if (player.currentTime >= clip.end) player.pause();
-    else requestAnimationFrame(stop); // Checked for every frame, because timeupdate is too coarse.
-  };
-  player.currentTime = clip.start;
-  player.play().then(stop, (error) => { status.textContent = `Playback failed: ${error.message}`; });
+async function findNames(values, place, form, asked) {
+  place.replaceChildren(waiting(4)); // After a start, the first answer takes some seconds for a large library.
+  let data;
+  try {
+    data = await api(`/api/find?${plainQuery(values)}`);
+  } catch (error) { place.replaceChildren(el("p", {}, error.message)); return; }
+  for (const [id, names, value] of [["#find-camera", data.cameras, values.camera], ["#find-year", data.years, values.year]]) {
+    form.querySelector(id).append(...names.filter((name) => name !== value).map((name) => el("option", { value: name }, name)));
+  }
+  if (!asked) return newest(place);
+  const files = (file) => tile({ id: file.content_id, path: file.path, title: fileName(file.path), text: about(file.event, file, file.event, file.copies > 1 && `${file.copies} copies`) });
+  const some = data.total + data.clips.length > 0;
+  place.replaceChildren(...[
+    el("h3", {}, some ? `${count(data.total, "file")} found by name, place, date or label` : "Found by name, place, date or label"),
+    data.missing.length > 0 && el("p", { class: "note" }, `Not found anywhere: ${data.missing.join(", ")}.`),
+    data.partial && some && el("p", { class: "note" }, "No file has all of the words. These have most of them."),
+    data.clips.length > 0 && el("h4", {}, "Your clips"),
+    data.clips.length > 0 && el("div", { class: "grid" }, data.clips.map((clip) => tile({
+      id: clip.content_id, path: clip.file.path, start: clip.start, end: clip.end, title: clip.labels.join(", ") || "no label", text: `${day(clip.file.taken)} · ${clip.file.event}`, tag: `${minutes(clip.start)} to ${minutes(clip.end)}`,
+    }))),
+    data.files.length > 0 && data.clips.length > 0 && el("h4", {}, "Files"),
+    data.files.length > 0 && grow(el("div", { class: "grid" }), data.files, files, 24),
+    data.total > data.files.length && el("p", { class: "note" }, `Showing the newest ${data.files.length}. Add a word or a filter to narrow it down.`),
+    !some && el("p", {}, "No names, places or labels fit. Try fewer words, or show everything instead of videos only."),
+  ].filter(Boolean));
 }
 
-async function recording(id, at) {
-  const item = await api(`/api/recording?id=${encodeURIComponent(id)}`);
-  const src = `/media/play?id=${item.location_id}`;
-  const failed = () => explain(src, "Your browser cannot play this format. Clips can still be edited.");
-  const timed = item.metadata && item.metadata.duration;
-  const preview = `/media/preview?id=${item.content_id}`;
-  const player = !timed ? null : item.metadata.video
-    ? el("video", { src, controls: true, preload: "metadata", poster: preview, onerror: failed })
-    : el("audio", { src, controls: true, preload: "metadata", onerror: failed });
-  if (player && page.time && page.id === id && page.at === at) player.currentTime = page.time;
-  else if (player && Number(at) > 0) player.currentTime = Number(at);
-  page = { id, at, player };
-  return [
-    el("h2", { class: "path" }, fileName(item.paths[0])),
-    el("p", {}, describe(item)),
-    player || ((item.metadata || item.kind === "raw" || item.kind === "photo") && el("img", {
-      src: preview, alt: "", onerror: noPicture,
-    })),
-    item.metadata && item.metadata.captured_at && el("p", { class: "note" },
-      `Captured ${item.metadata.captured_at} (${item.metadata.captured_at_source})`),
-    el("h3", {}, "Locations"), el("ul", {}, item.paths.map((path) => el("li", { class: "path" }, path))),
-    timed && el("h3", {}, "Clips"),
-    timed && item.items.map((clip) => clipForm(item, player, clip)),
-    timed && clipForm(item, player, null),
-  ];
+/* Before the first search: the newest events, or how to begin. */
+async function newest(place) {
+  const { events } = await api("/api/library").catch(() => ({ events: [] }));
+  if (events.length) {
+    const last = events.filter((event) => event.from).sort((a, b) => b.from.localeCompare(a.from)).slice(0, 8);
+    place.replaceChildren(el("h3", {}, "Newest in your library"), el("div", { class: "grid events" }, last.map(eventTile)));
+    return;
+  }
+  const { roots } = await api("/api/overview").catch(() => ({ roots: [0] }));
+  place.replaceChildren(roots.length ? el("p", {}, "Press “Read dates” on the Sources page. Then your videos can be found here.")
+    : empty("Choose the folder with your videos", "Iksha only reads it. Nothing is moved, changed or sent anywhere.",
+      el("a", { class: "button main", href: "#overview", onclick: () => { adding = true; } }, "Choose a folder")));
 }
 
-const SOURCE = {
-  missing: "The recording is missing", unidentified: "The file changed. Press “Read dates” on the Overview page",
-  replaced: "The file was replaced. Check it before you link this clip to the new version",
-};
+/* ---- Library ---- */
 
-async function clipList(label) {
-  const data = await api(`/api/clips${label ? `?label=${encodeURIComponent(decodeURIComponent(label))}` : ""}`);
-  return [
-    el("h2", {}, label ? `Clips labelled ${decodeURIComponent(label)}` : "Clips"),
-    el("p", { class: "actions" }, el("a", { href: "#clips" }, "All"), data.labels.map((entry) => el("a", {
-      href: `#clips/${encodeURIComponent(entry.label)}`,
-    }, `${entry.label} (${entry.clips})`))),
-    data.items.length ? table("Saved clips", [["Recording"], ["Range"], ["Labels"], ["Source"]], data.items.map((clip) => el("tr", {},
-      el("td", { class: "path" }, clip.source.state === "ready"
-        ? el("a", { href: `#recording/${clip.content_id}` }, fileName(clip.source.path)) : fileName(clip.source.path)),
-      el("td", { class: "number" }, `${seconds(clip.start)} – ${seconds(clip.end)}`),
-      el("td", {}, clip.labels.join(", ")),
-      el("td", {}, SOURCE[clip.source.state] || "Ready", clip.source.state === "replaced" && el("button", {
-        onclick: () => act("/api/clip/relink", { clip_id: clip.clip_id }, "Clip linked to the new version"),
-      }, "Link to new version")))))
-      : el("p", {}, "No clips here. Open a recording to add one."),
-  ];
+function eventTile(event) {
+  return el("a", { class: "event", href: eventLink(event.year, event.event) },
+    el("span", { class: `trio n${event.samples.length}` }, event.samples.map((id) => picture(preview(id)))),
+    el("span", { class: "cap" }, el("strong", {}, event.event),
+      el("span", {}, [event.from && !event.event.startsWith(day(event.from)) && day(event.from), count(event.files, "file"), Object.keys(event.cameras).filter((name) => name !== "Unknown camera").join(", ")].filter(Boolean).join(" · "))));
 }
 
-async function library() {
+async function library(chosen = "", lens = "") {
   const data = await api("/api/library");
-  const plan = data.if_moved;
+  const [only, camera] = [decoded(chosen), decoded(lens)];
   const years = [...new Set(data.events.map((event) => event.year))]
     .sort((a, b) => (a === "Unclassified") - (b === "Unclassified") || b.localeCompare(a));
-  return [
-    el("h2", {}, "Library"),
-    el("p", { class: "note" }, "A view by year, event and camera. Your files stay where they are."),
-    data.not_analysed > 0 && el("p", {}, `${count(data.not_analysed, "media file")} not analysed yet and not shown. Press “Read dates” on the Overview page.`),
-    years.map((year) => table(year, [["Event"], ["Cameras"], ["Files", "number"], ["Size", "number"]],
-      data.events.filter((event) => event.year === year).map((event) => el("tr", {},
-        el("td", { class: "path" }, el("a", { href: eventLink(event.year, event.event) }, event.event)),
-        el("td", {}, Object.entries(event.cameras).map(([name, n]) => `${name} (${n})`).join(", ")),
-        el("td", { class: "number" }, event.files.toLocaleString()), el("td", { class: "number" }, size(event.bytes)))))),
+  const cameras = [...new Set(data.events.flatMap((event) => Object.keys(event.cameras)))].sort();
+  const link = (year, name) => `#library/${encodeURIComponent(year)}/${encodeURIComponent(name)}`;
+  const plan = data.if_moved;
+  const facts = [
     data.corrections.length > 0 && table("Corrected camera clocks", [["Camera"], ["Applies to"], ["Times shown"], [""]],
       data.corrections.map((item) => el("tr", {},
         el("td", { class: "path" }, item.camera),
@@ -711,157 +208,431 @@ async function library() {
     plan.editor_projects.length > 0 && table("Editing projects", [["File"], ["Program"]], plan.editor_projects.map(
       (item) => el("tr", {}, el("td", { class: "path" }, item.path), el("td", {}, item.program)))),
   ];
-}
-
-function difference(seconds) {
-  let rest = Math.abs(seconds);
-  const parts = [[86400, "day"], [3600, "hour"], [60, "minute"], [1, "second"]].map(([length, unit]) => {
-    const number = Math.floor(rest / length);
-    rest %= length;
-    return number ? count(number, unit) : "";
-  }).filter(Boolean);
-  return parts.length ? `${parts.join(" ")} ${seconds > 0 ? "later" : "earlier"}` : "no change";
-}
-
-const clockTime = (stamp) => stamp.replace("T", " ");
-const eventLink = (year, event) => `#event/${encodeURIComponent(year)}/${encodeURIComponent(event)}`;
-
-async function clock(year, name, camera) {
-  const where = { year: decodeURIComponent(year), event: decodeURIComponent(name) };
-  camera = decodeURIComponent(camera);
-  const data = await api(`/api/library/event?${new URLSearchParams({ ...where, camera })}`);
-  const items = data.items.filter((item) => item.written);
-  const known = camera !== "Unknown camera";
-  const file = el("select", { id: "clock-file" }, items.map((item) => el("option", { value: item.content_id },
-    `${item.name}, ${clockTime(item.written)}`)));
-  const actual = el("input", { id: "clock-actual", type: "datetime-local", step: "1", required: true });
-  const picture = el("img", { alt: "Preview of the chosen file" });
-  const result = el("p", { id: "clock-result", role: "status" });
-  const scope = (value, text, checked) => el("label", {},
-    el("input", { type: "radio", name: "scope", value, checked }), " ", text);
-  const reach = el("span", {});
-  const chosen = () => items.find((item) => String(item.content_id) === file.value);
-  /* Both times are plain clock times. Reading them as UTC avoids daylight saving gaps on this computer. */
-  const shift = () => (Date.parse(`${actual.value}Z`) - Date.parse(`${chosen().written}Z`)) / 1000;
-  const explain = () => {
-    result.textContent = actual.value ? `The camera's times will be shown ${difference(shift())}.`.replace("shown no change", "shown as written") : "";
-  };
-  const choose = () => {
-    picture.hidden = chosen().kind === "audio";
-    picture.src = `/media/preview?id=${chosen().content_id}`;
-    actual.value = chosen().taken;
-    /* The server applies the same rule. Beyond the listed files the number is not known here. */
-    const same = items.filter((item) => item.correction === chosen().correction).length;
-    reach.textContent = "This camera in this event" + (data.files > data.items.length ? "" : ` (${count(same, "file")})`)
-      + (same < items.length ? ", without files that have another correction" : "");
-    explain();
-  };
-  picture.addEventListener("error", () => { picture.hidden = true; });
-  file.addEventListener("change", choose);
-  actual.addEventListener("input", explain);
-  if (items.length) choose();
   return [
-    el("p", {}, el("a", { href: eventLink(where.year, where.event) }, `Back to ${where.event}`)),
-    el("h2", { class: "path" }, `Fix the clock of ${camera}`),
-    el("p", { class: "note" }, "Choose a file whose real time you know. Your files are not changed, only where Iksha shows them."),
-    !items.length ? el("p", {}, "No file from this camera has a time of its own.") : el("form", {
-      class: "stack", onsubmit: async (event) => {
-        event.preventDefault();
-        try {
-          const saved = await api("/api/clock", {
-            ...where, content_id: chosen().content_id, actual: actual.value,
-            whole_camera: event.target.elements.scope.value === "camera",
-          });
-          location.hash = eventLink(saved.year, saved.event);
-        } catch (error) { status.textContent = error.message; }
-      },
-    },
-    el("label", { for: "clock-file" }, "File, with the time the camera wrote"), file, picture,
-    el("label", { for: "clock-actual" }, "Real date and time"), actual, result,
-    el("fieldset", {}, el("legend", {}, "Correct"),
-      scope("event", reach, true),
-      known && scope("camera", "Every file from this camera model", false)),
-    el("div", { class: "actions" }, el("button", { type: "submit" }, "Save correction"))),
+    el("div", { class: "heading" }, el("h2", { class: "title" }, "Library"),
+      cameras.length > 1 && el("select", { id: "lens", "aria-label": "Camera", onchange: (event) => go(link(only, event.target.value)) },
+        [["", "Any camera"], ...cameras.map((name) => [name, name])].map(([value, text]) => el("option", { value, selected: value === camera }, text)))),
+    years.length > 1 && el("div", { class: "actions pills" }, ["", ...years].map((year) => el("a", {
+      class: "button", href: link(year, camera), "aria-current": year === only ? "true" : null,
+    }, year || "All years"))),
+    data.not_analysed > 0 && el("p", { class: "note" }, `${count(data.not_analysed, "media file")} not analysed yet and not shown. Press “Read dates” on the Sources page.`),
+    !years.length && empty("Nothing here yet", "Add a folder on the Sources page and press “Read dates”.", el("a", { class: "button main", href: "#overview" }, "Open Sources")),
+    years.filter((year) => !only || year === only).map((year) => {
+      const events = data.events.filter((event) => event.year === year && (!camera || camera in event.cameras)).sort((a, b) => (b.from || "").localeCompare(a.from || ""));
+      return events.length > 0 && el("section", { class: "year" }, el("h3", {}, year), grow(el("div", { class: "grid events" }), events, eventTile, 24));
+    }),
+    years.length > 0 && el("details", {}, el("summary", {}, "About dates, names and projects"), facts.filter(Boolean)),
   ];
 }
 
-async function eventPage(year, name) {
-  const where = { year: decodeURIComponent(year), event: decodeURIComponent(name) };
+const KNOWN = { video: "Video", photo: "Photo", raw: "RAW photo", audio: "Sound" };
+async function eventPage(year, name, lens = "") {
+  const where = { year: decoded(year), event: decoded(name) };
   const data = await api(`/api/library/event?${new URLSearchParams(where)}`);
+  const camera = decoded(lens);
   const cameras = [...new Set(data.items.map((item) => item.camera))];
+  const shown = data.items.filter((item) => !camera || item.camera === camera);
+  const here = eventLink(where.year, where.event);
   return [
-    el("p", {}, el("a", { href: "#library" }, "Library")),
-    el("h2", { class: "path" }, `${data.year}: ${data.event}`),
-    el("form", {
-      class: "clip", onsubmit: async (event) => {
-        event.preventDefault();
-        const wanted = event.target.elements.name.value;
-        try {
-          await api("/api/library/name", { ...where, name: wanted });
-          location.hash = "#library";
-        } catch (error) { status.textContent = error.message; }
-      },
-    }, el("label", { for: "event-name" }, "Event name"), el("input", { id: "event-name", name: "name", value: data.event }),
-    el("button", { type: "submit" }, "Save name")),
-    data.files > data.items.length && el("p", {}, `Showing the first ${data.items.length} of ${data.files} files.`),
-    cameras.flatMap((camera) => [data.items.some((item) => item.camera === camera && item.written) && el("p", { class: "clock-link" },
-      el("a", { href: `#clock/${year}/${name}/${encodeURIComponent(camera)}` }, `Fix clock of ${camera}`)),
-    table(camera, [["Name"], ["Taken"], ["Date from"], ["Copies", "number"]],
-      data.items.filter((item) => item.camera === camera).map((item) => el("tr", {},
-        el("td", { class: "path" }, el("a", { href: `#recording/${item.content_id}` }, item.name)),
-        el("td", {}, item.taken ? `${item.taken.replace("T", " ")} ${item.time_zone || "(time zone unknown)"}` : "Unknown"),
-        el("td", {}, item.date_source || "", item.correction !== 0 && el("div", { class: "muted" },
-          `corrected, camera wrote ${clockTime(item.written)}`)),
-        el("td", { class: "number" }, item.copies))))]),
+    el("p", {}, el("a", { href: "#library" }, "Library"), ` / ${data.year}`),
+    el("h2", { class: "title path" }, data.event),
+    cameras.length > 1 && el("div", { class: "actions pills" }, ["", ...cameras].map((one) => el("a", {
+      class: "button", href: one ? `${here}/${encodeURIComponent(one)}` : here, "aria-current": one === camera ? "true" : null,
+    }, one || "All cameras"))),
+    data.files > data.items.length && el("p", { class: "note" }, `Showing the first ${data.items.length} of ${data.files} files.`),
+    grow(el("div", { class: "grid" }), shown, (item) => tile({
+      id: item.content_id, path: item.name, title: item.name, text: [item.taken ? clockTime(item.taken).slice(11, 16) : "no time", KNOWN[item.kind], item.copies > 1 && `${item.copies} copies`].filter(Boolean).join(" · "),
+    })),
+    el("details", {}, el("summary", {}, "Name, camera clocks and dates"),
+      el("form", {
+        class: "actions", onsubmit: async (event) => {
+          event.preventDefault();
+          try {
+            await api("/api/library/name", { ...where, name: event.target.elements.name.value });
+            go("#library");
+          } catch (error) { say(error.message); }
+        },
+      }, el("label", { for: "event-name" }, "Event name"), el("input", { id: "event-name", name: "name", value: data.event }),
+      el("button", { type: "submit" }, "Save name")),
+      cameras.map((one) => [data.items.some((item) => item.camera === one && item.written) && el("p", { class: "clock-link" },
+        el("a", { href: `#clock/${year}/${name}/${encodeURIComponent(one)}` }, `Fix clock of ${one}`)),
+      table(one, [["Name"], ["Taken"], ["Date from"], ["Copies", "number"]],
+        data.items.filter((item) => item.camera === one).map((item) => el("tr", {},
+          el("td", { class: "path" }, el("a", { href: `#recording/${item.content_id}` }, item.name)),
+          el("td", {}, item.taken ? `${clockTime(item.taken)} ${item.time_zone || "(time zone unknown)"}` : "Unknown"),
+          el("td", {}, item.date_source || "", item.correction !== 0 && el("div", { class: "muted" }, `corrected, camera wrote ${clockTime(item.written)}`)),
+          el("td", { class: "number" }, item.copies))))]).flat().filter(Boolean)),
   ];
 }
 
-let page = {};
-const SECTION = {
-  find: "find", review: "review", library: "library", event: "library", clock: "library", duplicates: "duplicates", recordings: "recordings", recording: "recordings", clips: "clips",
+/* ---- Clips ---- */
+
+const SOURCE = {
+  missing: "The recording is missing", unidentified: "The file changed. Press “Read dates” on the Sources page",
+  replaced: "The file was replaced. Check it before you link this clip to the new version",
 };
-const PAGES = { find, review, library, event: eventPage, clock, duplicates, folder, recordings, recording, clips: clipList };
+
+async function clipList(label) {
+  const chosen = decoded(label);
+  const data = await api(`/api/clips${chosen ? `?label=${encodeURIComponent(chosen)}` : ""}`);
+  return [
+    el("h2", { class: "title" }, "Clips"),
+    data.labels.length > 0 && el("div", { class: "actions pills" }, el("a", { class: "button", href: "#clips", "aria-current": chosen ? null : "true" }, "All"), data.labels.map((entry) => el("a", {
+      class: "button", href: `#clips/${encodeURIComponent(entry.label)}`, "aria-current": entry.label === chosen ? "true" : null,
+    }, entry.label, el("span", { class: "muted" }, entry.clips)))),
+    data.items.length ? grow(el("div", { class: "grid" }), data.items, (clip) => {
+      const title = clip.labels.join(", ") || "no label";
+      if (clip.source.state === "ready") {
+        return tile({ id: clip.content_id, path: clip.source.path, start: clip.start, end: clip.end, title, text: fileName(clip.source.path), tag: `${minutes(clip.start)} to ${minutes(clip.end)}` });
+      }
+      return el("article", { class: "hit" }, el("span", { class: "pic" }), el("span", { class: "cap" }, el("strong", {}, title), el("span", {}, fileName(clip.source.path))),
+        el("p", { class: "note" }, `${SOURCE[clip.source.state]}.`), clip.source.state === "replaced" && el("button", {
+          class: "small", onclick: () => act("/api/clip/relink", { clip_id: clip.clip_id }, "Clip linked to the new version"),
+        }, "Link to new version"));
+    }) : empty("No clips yet", "Open a moment, set its start and end, and save it.", el("a", { class: "button main", href: "#find" }, "Find a moment")),
+  ];
+}
+
+/* ---- Review ---- */
+
+const SOUND = { none: "no sound was recorded", quiet: "very quiet", heard: "there is sound, so listen first", unknown: "the sound could not be checked" };
+const LEVELS = {
+  1: "Without much sound. It may have been recorded by accident.", 2: "There is sound. Someone may be talking, so listen before you decide.",
+  3: "Only a part of the video. The rest looks normal, so it is probably worth keeping.",
+};
+const JUDGE = [["keep", "Worth keeping", "K"], ["discard", "Not needed", "N"], ["unsure", "Not sure", "U"]];
+let queue = [];
+let past = [];
+
+function reasons(item) {
+  return el("ul", { class: "reasons" }, item.findings.map((found) => el("li", {},
+    el("a", { href: `#recording/${item.content_id}/${clock3(found.start)}/${clock3(found.end)}` }, `${minutes(found.start)} to ${minutes(found.end)}`),
+    `: ${found.text}, ${SOUND[found.sound]}`)));
+}
+
+/* One video at a time. The next one appears at once, and the answer is saved behind it. */
+function drawCard(place, left) {
+  const item = queue[0];
+  if (!item) { place.replaceChildren(empty("All looked at", "You decided on every video in this list. Nothing was deleted.", past.length > 0 && el("button", { onclick: takeBack }, "Undo the last one"))); return; }
+  for (const next of queue.slice(1, 3)) new Image().src = preview(next.content_id);
+  place.replaceChildren(el("article", { class: "judge", "aria-label": fileName(item.path) },
+    el("a", { class: "shot", href: `#recording/${item.content_id}`, title: "Open" }, el("span", { class: "pic" }, picture(preview(item.content_id)), el("span", { class: "tag" }, minutes(item.duration)))),
+    el("div", {}, el("p", { class: "note" }, `${left.toLocaleString()} to review`), el("h3", { class: "path" }, fileName(item.path)),
+      el("p", { class: "note path" }, `${size(item.size)}${item.copies > 1 ? `, ${item.copies} copies` : ""}. ${item.path}`),
+      reasons(item), el("p", { class: "note" }, LEVELS[item.level]),
+      el("div", { class: "choices" }, JUDGE.map(([value, text, key], i) => el("button", { class: i ? null : "main", "data-judge": value, onclick: () => decide(value) }, text, el("kbd", {}, key)))),
+      el("p", { class: "note" }, "This only saves your decision. ", el("kbd", {}, "Z"), " takes it back."))));
+}
+const post = (item, decision) => api("/api/judge", { content_id: item.content_id, decision }).catch((error) => say(`Not saved: ${error.message}`));
+function decide(value) {
+  const item = queue.shift();
+  const place = document.getElementById("one");
+  if (!item || !place) return;
+  past.push(item);
+  place.left -= 1;
+  const saved = post(item, value);
+  say(`${JUDGE.find(([name]) => name === value)[1]}: ${fileName(item.path)}`, takeBack);
+  if (queue.length || place.left <= 0) move(() => drawCard(place, place.left)); else saved.then(() => render());
+}
+function takeBack() {
+  const item = past.pop();
+  const place = document.getElementById("one");
+  if (!item) return;
+  const saved = post(item, null);
+  say("");
+  if (!place) { saved.then(() => render()); return; }
+  queue.unshift(item);
+  place.left += 1;
+  move(() => drawCard(place, place.left));
+}
+
+async function review(shown = "open") {
+  const data = await api(`/api/suggestions?view=${encodeURIComponent(shown)}`);
+  const { counts } = data;
+  const one = el("div", { id: "one" });
+  if (shown === "open") { queue = data.items; past = []; one.left = data.total; if (queue.length) drawCard(one, data.total); }
+  return [
+    el("div", { class: "heading" }, el("h2", { class: "title" }, "Review"),
+      el("div", { class: "actions" }, el("button", { disabled: jobRunning || !counts.videos, onclick: askLook }, "Look at videos"))),
+    el("div", { id: "card" }),
+    el("div", { class: "actions pills" }, [["open", "To review"], ...JUDGE].map(([value, text]) => el("a", {
+      class: "button", href: value === "open" ? "#review" : `#review/${value}`, "aria-current": value === shown ? "true" : null,
+    }, text, el("span", { class: "muted" }, data.views[value].toLocaleString())))),
+    el("p", { class: "note" }, `These are only hints: a dark or still video can still matter to you. Looked at ${counts.looked.toLocaleString()}, not yet ${counts.waiting.toLocaleString()}, could not be read ${counts.failed.toLocaleString()}.`),
+    shown === "open" ? one : grow(el("div", {}), data.items, (item) => el("article", { class: "decided", "aria-label": fileName(item.path) },
+      tile({ id: item.content_id, path: item.path, title: fileName(item.path), text: `${size(item.size)}, ${minutes(item.duration)}` }),
+      el("div", {}, reasons(item), el("button", { class: "small", "aria-label": `Decide again: ${fileName(item.path)}`, onclick: () => act("/api/judge", { content_id: item.content_id, decision: null }, "It is on the list again") }, "Decide again")))),
+    data.total > data.items.length && shown !== "open" && el("p", { class: "note" }, `Showing the first ${data.items.length} of ${data.total.toLocaleString()}.`),
+    !data.items.length && (shown !== "open" ? el("p", {}, "No videos in this view.")
+      : counts.looked ? empty("Nothing to check", "The videos that Iksha has looked at seem fine.")
+        : empty("Find dark, blurry and still videos", "Iksha measures each video. Press “Look at videos” to begin. Nothing is deleted.")),
+    data.judged.length > 0 && el("details", {}, el("summary", {}, "How well the hints fit your decisions"), table("Your decisions for each hint", [["Hint"], ...JUDGE.map(([, text]) => [text, "number"])],
+      data.judged.map((row) => el("tr", {}, el("td", {}, row.text), JUDGE.map(([value]) => el("td", { class: "number" }, row[value])))))),
+  ];
+}
+
+/* ---- Light and dark ---- */
+
+const THEMES = { auto: "Like the computer", light: "Light", dark: "Dark" };
+const theme = () => document.documentElement.dataset.theme || "auto";
+function setTheme(name) {
+  if (name === "auto") document.documentElement.removeAttribute("data-theme"); else document.documentElement.dataset.theme = name;
+  document.cookie = `iksha_theme=${name}; SameSite=Strict; Path=/; Max-Age=${name === "auto" ? 0 : 31536000}`;
+  const button = document.getElementById("theme");
+  button.replaceChildren(icon(name));
+  button.title = `Theme: ${THEMES[name].toLowerCase()}`;
+  button.setAttribute("aria-label", button.title);
+}
+
+/* ---- From page to page ---- */
+
+const PAGES = { find, review, library, event: eventPage, clock, duplicates, folder, recordings, clips: clipList, overview };
+const SECTION = { event: "library", clock: "library", folder: "overview", duplicates: "overview", recordings: "overview" };
+const kept = new Map(); // Pages that were open before, ready to be shown again at the same place.
+let route = null; // The address of the page below an open recording.
+let request = 0;
+let inside = false; // The recording was opened from a page, so "back" leads there.
+let opener = null; // The picture that was clicked.
+let running = null;
+
+const pageName = () => (route || "#find").slice(1).split("/")[0];
+const calm = matchMedia("(prefers-reduced-motion: reduce)");
+
+/* Every change of the page goes through here. A new click ends the movement before it at once. */
+function move(change) {
+  if (running) running.skipTransition();
+  if (!document.startViewTransition || calm.matches || document.hidden) { change(); return Promise.resolve(); }
+  const mine = running = document.startViewTransition(change);
+  mine.ready.catch(() => {});
+  mine.finished.catch(() => {}).then(() => { if (running === mine) running = null; });
+  return mine.updateCallbackDone;
+}
+
+function go(hash) { if (location.hash === hash) render(); else location.hash = hash; }
+
+function spot() {
+  const name = SECTION[pageName()] || pageName();
+  const mark = document.getElementById("spot");
+  let current = null;
+  for (const link of document.querySelectorAll("nav a, #sources")) {
+    if (link.hash === `#${name}`) { link.setAttribute("aria-current", "page"); current = link; } else link.removeAttribute("aria-current");
+  }
+  mark.hidden = !current || current.id === "sources";
+  if (mark.hidden) return;
+  mark.style.width = `${current.offsetWidth}px`;
+  mark.style.transform = `translateX(${current.offsetLeft}px)`;
+}
+
+/* The light behind the glass takes its colours from the first picture of the page. */
+const dot = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+main.addEventListener("load", (event) => {
+  const page = kept.get(route);
+  if (!page || page.tint || event.target.tagName !== "IMG") return;
+  dot.canvas.width = 2;
+  dot.canvas.height = 1;
+  dot.drawImage(event.target, 0, 0, 2, 1);
+  const [r, g, b, , r2, g2, b2] = dot.getImageData(0, 0, 2, 1).data;
+  page.tint = [`rgb(${r} ${g} ${b})`, `rgb(${r2} ${g2} ${b2})`];
+  tint(page);
+}, true);
+function tint(page) {
+  const air = document.getElementById("air");
+  air.classList.toggle("on", Boolean(page.tint));
+  if (page.tint) { air.style.setProperty("--a", page.tint[0]); air.style.setProperty("--b", page.tint[1]); }
+}
+
+function put(page, y) {
+  main.replaceChildren(page.node);
+  scrollTo(0, y);
+  tint(page);
+  const seen = page.node.querySelector("[aria-label='Seen in the picture']");
+  if (seen && seen.moments) { hits = seen.moments; words = seen.words; }
+}
+
+async function showPage(hash, again) {
+  const mine = ++request;
+  const [name, ...parts] = hash.slice(1).split("/");
+  clearTimeout(timer);
+  if (!again && kept.has(route)) kept.get(route).y = scrollY;
+  route = hash;
+  if (!again) openWork(false);
+  spot();
+  const old = kept.get(hash);
+  if (old && !again) {
+    kept.delete(hash); // Puts it at the end of the order.
+    kept.set(hash, old);
+    await move(() => put(old, old.y));
+    if (old.edits === edits && name !== "overview" || mine !== request) return;
+    again = true; // Something changed since. It is built again, and shown as it was until then.
+  }
+  const stamp = edits;
+  const slow = again ? 0 : setTimeout(() => { if (mine === request) move(() => { main.replaceChildren(el("section", {}, waiting())); scrollTo(0, 0); }); }, 250);
+  let content;
+  try {
+    content = await (PAGES[name] || find)(...parts);
+  } catch (error) {
+    if (mine === request) {
+      if (again) say(error.message);
+      else main.replaceChildren(empty("This page could not be loaded", error.message, el("button", { onclick: () => render() }, "Try again")));
+    }
+    return;
+  } finally { clearTimeout(slow); }
+  if (mine !== request) return;
+  const page = { node: el("section", {}, content.flat()), edits: stamp, y: 0, tint: again && old ? old.tint : null };
+  kept.set(hash, page);
+  if (kept.size > 12) kept.delete(kept.keys().next().value);
+  if (!again) return move(() => put(page, 0));
+  const active = document.activeElement;
+  const key = main !== active && main.contains(active) ? focusKey(active) : null;
+  const open = [...main.querySelectorAll("details")].map((node) => node.open);
+  page.node.querySelectorAll("details").forEach((node, i) => { node.open = Boolean(open[i]); });
+  put(page, scrollY);
+  if (key) ([...main.querySelectorAll("a, button, select, input")].find((node) => focusKey(node) === key) || main).focus({ preventScroll: true });
+}
+
+const focusKey = (node) => node.id || node.getAttribute("aria-label") || node.textContent;
+/* Builds the open page again, for example after a change. */
+const render = () => showPage(route || "#find", true);
 
 async function act(path, body, message) {
   try {
     await api(path, body);
     await render();
-    status.textContent = message;
-  } catch (error) {
-    status.textContent = error.message;
-  }
+    say(message);
+  } catch (error) { say(error.message); }
 }
 
-const focusKey = (node) => node.id || node.getAttribute("aria-label") || node.textContent;
+/* ---- Opening and closing a recording ---- */
 
-async function render() {
-  clearTimeout(timer);
-  const mine = ++request;
-  const [name, id, ...extra] = location.hash.slice(1).split("/");
-  page.time = page.player && page.player.currentTime;
-  for (const link of document.querySelectorAll("nav a")) {
-    const current = link.hash === `#${SECTION[name] || "overview"}`;
-    current ? link.setAttribute("aria-current", "page") : link.removeAttribute("aria-current");
-  }
-  const slow = setTimeout(() => { if (mine === request) status.textContent = "Loading…"; }, 400);
-  try {
-    const content = await (PAGES[name] || overview)(id, ...extra);
-    if (mine !== request) return;
-    status.textContent = "";
-    const active = document.activeElement;
-    const key = main !== active && main.contains(active) ? focusKey(active) : null;
-    main.replaceChildren(...content.flat().filter(Boolean));
-    if (key) ([...main.querySelectorAll("a, button, select")].find((node) => focusKey(node) === key) || main).focus();
-  } catch (error) {
-    if (mine === request) {
-      status.textContent = error.message;
-      main.replaceChildren(el("p", {}, "This page could not be loaded."), el("button", { onclick: () => render() }, "Try again"));
-    }
-  } finally {
-    clearTimeout(slow);
-  }
+const shared = (node, name) => { if (node) node.style.viewTransitionName = name; };
+
+async function openRecording(hash) {
+  const [, id, start, end] = hash.slice(1).split("/");
+  const link = opener || main.querySelector(`a.shot[href="${CSS.escape(hash)}"]`);
+  const pic = link && link.querySelector(".pic");
+  const known = pic && pic.querySelector("img");
+  const still = known && known.complete && known.naturalWidth && !known.hidden ? known.cloneNode() : el("img", { alt: "", src: preview(id), onerror: noPicture });
+  still.className = "still in";
+  const change = () => { closeStage(); shared(pic, ""); openStage(id, still); box.focus({ preventScroll: true }); };
+  opener = null;
+  if (film || !pic) change(); else { shared(pic, "shot"); await move(change); }
+  if (film && film.id === id) fillStage(Number(start) || 0, Number(end) || 0);
 }
 
+function leave() { if (inside) history.back(); else location.hash = route || "#find"; }
+
+async function closeRecording(hash) {
+  const back = film && [...main.querySelectorAll("a.shot")].find((node) => node.getAttribute("href").split("/")[1] === film.id && (node.dataset.last || node.getAttribute("href") === last))
+    || main.querySelector(`a.shot[href^="#recording/${film && film.id}"]`);
+  const pic = back && back.querySelector(".pic");
+  const area = pic && pic.getBoundingClientRect();
+  const near = area && area.bottom > 0 && area.top < innerHeight;
+  inside = false;
+  const stale = kept.get(hash)?.edits !== edits;
+  await move(() => { closeStage(); if (near) shared(pic, "shot"); });
+  if (back) back.focus({ preventScroll: true });
+  const clear = () => shared(pic, "");
+  running ? running.finished.then(clear, clear) : clear();
+  if (stale && !location.hash.startsWith("#find")) render(); // A search stays as it was. Its results do not change.
+}
+
+function step(by) {
+  const at = neighbours.indexOf(location.hash);
+  if (neighbours.length < 2) return;
+  const next = neighbours[(Math.max(at, 0) + by + neighbours.length) % neighbours.length];
+  location.replace(next); // So that "back" still leads to the list.
+}
+
+let last = "";
+async function follow() {
+  const hash = location.hash.length > 1 ? location.hash : "#find";
+  if (hash.startsWith("#recording/")) {
+    if (route === null) await showPage("#find");
+    last = hash;
+    return openRecording(hash);
+  }
+  if (film) { await closeRecording(hash); if (hash === route) return; }
+  await showPage(hash);
+  if (!["INPUT", "SELECT"].includes(document.activeElement?.tagName)) main.focus({ preventScroll: true });
+}
+
+main.addEventListener("click", (event) => {
+  const link = event.target.closest('a[href^="#recording/"]');
+  if (!link || event.metaKey || event.ctrlKey || event.shiftKey) return;
+  inside = true;
+  opener = link.classList.contains("shot") ? link : null;
+  const list = link.closest(".grid");
+  neighbours = list ? [...list.querySelectorAll("a.shot")].map((node) => node.getAttribute("href")) : [];
+});
+
+/* ---- Keys, and a menu that goes anywhere ---- */
+
+const menu = document.getElementById("menu");
+let before = null;
+function openMenu() {
+  before = document.activeElement;
+  const input = el("input", { "aria-label": "Go to or search", placeholder: "Search, or go to…", autocomplete: "off", oninput: () => list() });
+  const rows = el("div", {});
+  const close = () => { menu.hidden = true; menu.replaceChildren(); };
+  const places = [...NAV.map(([name, text]) => [text, "Page", () => go(`#${name}`)]), ["Sources", "Page", () => go("#overview")], ["Duplicates", "Page", () => go("#duplicates")],
+    ["All files", "Page", () => go("#recordings")], ...Object.entries(THEMES).map(([name, text]) => [`${text} theme`.replace("computer theme", "computer"), "Look", () => setTheme(name)])];
+  let at = 0;
+  const list = (from = 0) => {
+    const text = input.value.trim();
+    const fits = places.filter(([name]) => name.toLowerCase().includes(text.toLowerCase()));
+    if (text) fits.push([`Find “${text}”`, "Search", () => go(`#find/${encodeURIComponent(text)}`)]);
+    at = (from + fits.length) % fits.length;
+    rows.replaceChildren(...fits.map(([name, kind, run], i) => el("button", { class: i === at ? "at" : null, onclick: () => { close(); run(); } }, name, el("span", { class: "note" }, kind))));
+  };
+  menu.onkeydown = (event) => {
+    if (event.key === "Escape") { close(); before?.focus(); } else if (event.key === "ArrowDown") list(at + 1); else if (event.key === "ArrowUp") list(at - 1);
+    else if (event.key === "Enter" && event.target === input) rows.querySelector(".at").click(); else return;
+    event.preventDefault();
+    event.stopPropagation();
+  };
+  menu.replaceChildren(input, rows);
+  menu.hidden = false;
+  list();
+  input.focus();
+}
+
+document.addEventListener("keydown", (event) => {
+  if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") { event.preventDefault(); if (menu.hidden) openMenu(); return; }
+  const typing = ["INPUT", "SELECT", "TEXTAREA"].includes(event.target.tagName);
+  if (event.key === "Escape") { if (!document.getElementById("job").hidden) openWork(false); else if (typing) event.target.blur(); else if (film && !document.fullscreenElement) leave(); return; }
+  if (typing || event.metaKey || event.ctrlKey || event.altKey) return;
+  if (film) return playerKey(event);
+  const key = event.key.toLowerCase();
+  if (key === "/") {
+    event.preventDefault();
+    if (pageName() !== "find") go("#find");
+    setTimeout(() => document.getElementById("find-q")?.select(), 60);
+  } else if (/^[1-4]$/.test(key)) go(`#${NAV[key - 1][0]}`);
+  else if (pageName() === "review" && document.getElementById("one")) {
+    const choice = JUDGE.find(([, , letter]) => letter.toLowerCase() === key);
+    if (choice) decide(choice[0]); else if (key === "z") takeBack();
+  }
+});
+document.addEventListener("pointerdown", (event) => {
+  if (!menu.hidden && !menu.contains(event.target)) { menu.hidden = true; menu.replaceChildren(); }
+  if (!event.target.closest("#job, #busy")) openWork(false);
+});
+
+document.querySelector("nav").append(...NAV.map(([name, text]) => el("a", { href: `#${name}` }, icon(name), text)));
+document.getElementById("sources").append(icon("sources"));
+document.getElementById("busy").addEventListener("click", () => openWork(document.getElementById("job").hidden));
+document.getElementById("theme").addEventListener("click", () => {
+  const names = Object.keys(THEMES);
+  setTheme(names[(names.indexOf(theme()) + 1) % names.length]);
+});
+/* A click on the page that is already open goes to its beginning. */
+document.querySelector("nav").addEventListener("click", (event) => {
+  const link = event.target.closest("a");
+  if (link && link.hash === location.hash) { event.preventDefault(); scrollTo({ top: 0, behavior: calm.matches ? "auto" : "smooth" }); }
+});
+history.scrollRestoration = "manual";
+addEventListener("hashchange", follow);
+addEventListener("resize", spot);
+setTheme(theme());
 showJob();
-addEventListener("hashchange", async () => { await render(); main.focus(); });
-render();
+follow();

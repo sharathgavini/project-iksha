@@ -1,6 +1,6 @@
 # Handoff: continue from here
 
-For the next coding session. Written on 27 December 2026 at checkpoint 44. Follow `AGENTS.md` first. If this file and the code disagree, trust the code and correct this file.
+For the next coding session. Written on 27 December 2026 at checkpoint 44, updated on 2 January 2027 at checkpoint 45. Follow `AGENTS.md` first. If this file and the code disagree, trust the code and correct this file.
 
 ## What we want to achieve
 
@@ -28,6 +28,7 @@ The owner parked the duplicate review on 27 December 2026: "Let's build the solu
 | Desktop icon, Add folder | The icon works on Windows. The Browse window was not confirmed. The Mac icon is checked only by tests |
 | Clips with labels | Tried with three real videos on a copy of the catalogue. They stay the same after a new scan |
 | Review page (dark, blurry, still, very short videos) | Built. Not tried on real videos |
+| New page (light, dark, clips by dragging, 360 in its app) | Built. Tried only with generated videos in Chromium |
 | Find by words | Works on the owner's library: first search 6 s, later ones under 0.5 s |
 | Find by what videos show | Works with SigLIP 2 on the whole library: 18,876 videos, 281 hours. First search 6 s, later ones 1 s. Quality was judged only on cycling videos |
 | One-command install (`install.ps1`, `install.sh`) | Windows: works on a clean GitHub machine at `4870aab`, where the installed Iksha listed, saw and found three generated videos. Mac: works on a clean GitHub machine with an Apple chip at `99f6946`, with update and removal. Not tried on a person's own Mac |
@@ -52,8 +53,8 @@ On 27 December 2026 the owner said: "I don't need that capability altogether." I
   3. Done: the Find page says when the processor does the work.
   4. Done: `uninstall.ps1` and `uninstall.sh`. The installation shows how to update and how to remove at its end. The `install` job on GitHub now also updates and removes Iksha (`tools/check_remove.py`). Passed on a Mac at `99f6946` and on Windows at `b052a44`.
   5. Done: the owner accepted I01 and I05 to I10 on 27 December 2026. The cloud list is finished.
-- **New page design, asked for by the owner on 2 January 2027:** "The UI has to be rich, clean, modern, transparent should offer both light and dark mode and offer all intuitive features without being heavy on the browser." Navigation has to be very smooth. `design/mock.html` is a mock that can be clicked, `design/spec.md` the proposal with the order of work. Waiting for the owner's answer. Do not change the real page before that.
-- **Only on the owner's computer:** scanning the library again (one new folder waits for it), updating the owner's own Iksha (it is still at `671bccb`), the Review page on real videos (R03), and removing the trial folders. Ask before each.
+- **New page, done on 2 January 2027:** the owner approved `design/mock.html` ("perfect, do it"). It is built as described in `design/spec.md`. The owner also said: "When I encounter a 360 video, I should be able to play it on insta 360 player from the browser, I don't care whether it runs in the browser or opens up in the PC." So every recording can be opened in its own program, and a 360 recording has that as its main button. Not tried with the real Insta360 Studio. A 360 player inside the page is not planned.
+- **Only on the owner's computer:** scanning the library again (one new folder waits for it), updating the owner's own Iksha (it is still at `671bccb`), the Review page on real videos (R03), **the new page with real videos and the button for the 360 app**, and removing the trial folders. Ask before each.
 
 ### Later
 
@@ -92,7 +93,7 @@ uv run python tools/check_ledger.py
 | `src/iksha/find.py`, `moments.py`, `columns.py` | Search by words and by pictures, and the fast comparison |
 | `tools/windows/` | Builds and checks the Windows folder |
 | `src/iksha/providers.py` | Contracts for models, local programs and endpoints |
-| `src/iksha/web/` | The review page: one Python server, one script, one style sheet |
+| `src/iksha/web/` | The page and its server. `base.js`: helpers, pictures. `manage.js`: folders, jobs, duplicates, clocks. `player.js`: an open recording and clips. `app.js`: Find, Library, Clips, Review and the way between pages |
 | `docs/implementation-decisions.md` | Every decision with alternatives and costs. The owner asked for it, so keep it current |
 | `.iksha/tasks.json` | The only tracker. `tools/check_ledger.py` checks it |
 

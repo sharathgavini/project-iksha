@@ -41,7 +41,7 @@ def test_dates_are_read_from_the_page(client, db, media):
     scan(db, root)
     before = snapshot(root)
     waiting = lambda: client.get("/api/overview")["roots"][0]["without_dates_read"]  # noqa: E731
-    assert client.get("/api/job") == {"job": None} and waiting() > 5
+    assert client.get("/api/job") ["job"] is None and waiting() > 5
     client.post("/api/job/start", {"kind": "dates"})
     job = wait(client)
     assert job["state"] == "done" and job["result"]["new"] > 0

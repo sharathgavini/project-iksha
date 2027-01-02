@@ -483,7 +483,8 @@
    "blockers": [],
    "evidence": [
     "Suggested ranges open at their start and can be saved as editable clips (tests/test_suggest.py, tests/test_media.py). Limits are first guesses until the owner has given examples for R01.",
-    "Copy of the owner's catalogue, 27 December 2026: three clips on real videos were saved, one was edited, and all were unchanged after a full scan (182 s) that also found 30 new files"
+    "Copy of the owner's catalogue, 27 December 2026: three clips on real videos were saved, one was edited, and all were unchanged after a full scan (182 s) that also found 30 new files",
+    "New player, 2 January 2027: clips are set by dragging, by keys or by typing a time, and saving and removing can be undone. Checked in Chromium with generated videos"
    ]
   },
   {
@@ -506,7 +507,8 @@
    "blockers": [],
    "evidence": [
     "tests/test_suggest.py: mixed recordings, unread parts and unknown sound are kept apart; reasons and times are shown; source files unchanged. Generated videos only.",
-    "Real read errors in the middle of a generated video, 27 December 2026: 60 seconds were measured as 3 and stored. Now the video is read again, and nothing is stored if the readings differ (tests/test_suggest.py)"
+    "Real read errors in the middle of a generated video, 27 December 2026: 60 seconds were measured as 3 and stored. Now the video is read again, and nothing is stored if the readings differ (tests/test_suggest.py)",
+    "Review shows one video at a time with three answers and undo, 2 January 2027. Checked in Chromium with generated videos only"
    ]
   },
   {
@@ -759,7 +761,8 @@
     "Owner library over SMB, about 160,000 files, on a copy of the catalogue: first word search 6.2 s, later ones 0.07 s median and 0.42 s at most. Filters, pictures and playback work in a browser. When the NAS stopped answering, the page blamed the format; it now says that the file is out of reach",
     "Search by picture at the size of the owner's library: 262,000 generated moments, about 1.1 s per search through the page, 13 s for the first one after a start. Same results as the former row-by-row search in 20 of 20 comparisons, and in the tests",
     "Owner computer, 27 December 2026: the model looked at the whole library in 5.0 h, 18,876 of 18,884 videos, 281 hours, 256,949 moments. Catalogue 0.72 GB, quick_check ok. First search 6.1 s, later ones 1.0 s. 53 videos have places where no picture can be read, 23 minutes in total; a second try failed in the same places, so it was not the drive",
-    "Design proposal for the page, 2 January 2027: design/mock.html and design/spec.md. Tried in Chromium in light and dark at 390, 760 and 1280 px, no script errors. Not approved yet"
+    "Design proposal for the page, 2 January 2027: design/mock.html and design/spec.md. Tried in Chromium in light and dark at 390, 760 and 1280 px, no script errors. Approved by the owner on the same day",
+    "New page built after the design, 2 January 2027. In Chromium with 28 generated videos: search, player, clip by dragging and by keys, undo, back to the same place, both themes, 390 and 1280 px. With 1,500 generated events a click takes 47 to 66 ms"
    ]
   },
   {
